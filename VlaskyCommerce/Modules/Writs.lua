@@ -1,0 +1,429 @@
+-- Craftsman's Writs: data index, daily completion, and learning (quest ID, customer, zone,
+-- reputation and coin) from your own turn-ins. Learned data is shared by all your characters.
+local _, ns = ...
+local U = ns.U
+
+local Writs = {}
+ns.Writs = Writs
+
+local PREFIX = "Craftsman's Writ"
+local list, byItem, byName, byQuest = {}, {}, {}, {}
+
+local function WritNameFromItemName(itemName)
+  return itemName and itemName:match("^Craftsman's Writ[:%-]%s*(.+)$")
+end
+
+local function Index(writ)
+  byItem[writ.itemID] = writ
+  if writ.name then byName[writ.name] = writ end
+  if writ.questID then byQuest[writ.questID] = writ end
+end
+
+local function Learned(itemID)
+  local db = ns.db.writs
+  local entry = db[itemID]
+  if not entry then
+    entry = {}
+    db[itemID] = entry
+  end
+  return entry
+end
+
+local function ApplyLearned(writ)
+  local l = ns.db.writs[writ.itemID]
+  local savedName = ns.db.writNames[writ.itemID]
+  if not writ.name and savedName then writ.name = savedName end
+  if l then
+    writ.questID = l.questID or writ.questID
+    if l.npc then writ.npc = l.npc end
+    if l.zone then writ.zone = l.zone end
+    if not writ.tier and l.tier then writ.tier = l.tier end
+    if not writ.prof and l.prof then writ.prof = l.prof end
+  end
+end
+
+function Writs:Build()
+  wipe(list); wipe(byItem); wipe(byName); wipe(byQuest)
+  for _, data in ipairs(ns.Data.Writs) do
+    local writ = {}
+    for k, v in pairs(data) do writ[k] = v end
+    ApplyLearned(writ)
+    list[#list + 1] = writ
+    Index(writ)
+    ns.Items:TrackWritItem(writ)
+  end
+  -- Writs seen in game that the seed data doesn't have (new orders, later patches)
+  for itemID, l in pairs(ns.db.writs) do
+    if not byItem[itemID] and l.name then
+      local writ = { itemID = itemID, tier = l.tier, prof = l.prof, name = l.name, qty = l.qty or 1, learnedOnly = true }
+      ApplyLearned(writ)
+      list[#list + 1] = writ
+      Index(writ)
+      ns.Items:TrackWritItem(writ)
+    end
+  end
+end
+
+-- Resolve names of orders listed only by item ID.
+function Writs:ResolveNames()
+  for _, writ in ipairs(list) do
+    if not writ.name then
+      ns.Items:Load(writ.itemID, function(itemID, itemName)
+        local name = WritNameFromItemName(itemName)
+        if name and not writ.name then
+          writ.name = name
+          ns.db.writNames[itemID] = name
+          byName[name] = writ
+          ns.Items:TrackWritItem(writ)
+          ns:Fire("WRITS_UPDATED")
+        end
+      end)
+    end
+  end
+end
+
+function Writs:All() return list end
+function Writs:Get(itemID) return byItem[itemID] end
+function Writs:GetByQuest(questID) return byQuest[questID] end
+
+-- Is this bag item a writ? Unknown writs are added on the fly.
+function Writs:IsWritItem(itemID, itemName)
+  if byItem[itemID] then return true end
+  local name = WritNameFromItemName(itemName)
+  if not name then return false end
+  local l = Learned(itemID)
+  l.name = name
+  local writ = { itemID = itemID, name = name, qty = 1, learnedOnly = true }
+  ApplyLearned(writ)
+  list[#list + 1] = writ
+  Index(writ)
+  ns.Items:TrackWritItem(writ)
+  ns:Fire("WRITS_UPDATED")
+  return true
+end
+
+function Writs:LearnQuestID(itemID, questID)
+  local writ = byItem[itemID]
+  if not writ or not questID or writ.questID == questID then return end
+  writ.questID = questID
+  byQuest[questID] = writ
+  Learned(itemID).questID = questID
+end
+
+---------------------------------------------------------------------------
+-- Rewards
+---------------------------------------------------------------------------
+function Writs:GetRep(writ)
+  local l = ns.db.writs[writ.itemID]
+  if l and l.rep and l.rep.n and l.rep.n > 0 then
+    return math.floor(l.rep.sum / l.rep.n + 0.5), true
+  end
+  return writ.tier and ns.Data.WRIT_REP[writ.tier] or nil, false
+end
+
+-- Average coin pouch money for a tier: your own average, else the guide's range midpoint.
+function Writs:GetCoin(tier)
+  if not tier then return nil, false end
+  local c = ns.db.coin[tier]
+  if c and c.n and c.n > 0 then return math.floor(c.sum / c.n), true, c.n end
+  local d = ns.Data.WRIT_COIN[tier]
+  return d and math.floor((d.min + d.max) / 2) or nil, false, 0
+end
+
+---------------------------------------------------------------------------
+-- Daily state
+---------------------------------------------------------------------------
+function Writs:IsDoneToday(writ)
+  local t = ns.char and ns.char.turnins[writ.itemID]
+  if t and t >= U.LastDailyReset() then return true end
+  if writ.questID and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
+    return C_QuestLog.IsQuestFlaggedCompleted(writ.questID) and true or false
+  end
+  return false
+end
+
+function Writs:HaveItemCount(writ)
+  local id = writ.name and ns.Items:GetID(writ.name)
+  return id and ns.Inventory:Count(id) or 0, id
+end
+
+-- Summary for the minimap tooltip and window header.
+function Writs:Summary()
+  local s = { doneToday = 0, repToday = 0, inBags = 0, readyRep = 0, ready = 0, blocked = 0, byTier = { J = 0, E = 0, A = 0 } }
+  for _, writ in ipairs(list) do
+    local done = self:IsDoneToday(writ)
+    local rep = self:GetRep(writ) or 0
+    if done then
+      s.doneToday = s.doneToday + 1
+      s.repToday = s.repToday + rep
+    end
+    local carried = ns.Inventory:GetWritCount(writ.itemID)
+    if carried > 0 then
+      s.inBags = s.inBags + carried
+      if writ.tier then s.byTier[writ.tier] = s.byTier[writ.tier] + carried end
+      if done then
+        s.blocked = s.blocked + 1 -- already delivered today, wait for the reset
+      else
+        s.ready = s.ready + 1
+        s.readyRep = s.readyRep + rep
+      end
+    end
+  end
+  s.sealed = {}
+  for _, sw in ipairs(ns.Data.SEALED_WRITS) do
+    s.sealed[sw.tier] = ns.Inventory:GetSealedWritCount(sw.itemID)
+  end
+  return s
+end
+
+function Writs:Zones()
+  local seen, zones = {}, {}
+  for _, writ in ipairs(list) do
+    if writ.zone and not seen[writ.zone] then
+      seen[writ.zone] = true
+      zones[#zones + 1] = writ.zone
+    end
+  end
+  table.sort(zones)
+  return zones
+end
+
+function Writs:Continent(writ)
+  return (writ.zone and ns.Data.ZONE_CONTINENT[writ.zone]) or "Unknown zone"
+end
+
+---------------------------------------------------------------------------
+-- Filtering and grouping (shared by the window tab and the auction house tab)
+--   opts.rep      = 75 | 125 | 200 | nil
+--   opts.zone     = zone name, "continent:Kalimdor", "continent:Eastern Kingdoms" or nil
+--   opts.prof     = profession or nil
+--   opts.inBags   = only writs you carry
+--   opts.hideDone = hide orders already delivered today
+--   opts.search   = text to find in item, customer or zone
+---------------------------------------------------------------------------
+function Writs:Filter(opts)
+  opts = opts or {}
+  local out = {}
+  local search = opts.search and opts.search ~= "" and opts.search:lower() or nil
+  local continent = opts.zone and opts.zone:match("^continent:(.+)$")
+  for _, writ in ipairs(list) do
+    local ok = true
+    if opts.rep and (self:GetRep(writ) or 0) ~= opts.rep then
+      -- compare on the tier's base reputation so learned averages don't drop a writ
+      ok = writ.tier and ns.Data.WRIT_REP[writ.tier] == opts.rep
+    end
+    if ok and opts.zone then
+      if continent then ok = self:Continent(writ) == continent else ok = writ.zone == opts.zone end
+    end
+    if ok and opts.prof then ok = writ.prof == opts.prof end
+    if ok and opts.inBags then ok = ns.Inventory:GetWritCount(writ.itemID) > 0 end
+    if ok and opts.hideDone then ok = not self:IsDoneToday(writ) end
+    if ok and search then
+      local hay = ((writ.name or "") .. " " .. (writ.npc or "") .. " " .. (writ.zone or "") .. " " .. (writ.prof or "")):lower()
+      ok = hay:find(search, 1, true) ~= nil
+    end
+    if ok then out[#out + 1] = writ end
+  end
+  return out
+end
+
+local CONTINENT_ORDER = { ["Kalimdor"] = 1, ["Eastern Kingdoms"] = 2, ["Unknown zone"] = 3 }
+
+-- Group writs for display. mode: "zone" (continent, then zone), "rep", "prof" or "none".
+-- Returns { { key, title, writs = {...}, rep = n|nil }, ... } in display order.
+function Writs:Group(writs, mode)
+  if mode == "none" then return { { key = "all", title = nil, writs = writs } } end
+  local groups, byKey = {}, {}
+  local function Get(key, title, sortKey)
+    local g = byKey[key]
+    if not g then
+      g = { key = key, title = title, sortKey = sortKey, writs = {} }
+      byKey[key] = g
+      groups[#groups + 1] = g
+    end
+    return g
+  end
+  for _, writ in ipairs(writs) do
+    local g
+    if mode == "rep" then
+      local tier = writ.tier or "?"
+      local rep = ns.Data.WRIT_REP[tier]
+      g = Get("rep:" .. tier, rep and (U.TIER_NAME[tier] .. " - " .. rep .. " rep") or "Unknown tier", U.TIER_ORDER[tier] or 9)
+    elseif mode == "prof" then
+      g = Get("prof:" .. (writ.prof or "?"), writ.prof or "Unknown profession", writ.prof or "zzz")
+    else
+      local continent = self:Continent(writ)
+      local zone = writ.zone or "Unknown zone"
+      g = Get("zone:" .. zone, zone, ("%d %s"):format(CONTINENT_ORDER[continent] or 9, zone))
+      g.continent = continent
+    end
+    g.writs[#g.writs + 1] = writ
+  end
+  for _, g in ipairs(groups) do
+    -- the zone's reputation if all its writs share a tier
+    local rep, mixed
+    for _, writ in ipairs(g.writs) do
+      local r = writ.tier and ns.Data.WRIT_REP[writ.tier]
+      if rep and r and r ~= rep then mixed = true end
+      rep = rep or r
+    end
+    g.rep = (not mixed) and rep or nil
+  end
+  table.sort(groups, function(a, b) return a.sortKey < b.sortKey end)
+  return groups
+end
+
+---------------------------------------------------------------------------
+-- Learning from turn-ins
+---------------------------------------------------------------------------
+local pending          -- snapshot taken when the turn-in window opens
+local recentGain       -- { amount, at } last reputation gain
+local repWaiting       -- { writ, at } waiting for the reputation update after a turn-in
+local pouchLoot        -- { tier, money } while a coin pouch loot window is open
+
+local function WritFromQuest(questID)
+  local writ = byQuest[questID]
+  if writ then return writ end
+  local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(questID)
+  local name = WritNameFromItemName(title)
+  writ = name and byName[name]
+  if writ then Writs:LearnQuestID(writ.itemID, questID) end
+  return writ
+end
+
+local function TierFromRep(amount)
+  if amount >= 190 then return "A" elseif amount >= 110 then return "E" else return "J" end
+end
+
+local function RecordRep(writ, amount)
+  if not amount or amount <= 0 or amount > 2000 then return end
+  local l = Learned(writ.itemID)
+  l.rep = l.rep or { sum = 0, n = 0 }
+  l.rep.sum = l.rep.sum + amount
+  l.rep.n = l.rep.n + 1
+  if not writ.tier then
+    writ.tier = TierFromRep(amount)
+    l.tier = writ.tier
+  end
+end
+
+local function RecordCoin(tier, copper)
+  if not tier or not copper or copper <= 0 then return end
+  local c = ns.db.coin[tier] or { sum = 0, n = 0 }
+  ns.db.coin[tier] = c
+  c.sum = c.sum + copper
+  c.n = c.n + 1
+end
+
+local function CurrentZone()
+  local zone = (GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText())
+  if (not zone or zone == "") and C_Map and C_Map.GetBestMapForUnit then
+    local mapID = C_Map.GetBestMapForUnit("player")
+    local info = mapID and C_Map.GetMapInfo(mapID)
+    zone = info and info.name
+  end
+  return zone ~= "" and zone or nil
+end
+
+ns:On("QUEST_ACCEPTED", function(_, a, b)
+  local questID = b or a -- older clients pass (questLogIndex, questID)
+  if type(questID) == "number" then WritFromQuest(questID) end
+end)
+
+ns:On("QUEST_COMPLETE", function()
+  local questID = GetQuestID and GetQuestID()
+  if not questID or questID == 0 then return end
+  local writ = WritFromQuest(questID)
+  if not writ then return end
+  pending = { writ = writ, questID = questID, npc = UnitName("npc") }
+  -- Remember the reward items: they are the coin pouches.
+  if GetNumQuestRewards and GetQuestItemLink then
+    for i = 1, GetNumQuestRewards() do
+      local id = U.ItemIDFromLink(GetQuestItemLink("reward", i))
+      if id then
+        ns.db.pouches[id] = true
+        Learned(writ.itemID).pouch = id
+      end
+    end
+  end
+end)
+
+ns:On("QUEST_TURNED_IN", function(_, questID, _, money)
+  local writ = (pending and pending.questID == questID and pending.writ) or WritFromQuest(questID)
+  if not writ then return end
+  local l = Learned(writ.itemID)
+  ns.char.turnins[writ.itemID] = U.Now()
+  if pending and pending.writ == writ and pending.npc and not U.IsSecret(pending.npc) then l.npc = pending.npc end
+  local zone = CurrentZone()
+  if zone then l.zone = zone end
+  if writ.tier then l.tier = writ.tier end
+  if writ.prof then l.prof = writ.prof end
+  ApplyLearned(writ)
+  if money and not U.IsSecret(money) and money > 0 then RecordCoin(writ.tier, money) end
+  -- Coin pouches share one item ID across tiers, so remember the order they were earned in.
+  local q = ns.char.pouchQueue
+  q[#q + 1] = writ.tier or "?"
+  while #q > 50 do table.remove(q, 1) end
+  -- The reputation update can arrive just before or just after this event.
+  if recentGain and GetTime() - recentGain.at < 2 then
+    RecordRep(writ, recentGain.amount)
+    recentGain = nil
+  else
+    repWaiting = { writ = writ, at = GetTime() }
+  end
+  pending = nil
+  ns:Fire("WRITS_UPDATED")
+end)
+
+ns:Subscribe("REPUTATION_GAINED", function(_, amount)
+  if repWaiting and GetTime() - repWaiting.at < 5 then
+    RecordRep(repWaiting.writ, amount)
+    repWaiting = nil
+    ns:Fire("WRITS_UPDATED")
+  else
+    recentGain = { amount = amount, at = GetTime() }
+  end
+end)
+
+-- Coin pouches: money gained while a pouch's loot window is open, credited to the oldest
+-- writ tier you earned a pouch from.
+local function IsPouch(itemID)
+  return itemID == ns.Data.COIN_POUCH_ITEM or ns.db.pouches[itemID] ~= nil
+end
+
+ns:On("LOOT_OPENED", function()
+  if not (GetNumLootItems and GetLootSourceInfo) then return end
+  for slot = 1, GetNumLootItems() do
+    local guid = GetLootSourceInfo(slot)
+    if type(guid) == "string" and guid:find("^Item%-") and C_Item and C_Item.GetItemIDByGUID then
+      local ok, itemID = pcall(C_Item.GetItemIDByGUID, guid)
+      if ok and itemID and IsPouch(itemID) then
+        local tier = table.remove(ns.char.pouchQueue, 1) or "?"
+        pouchLoot = { tier = tier, money = GetMoney() }
+        return
+      end
+    end
+  end
+end)
+
+ns:On("LOOT_CLOSED", function()
+  local p = pouchLoot
+  pouchLoot = nil
+  if not p then return end
+  C_Timer.After(0.5, function()
+    local gained = GetMoney() - p.money
+    if gained > 0 then
+      RecordCoin(p.tier, gained)
+      ns:Fire("WRITS_UPDATED")
+    end
+  end)
+end)
+
+ns:Subscribe("DB_READY", function() Writs:Build() end)
+ns:Subscribe("LOGIN", function() Writs:ResolveNames() end)
+
+ns:AddCommand("writs", "print today's writ summary", function()
+  local s = Writs:Summary()
+  ns:Print(("today: %d writs turned in (+%d rep). In bags: %d ready (+%d rep), %d waiting for reset.")
+    :format(s.doneToday, s.repToday, s.ready, s.readyRep, s.blocked))
+end)

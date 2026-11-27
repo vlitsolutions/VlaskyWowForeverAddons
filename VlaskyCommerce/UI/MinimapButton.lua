@@ -1,0 +1,167 @@
+-- Minimap button and addon-compartment entry. Hover for a summary, click to open the window.
+local _, ns = ...
+local U, W = ns.U, ns.UI.W
+
+local MB = {}
+ns.UI.MinimapButton = MB
+
+local button
+
+-- Tooltip shared by the minimap button and the addon compartment
+function MB:FillTooltip(tt)
+  tt:AddLine(ns.title, 1, 0.82, 0)
+  local info = ns.Reputation:GetFactionInfo()
+  local d = ns.Reputation:Get()
+  if info then
+    local color = info.side == "Alliance" and { 0.3, 0.56, 1 } or { 1, 0.25, 0.25 }
+    if d then
+      local progress = (d.need and d.need > 0) and ("%s / %s"):format(U.Commas(d.cur), U.Commas(d.need)) or ""
+      tt:AddDoubleLine(info.name, d.standing .. "  " .. progress, color[1], color[2], color[3], 1, 1, 1)
+    else
+      tt:AddDoubleLine(info.name, "not met yet", color[1], color[2], color[3], 0.6, 0.6, 0.6)
+    end
+  else
+    tt:AddLine("No supply faction until you choose Alliance or Horde.", 0.6, 0.6, 0.6, true)
+  end
+  local favor = ns.Reputation:GetFavor()
+  W.DoubleLine(tt, "Merchant's Favor", favor and U.Commas(favor) or "?")
+  W.DoubleLine(tt, "Reputation gained today", "+" .. U.Commas(ns.Reputation:GainedToday()))
+
+  local s = ns.Writs:Summary()
+  tt:AddLine(" ")
+  tt:AddLine("Craftsman's Writs", 1, 0.82, 0)
+  W.DoubleLine(tt, "Delivered today", ("%d  (+%d rep)"):format(s.doneToday, s.repToday))
+  W.DoubleLine(tt, "Ready in your bags", ("%d  (+%d rep)"):format(s.ready, s.readyRep))
+  if s.blocked > 0 then W.DoubleLine(tt, "Waiting for the daily reset", tostring(s.blocked)) end
+  local sealedText = ("%d / %d / %d"):format(s.sealed.J or 0, s.sealed.E or 0, s.sealed.A or 0)
+  W.DoubleLine(tt, "Sealed writs (J / E / A)", sealedText)
+  -- Top ready writs with their reputation, grouped by zone
+  local readyByZone, zones = {}, {}
+  for _, writ in ipairs(ns.Writs:All()) do
+    if ns.Inventory:GetWritCount(writ.itemID) > 0 and not ns.Writs:IsDoneToday(writ) then
+      local zone = writ.zone or "Unknown zone"
+      if not readyByZone[zone] then readyByZone[zone] = {}; zones[#zones + 1] = zone end
+      table.insert(readyByZone[zone], writ)
+    end
+  end
+  table.sort(zones)
+  local lines = 0
+  for _, zone in ipairs(zones) do
+    for _, writ in ipairs(readyByZone[zone]) do
+      if lines < 8 then
+        local rep = ns.Writs:GetRep(writ) or 0
+        local have = ns.Writs:HaveItemCount(writ)
+        local item = (have >= (writ.qty or 1)) and U.Color(U.COLOR.green, "item ready") or U.Color(U.COLOR.yellow, "need item")
+        tt:AddDoubleLine("  " .. (writ.name or "?") .. U.Color(U.COLOR.gray, " - " .. zone), ("+%d  %s"):format(rep, item), 1, 1, 1, 0.4, 1, 0.4)
+        lines = lines + 1
+      end
+    end
+  end
+
+  local c = ns.Crates:Summary()
+  tt:AddLine(" ")
+  tt:AddLine("Waylaid Crates", 1, 0.82, 0)
+  W.DoubleLine(tt, "Sealed, ready to hand in", ("%d  (+%d Favor)"):format(c.sealed, c.sealedFavor))
+  W.DoubleLine(tt, "To fill / fillable now", ("%d / %d"):format(c.unfilled, c.fillable))
+  if c.unread > 0 then W.DoubleLine(tt, "Unread crates (read the label)", tostring(c.unread)) end
+
+  local reset = U.SecondsUntilDailyReset()
+  local scan = ns.Pricing:LastFullScan()
+  tt:AddLine(" ")
+  if reset then W.DoubleLine(tt, "Daily reset in", U.Duration(reset)) end
+  W.DoubleLine(tt, "Last AH full scan", U.Ago(scan))
+  tt:AddLine("Left-click: open   Right-click: Waylaid Crates   Drag: move", 0.5, 0.5, 0.5)
+end
+
+local function UpdatePosition()
+  if not button then return end
+  local angle = math.rad(ns.db.minimap.angle or 215)
+  local radius = (Minimap:GetWidth() / 2) + 6
+  local x, y = math.cos(angle) * radius, math.sin(angle) * radius
+  local shape = GetMinimapShape and GetMinimapShape() or "ROUND"
+  if shape == "SQUARE" then
+    -- push onto the square edge
+    local m = math.max(math.abs(math.cos(angle)), math.abs(math.sin(angle)))
+    x, y = x / m * 0.75, y / m * 0.75
+  end
+  button:ClearAllPoints()
+  button:SetPoint("CENTER", Minimap, "CENTER", x, y)
+end
+
+function MB:Create()
+  if button or not Minimap then return end
+  button = CreateFrame("Button", "VlaskyCommerceMinimapButton", Minimap)
+  button:SetSize(31, 31)
+  button:SetFrameStrata("MEDIUM")
+  button:SetFrameLevel(8)
+  button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  button:RegisterForDrag("LeftButton")
+  button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+  local overlay = button:CreateTexture(nil, "OVERLAY")
+  overlay:SetSize(53, 53)
+  overlay:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+  overlay:SetPoint("TOPLEFT")
+  local background = button:CreateTexture(nil, "BACKGROUND")
+  background:SetSize(20, 20)
+  background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+  background:SetPoint("TOPLEFT", 7, -5)
+  local icon = button:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(17, 17)
+  icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_02")
+  icon:SetPoint("TOPLEFT", 7, -6)
+  button.icon = icon
+
+  button:SetScript("OnClick", function(_, mouse)
+    if mouse == "RightButton" then
+      ns.UI.MainWindow:Toggle("crates")
+    else
+      ns.UI.MainWindow:Toggle()
+    end
+  end)
+  button:SetScript("OnDragStart", function(self)
+    self:SetScript("OnUpdate", function()
+      local mx, my = Minimap:GetCenter()
+      local px, py = GetCursorPosition()
+      local scale = Minimap:GetEffectiveScale()
+      px, py = px / scale, py / scale
+      ns.db.minimap.angle = math.deg(math.atan2(py - my, px - mx))
+      UpdatePosition()
+    end)
+  end)
+  button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+  button:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    MB:FillTooltip(GameTooltip)
+    GameTooltip:Show()
+  end)
+  button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  UpdatePosition()
+  button:SetShown(not ns.db.minimap.hide)
+end
+
+function MB:SetShown(show)
+  ns.db.minimap.hide = not show
+  if button then button:SetShown(show) end
+end
+
+ns:Subscribe("LOGIN", function() MB:Create() end)
+
+ns:AddCommand("minimap", "show or hide the minimap button", function()
+  MB:SetShown(ns.db.minimap.hide)
+  ns:Print("minimap button", ns.db.minimap.hide and "hidden" or "shown")
+end)
+
+-- Addon compartment (the minimap's addon list) - names are set in the .toc
+function VlaskyCommerce_OnAddonCompartmentClick(_, mouse)
+  if mouse == "RightButton" then ns.UI.MainWindow:Toggle("crates") else ns.UI.MainWindow:Toggle() end
+end
+
+function VlaskyCommerce_OnAddonCompartmentEnter(_, owner)
+  GameTooltip:SetOwner(owner or UIParent, "ANCHOR_LEFT")
+  MB:FillTooltip(GameTooltip)
+  GameTooltip:Show()
+end
+
+function VlaskyCommerce_OnAddonCompartmentLeave()
+  GameTooltip:Hide()
+end

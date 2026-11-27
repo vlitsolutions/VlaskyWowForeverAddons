@@ -1,0 +1,38 @@
+## Interface: 16001
+## Title: Vlasky Commerce
+## Notes: Azeroth Commerce Authority / Durotar Supply and Logistics helper for WoW: Forever. Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes and Auction House costs.
+## Author: Vlasky (vlitsolutions)
+## Version: 0.1.0
+## IconTexture: Interface\Icons\INV_Misc_Coin_02
+## SavedVariables: VlaskyCommerceDB
+## SavedVariablesPerCharacter: VlaskyCommerceCharDB
+## AddonCompartmentFunc: VlaskyCommerce_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: VlaskyCommerce_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: VlaskyCommerce_OnAddonCompartmentLeave
+## X-Website: https://github.com/vlitsolutions/VlaskyWowForeverAddons
+
+Core\Init.lua
+Core\Util.lua
+
+Data\Factions.lua
+Data\Items.lua
+Data\Writs.lua
+Data\Crates.lua
+Data\Recipes.lua
+
+Modules\Items.lua
+Modules\Inventory.lua
+Modules\Reputation.lua
+Modules\Writs.lua
+Modules\Crates.lua
+Modules\Vendor.lua
+Modules\Pricing.lua
+Modules\AHScanner.lua
+
+UI\Widgets.lua
+UI\MainWindow.lua
+UI\WritsTab.lua
+UI\CratesTab.lua
+UI\RecipesTab.lua
+UI\MinimapButton.lua
+UI\AuctionTabs.lua

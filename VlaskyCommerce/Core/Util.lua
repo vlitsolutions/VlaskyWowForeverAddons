@@ -1,0 +1,227 @@
+-- Shared helpers: money, colours, time, daily reset, player side, item info.
+local _, ns = ...
+
+local U = {}
+ns.U = U
+
+---------------------------------------------------------------------------
+-- Colours (hex without the |cff prefix)
+---------------------------------------------------------------------------
+U.COLOR = {
+  gold = "ffd100",
+  white = "ffffff",
+  gray = "9d9d9d",
+  dim = "7f7f7f",
+  green = "40ff40",
+  yellow = "ffd640",
+  red = "ff5050",
+  blue = "4aa3ff",
+  orange = "ff9933",
+  alliance = "4a90ff",
+  horde = "ff4040",
+}
+
+function U.Color(hex, text)
+  return "|cff" .. hex .. tostring(text) .. "|r"
+end
+
+U.TIER_COLOR = { J = "1eff00", E = "0070dd", A = "a335ee" }
+U.TIER_NAME = { J = "Journeyman", E = "Expert", A = "Artisan" }
+U.TIER_ORDER = { J = 1, E = 2, A = 3 }
+
+U.ICON_CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
+U.ICON_CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14:14|t"
+U.ICON_WAIT = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14:14|t"
+
+---------------------------------------------------------------------------
+-- Money
+---------------------------------------------------------------------------
+local GOLD_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t"
+local SILVER_ICON = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
+local COPPER_ICON = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
+
+-- Short coin text, e.g. "12g 34s", "3s 50c", "75c". Rounds away copper above 1 gold.
+function U.Money(copper, withIcons)
+  if not copper then return "" end
+  copper = math.floor(copper + 0.5)
+  local negative = copper < 0
+  if negative then copper = -copper end
+  local g = math.floor(copper / 10000)
+  local s = math.floor((copper % 10000) / 100)
+  local c = copper % 100
+  local gi, si, ci = "g", "s", "c"
+  if withIcons then gi, si, ci = GOLD_ICON, SILVER_ICON, COPPER_ICON end
+  local text
+  if g > 0 then
+    text = s > 0 and ("%d%s %d%s"):format(g, gi, s, si) or ("%d%s"):format(g, gi)
+  elseif s > 0 then
+    text = c > 0 and ("%d%s %d%s"):format(s, si, c, ci) or ("%d%s"):format(s, si)
+  else
+    text = ("%d%s"):format(c, ci)
+  end
+  return negative and ("-" .. text) or text
+end
+
+---------------------------------------------------------------------------
+-- Numbers & strings
+---------------------------------------------------------------------------
+function U.Commas(n)
+  local s = tostring(math.floor((n or 0) + 0.5))
+  local formatted = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+  return (formatted:gsub("^,", ""):gsub("^%-,", "-"))
+end
+
+function U.Trim(s)
+  return (s and s:gsub("^%s+", ""):gsub("%s+$", "")) or s
+end
+
+-- Plain (non-pattern) prefix check
+function U.StartsWith(s, prefix)
+  return s and prefix and s:sub(1, #prefix) == prefix
+end
+
+---------------------------------------------------------------------------
+-- Time
+---------------------------------------------------------------------------
+function U.Now()
+  return (GetServerTime and GetServerTime()) or time()
+end
+
+function U.Ago(t)
+  if not t then return "never" end
+  local d = U.Now() - t
+  if d < 0 then d = 0 end
+  if d < 60 then return "just now" end
+  if d < 3600 then return ("%dm ago"):format(math.floor(d / 60)) end
+  if d < 86400 then return ("%dh ago"):format(math.floor(d / 3600)) end
+  return ("%dd ago"):format(math.floor(d / 86400))
+end
+
+function U.Duration(seconds)
+  seconds = math.max(0, math.floor(seconds or 0))
+  local h = math.floor(seconds / 3600)
+  local m = math.floor((seconds % 3600) / 60)
+  if h > 0 then return ("%dh %dm"):format(h, m) end
+  if m > 0 then return ("%dm %ds"):format(m, seconds % 60) end
+  return ("%ds"):format(seconds)
+end
+
+function U.SecondsUntilDailyReset()
+  if C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset then
+    local s = C_DateAndTime.GetSecondsUntilDailyReset()
+    if s and s > 0 then return s end
+  end
+  if GetQuestResetTime then
+    local s = GetQuestResetTime()
+    if s and s > 0 then return s end
+  end
+  return nil
+end
+
+-- Server time of the most recent daily reset (dailies done after this count as "today").
+function U.LastDailyReset()
+  local untilReset = U.SecondsUntilDailyReset()
+  if not untilReset then return U.Now() - 86400 end
+  return U.Now() + untilReset - 86400
+end
+
+---------------------------------------------------------------------------
+-- Player
+---------------------------------------------------------------------------
+-- "Alliance", "Horde" or nil (e.g. a Skyborne character before choosing a side)
+function U.PlayerSide()
+  local side = UnitFactionGroup and UnitFactionGroup("player")
+  if side == "Alliance" or side == "Horde" then return side end
+  return nil
+end
+
+function U.CharacterKey()
+  local name, second = UnitName("player")
+  local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName() or "?"
+  -- Forever characters have two-part names; UnitName's second return can be the second name.
+  local full = second and second ~= "" and (name .. " " .. second) or name
+  return (full or "?") .. "-" .. realm
+end
+
+-- Each auction house (ruleset/realm + faction) has its own prices.
+function U.HouseKey()
+  local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName() or "?"
+  local side = (UnitFactionGroup and UnitFactionGroup("player")) or "?"
+  return realm .. "-" .. side
+end
+
+---------------------------------------------------------------------------
+-- Items
+---------------------------------------------------------------------------
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local GetItemNameByID = C_Item and C_Item.GetItemNameByID
+local GetItemIconByID = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+local GetItemQualityByID = C_Item and C_Item.GetItemQualityByID
+
+function U.ItemName(itemID)
+  if not itemID then return nil end
+  local name = GetItemNameByID and GetItemNameByID(itemID)
+  if not name and GetItemInfo then name = GetItemInfo(itemID) end
+  return name
+end
+
+function U.ItemIcon(itemID)
+  if not itemID then return 134400 end -- question mark
+  return (GetItemIconByID and GetItemIconByID(itemID)) or 134400
+end
+
+function U.ItemQuality(itemID)
+  if not itemID then return nil end
+  if GetItemQualityByID then return GetItemQualityByID(itemID) end
+  if GetItemInfo then
+    local _, _, quality = GetItemInfo(itemID)
+    return quality
+  end
+end
+
+function U.ItemLink(itemID)
+  if not itemID or not GetItemInfo then return nil end
+  local _, link = GetItemInfo(itemID)
+  return link
+end
+
+function U.ItemIDFromLink(link)
+  if type(link) ~= "string" then return nil end
+  local id = link:match("item:(%d+)")
+  return id and tonumber(id)
+end
+
+-- Ask the client to load item data; ns.Items fires "ITEM_LOADED" when it arrives.
+function U.RequestItem(itemID)
+  if not itemID then return end
+  if C_Item and C_Item.RequestLoadItemDataByID then
+    C_Item.RequestLoadItemDataByID(itemID)
+  elseif GetItemInfo then
+    GetItemInfo(itemID)
+  end
+end
+
+function U.IsSecret(value)
+  return issecretvalue ~= nil and issecretvalue(value) or false
+end
+
+---------------------------------------------------------------------------
+-- Tables
+---------------------------------------------------------------------------
+function U.Keys(t)
+  local out = {}
+  for k in pairs(t) do out[#out + 1] = k end
+  return out
+end
+
+function U.SortedKeys(t)
+  local out = U.Keys(t)
+  table.sort(out, function(a, b) return tostring(a) < tostring(b) end)
+  return out
+end
+
+function U.Count(t)
+  local n = 0
+  for _ in pairs(t) do n = n + 1 end
+  return n
+end
