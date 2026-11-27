@@ -90,7 +90,7 @@ local function AgeText(t)
   return U.Color(color, U.Ago(t))
 end
 
-local NOTE = "Prices are a snapshot: listings can sell or change before you buy. Refresh right before buying. Red = older than a day; * = fewer listed than you need."
+local NOTE = "Click a row to buy what it needs (prices are searched again first). Prices are a snapshot: red = older than a day, * = fewer listed than you need."
 
 ---------------------------------------------------------------------------
 -- Craftsman panel
@@ -161,14 +161,14 @@ local function CraftsmanRow(writ)
   local c = P:WritCost(writ)
   local status, statusSort = V.Status(writ)
   local rep, repValue = V.Rep(writ)
-  local writText = c.carried and U.Color(U.COLOR.green, "in bags") or P:Format(c.writPrice, c.writAge)
+  local writText = U.IconText(writ.itemID, 14) .. " " .. (c.carried and U.Color(U.COLOR.green, "in bags") or P:Format(c.writPrice, c.writAge))
   local itemText
-  if not c.itemID then itemText = U.Color(U.COLOR.dim, "unknown ID")
-  elseif c.missingQty == 0 then itemText = U.Color(U.COLOR.green, "have it")
-  else itemText = P:Format(c.itemMissing, c.itemAge, c.itemEnough) end
+  if not c.itemID then itemText = U.Color(U.COLOR.dim, "ID not found yet")
+  elseif c.missingQty == 0 then itemText = U.IconText(c.itemID, 14) .. " " .. U.Color(U.COLOR.green, "have it")
+  else itemText = U.IconText(c.itemID, 14) .. " " .. P:Format(c.itemMissing, c.itemAge, c.itemEnough) end
   local recipeText = ""
   if c.recipeID then
-    recipeText = c.recipeKnown and U.Color(U.COLOR.green, "known") or P:Format(c.recipePrice, c.recipeAge)
+    recipeText = U.IconText(c.recipeID, 14) .. " " .. (c.recipeKnown and U.Color(U.COLOR.green, "known") or P:Format(c.recipePrice, c.recipeAge))
   end
   local totalText = c.complete and U.Money(c.total) or (c.total > 0 and (U.Money(c.total) .. U.Color(U.COLOR.gray, "+?")) or U.Color(U.COLOR.dim, "?"))
   return {
@@ -185,9 +185,12 @@ local function CraftsmanRow(writ)
       rpg = c.complete and c.repPerGold or -1, age = c.oldest or 0,
     },
     tiebreak = writ.name or tostring(writ.itemID),
+    items = { writ = writ.itemID, item = c.itemID, recipe = c.recipeID },
     onEnter = function(frame) V.Tooltip(frame, writ) end,
     onLeave = function() GameTooltip:Hide() end,
-    onClick = function(frame) V.Click(frame, writ) end,
+    onClick = function(frame)
+      if IsShiftKeyDown() or IsControlKeyDown() then V.Click(frame, writ) else AT.BuyDialog:Open("writ", writ) end
+    end,
   }
 end
 
@@ -267,17 +270,17 @@ local function WaylaidRow(crate, st)
   local cost = ns.Crates:Cost(crate, st)
   local status, statusSort = CV.Status(st)
   local carried = st.unfilled > 0 or st.sealed > 0
-  local crateText = carried and U.Color(U.COLOR.green, "in bags") or P:Format(cost.cratePrice, cost.age)
+  local crateText = (cost.crateID and (U.IconText(cost.crateID, 14) .. " ") or "") .. (carried and U.Color(U.COLOR.green, "in bags") or P:Format(cost.cratePrice, cost.age))
   local i = cost.cheapestMissingIndex
   local bundleText, bundleCost, oldest = U.Color(U.COLOR.dim, "scan the AH"), nil, nil
   if st.state == "full" or st.state == "sealed" then
     local best = crate.options[st.bestIndex]
-    bundleText = U.Color(U.COLOR.green, ("%d %s (have)"):format(best.qty, best.name))
+    bundleText = U.IconText(st.options[st.bestIndex].itemID, 14) .. " " .. U.Color(U.COLOR.green, ("%d %s (have)"):format(best.qty, best.name))
     bundleCost = 0
   elseif i then
     local opt, o = crate.options[i], st.options[i]
     local color = o.state == "partial" and U.COLOR.yellow or U.COLOR.white
-    bundleText = U.Color(color, ("%d %s"):format(opt.qty, opt.name) .. (o.have > 0 and (" (%d)"):format(o.have) or ""))
+    bundleText = U.IconText(o.itemID, 14) .. " " .. U.Color(color, ("%d %s"):format(opt.qty, opt.name) .. (o.have > 0 and (" (%d)"):format(o.have) or ""))
     bundleCost = cost.cheapestMissing
     oldest = cost.options[i].age
   end
@@ -293,7 +296,7 @@ local function WaylaidRow(crate, st)
   return {
     icon = CV.Icon(crate),
     cells = {
-      status = status, name = CV.Name(crate, st), favor = CV.Favor(crate), coin = U.Money(crate.silver),
+      status = status, name = CV.Name(crate), favor = CV.Favor(crate), coin = U.Money(crate.silver),
       crate = crateText, bundle = bundleText,
       bundleCost = bundleCost and (bundleCost == 0 and U.Color(U.COLOR.green, "0") or P:Format(bundleCost, oldest, i and cost.options[i].enough)) or "",
       total = total and U.Money(total) or U.Color(U.COLOR.dim, "?"),
@@ -301,17 +304,22 @@ local function WaylaidRow(crate, st)
       age = AgeText(oldest),
     },
     sort = {
-      status = statusSort, name = crate.short, favor = crate.favor, coin = crate.silver,
+      status = statusSort, name = CV.NameSort(crate), favor = crate.favor, coin = crate.silver,
       crate = carried and 0 or (cost.cratePrice or math.huge), bundle = st.bestRatio,
       bundleCost = bundleCost or math.huge, total = total or math.huge,
       perFavor = total and (total / crate.favor) or math.huge, age = oldest or 0,
     },
     tiebreak = crate.short,
+    items = { name = cost.crateID, crate = cost.crateID, bundle = i and st.options[i].itemID or (st.bestIndex and st.options[st.bestIndex].itemID) },
     onEnter = function(frame) CV.Tooltip(frame, crate) end,
     onLeave = function() GameTooltip:Hide() end,
     onClick = function()
       local id = ns.Items:GetID(crate.name)
-      if IsShiftKeyDown() and id then W.LinkInChat(id) end
+      if IsShiftKeyDown() then
+        if id then W.LinkInChat(id) end
+      else
+        AT.BuyDialog:Open("crate", crate)
+      end
     end,
   }
 end
@@ -434,8 +442,34 @@ local function LogLayout(force)
   end
 end
 
-function AT:Show(id)
+-- An empty display mode: Blizzard's SetDisplayMode hides all of its own views for it, keeps its
+-- state consistent, and its tabs switch back as usual when clicked.
+local OUR_MODE = {}
+local savedMode
+
+local function BlizzardViews(show)
+  if not (integrated and host == AuctionHouseFrame and host.SetDisplayMode and host.GetDisplayMode) then return end
+  local current = host:GetDisplayMode()
+  if show then
+    if current ~= OUR_MODE then return end -- the user already switched to something else
+    local mode = savedMode or (AuctionHouseFrameDisplayMode and AuctionHouseFrameDisplayMode.Buy)
+    if mode then
+      local ok, err = pcall(host.SetDisplayMode, host, mode)
+      if not ok then ns:Log("W", "couldn't restore the AH view: " .. tostring(err)) end
+    end
+  else
+    if current ~= OUR_MODE then savedMode = current end
+    local ok, err = pcall(host.SetDisplayMode, host, OUR_MODE)
+    if not ok then ns:Log("W", "couldn't hide the AH view: " .. tostring(err)) end
+    if PanelTemplates_SetTab then pcall(PanelTemplates_SetTab, host, 0) end -- no Blizzard tab looks selected
+  end
+end
+
+-- id = nil closes our panel. restore = put Blizzard's previous view back (our tab clicked again).
+function AT:Show(id, restore)
+  local wasOpen = activeID ~= nil
   activeID = id
+  if id then BlizzardViews(false) elseif wasOpen and restore then BlizzardViews(true) end
   for _, def in ipairs(defs) do
     local p = panels[def.id]
     if p then
@@ -518,7 +552,7 @@ function AT:Setup()
 
     local function Click()
       if integrated then HookTabs() end -- catch tabs other addons added after the AH opened
-      if activeID == def.id then AT:Show(nil) else AT:Show(def.id) end
+      if activeID == def.id then AT:Show(nil, true) else AT:Show(def.id) end
     end
     local tab
     if integrated then
@@ -578,3 +612,309 @@ ns:Subscribe("AH_STATUS", function()
     if def.top and panels[def.id] and panels[def.id]:IsShown() then def.top:Update() end
   end
 end)
+
+---------------------------------------------------------------------------
+-- Buy dialog. Opens from a row in the Craftsman or Waylaid tab, searches the parts again, then
+-- buys on your clicks: everything, the writ / crate, or the item / cheapest bundle. Each purchase
+-- shows the AH's current price and waits for Confirm; nothing is bought without a click.
+---------------------------------------------------------------------------
+local BD = { parts = {} }
+AT.BuyDialog = BD
+local dlg
+
+local PART_LABEL = { writ = "Writ", item = "Item", recipe = "Recipe", crate = "Crate", bundle = "Bundle" }
+
+local function Fresh(itemID)
+  local rec = ns.Pricing:Get(itemID)
+  return rec and rec.src == "search" and BD.openedAt and rec.t >= BD.openedAt and rec or nil
+end
+
+-- What still has to be bought for the writ / crate. Bundles: the cheapest missing one.
+function BD:BuildParts()
+  local parts, note = {}, nil
+  if self.kind == "writ" then
+    local writ = self.obj
+    local c = ns.Pricing:WritCost(writ)
+    if not c.carried then
+      parts[#parts + 1] = { key = "writ", itemID = writ.itemID, qty = 1, name = ns.Data.WRIT_PREFIX .. (writ.name or "?") }
+    end
+    if c.missingQty > 0 then
+      if c.itemID then
+        parts[#parts + 1] = { key = "item", itemID = c.itemID, qty = c.missingQty, name = writ.name }
+      else
+        note = "The crafted item's ID isn't known yet, so it can't be bought here."
+      end
+    end
+    if c.recipeID and not c.recipeKnown then
+      parts[#parts + 1] = { key = "recipe", itemID = c.recipeID, qty = 1, name = U.ItemName(c.recipeID) or "Recipe" }
+    end
+  else
+    local crate = self.obj
+    local st = ns.Crates:Status(crate)
+    local cost = ns.Crates:Cost(crate, st)
+    if st.unfilled == 0 and st.sealed == 0 then
+      if cost.crateID then
+        parts[#parts + 1] = { key = "crate", itemID = cost.crateID, qty = 1, name = crate.name }
+      else
+        note = "This crate's item ID isn't known yet, so it can't be bought here."
+      end
+    end
+    if st.state ~= "full" and st.state ~= "sealed" then
+      local i = cost.cheapestMissingIndex or st.bestIndex
+      local o = i and st.options[i]
+      if o and o.itemID then
+        parts[#parts + 1] = { key = "bundle", itemID = o.itemID, qty = o.need - o.have, name = crate.options[i].name }
+      end
+    end
+  end
+  -- keep what was bought already while the dialog is open
+  for _, p in ipairs(parts) do
+    local old = self.parts[p.key]
+    if old and old.itemID == p.itemID then p.bought, p.spent = old.bought, old.spent end
+  end
+  self.list = parts
+  self.parts = {}
+  for _, p in ipairs(parts) do self.parts[p.key] = p end
+  self.note = note
+end
+
+-- Search again every item this dialog might buy (crates: every bundle, to find the cheapest).
+function BD:SearchAll()
+  local ids = {}
+  if self.kind == "writ" then
+    local c = ns.Pricing:WritCost(self.obj)
+    ids = { self.obj.itemID, c.itemID, c.recipeID }
+  else
+    -- the crate first, then bundles cheapest-first (by the last known prices), so the ones that
+    -- decide the price are fresh first even if another item is slow to answer
+    local st = ns.Crates:Status(self.obj)
+    local cost = ns.Crates:Cost(self.obj, st)
+    ids[1] = ns.Items:GetID(self.obj.name)
+    local order = {}
+    for i, o in ipairs(st.options) do
+      if o.itemID then order[#order + 1] = { id = o.itemID, cost = cost.options[i].missing or math.huge } end
+    end
+    table.sort(order, function(a, b) return a.cost < b.cost end)
+    for _, o in ipairs(order) do ids[#ids + 1] = o.id end
+  end
+  local list = {}
+  for _, id in pairs(ids) do if id then list[#list + 1] = id end end
+  self.openedAt = U.Now()
+  ns.AH:SetPaused(false)
+  ns.AH:QueueSearch(list, true)
+end
+
+local function Button(parent, text, w, fn)
+  local b = W.Button(parent, text, w, 22, fn)
+  return b
+end
+
+local function CreateDialog()
+  dlg = CreateFrame("Frame", "VlaskyCommerceBuyDialog", UIParent)
+  dlg:SetSize(470, 250)
+  dlg:SetFrameStrata("DIALOG")
+  dlg:SetToplevel(true)
+  dlg:SetClampedToScreen(true)
+  dlg:EnableMouse(true)
+  dlg:SetMovable(true)
+  dlg:RegisterForDrag("LeftButton")
+  dlg:SetScript("OnDragStart", dlg.StartMoving)
+  dlg:SetScript("OnDragStop", dlg.StopMovingOrSizing)
+  W.Skin(dlg, { 0.04, 0.04, 0.05, 0.98 }, { 0.6, 0.5, 0.2, 1 })
+  tinsert(UISpecialFrames, "VlaskyCommerceBuyDialog")
+  dlg.icon = dlg:CreateTexture(nil, "ARTWORK")
+  dlg.icon:SetSize(28, 28)
+  dlg.icon:SetPoint("TOPLEFT", 10, -10)
+  dlg.title = W.Text(dlg, "GameFontNormal")
+  dlg.title:SetPoint("TOPLEFT", dlg.icon, "TOPRIGHT", 8, -2)
+  dlg.title:SetPoint("RIGHT", -34, 0)
+  dlg.title:SetWordWrap(false)
+  dlg.sub = W.Text(dlg, "GameFontHighlightSmall")
+  dlg.sub:SetPoint("TOPLEFT", dlg.title, "BOTTOMLEFT", 0, -3)
+  W.CloseButton(dlg, function() BD:Close() end)
+  dlg.rows = {}
+  for i = 1, 3 do
+    local r = CreateFrame("Frame", nil, dlg)
+    r:SetSize(450, 20)
+    r:SetPoint("TOPLEFT", 10, -48 - (i - 1) * 22)
+    r.left = W.Text(r, "GameFontHighlight")
+    r.left:SetPoint("LEFT", 0, 0)
+    r.left:SetWidth(280)
+    r.left:SetWordWrap(false)
+    r.right = W.Text(r, "GameFontHighlight", nil, "RIGHT")
+    r.right:SetPoint("RIGHT", 0, 0)
+    r.right:SetWidth(170)
+    dlg.rows[i] = r
+  end
+  dlg.total = W.Text(dlg, "GameFontNormal", nil, "RIGHT")
+  dlg.total:SetPoint("TOPRIGHT", -10, -118)
+  dlg.status = W.Text(dlg, "GameFontHighlightSmall")
+  dlg.status:SetPoint("TOPLEFT", 10, -140)
+  dlg.status:SetPoint("RIGHT", -10, 0)
+  dlg.status:SetWordWrap(true)
+  dlg.buyAll = Button(dlg, "Buy all", 140, function()
+    if BD.queue and #BD.queue > 0 then BD:Next() else BD:BuyAll() end
+  end)
+  dlg.buyAll:SetPoint("BOTTOMLEFT", 10, 40)
+  dlg.buyA = Button(dlg, "", 145, function() BD:BuyKey(BD.kind == "writ" and "writ" or "crate") end)
+  dlg.buyA:SetPoint("LEFT", dlg.buyAll, "RIGHT", 6, 0)
+  dlg.buyB = Button(dlg, "", 145, function() BD:BuyKey(BD.kind == "writ" and "item" or "bundle") end)
+  dlg.buyB:SetPoint("LEFT", dlg.buyA, "RIGHT", 6, 0)
+  dlg.confirm = Button(dlg, "Confirm", 300, function() ns.Buy:Confirm() end)
+  dlg.confirm:SetPoint("BOTTOMLEFT", 10, 10)
+  dlg.cancel = Button(dlg, "Cancel", 140, function() BD.queue = nil; ns.Buy:Cancel() end)
+  dlg.cancel:SetPoint("LEFT", dlg.confirm, "RIGHT", 6, 0)
+  dlg:SetScript("OnHide", function() if ns.Buy:IsBusy() then ns.Buy:Cancel() end end)
+  dlg:Hide()
+  return dlg
+end
+
+function BD:Open(kind, obj)
+  if not ns.AH:IsOpen() then return end
+  dlg = dlg or CreateDialog()
+  if ns.Buy:IsBusy() then ns.Buy:Cancel() end
+  self.kind, self.obj, self.parts, self.queue = kind, obj, {}, nil
+  dlg:ClearAllPoints()
+  if host and host:IsShown() then dlg:SetPoint("TOP", host, "TOP", 0, -80) else dlg:SetPoint("CENTER") end
+  if kind == "writ" then
+    dlg.icon:SetTexture(U.ItemIcon(obj.itemID))
+    dlg.title:SetText(ns.UI.WritView.Name(obj))
+    dlg.buyA:SetText("Buy writ")
+    dlg.buyB:SetText("Buy item")
+  else
+    dlg.icon:SetTexture(ns.UI.CrateView.Icon(obj))
+    dlg.title:SetText(ns.UI.CrateView.Name(obj))
+    dlg.buyA:SetText("Buy crate")
+    dlg.buyB:SetText("Buy cheapest bundle")
+  end
+  self:SearchAll()
+  dlg:Show()
+  self:Refresh()
+end
+
+function BD:Close()
+  self.queue = nil
+  if dlg then dlg:Hide() end
+end
+
+function BD:IsShown() return dlg and dlg:IsShown() end
+
+-- Quote for a part from this dialog's fresh search (nil until it arrives).
+function BD:Quote(part)
+  if not Fresh(part.itemID) then return nil end
+  local cost, enough = ns.Pricing:Cost(part.itemID, part.qty)
+  return cost, enough
+end
+
+local function Remaining(part) return math.max(0, part.qty - (part.bought or 0)) end
+
+function BD:BuyKey(key)
+  if ns.Buy:IsBusy() then return end
+  local part = self.parts[key]
+  if not part or Remaining(part) == 0 then return end
+  local quote = self:Quote(part)
+  if not quote then return end
+  local p = { itemID = part.itemID, qty = Remaining(part), name = part.name, quote = quote, key = key }
+  self.current = part
+  ns.Buy:Begin(p)
+  self:Refresh()
+end
+
+-- Everything still missing, one purchase per click (WoW needs a click for each AH purchase).
+function BD:BuyAll()
+  if ns.Buy:IsBusy() then return end
+  self.queue = {}
+  for _, p in ipairs(self.list or {}) do
+    if Remaining(p) > 0 and self:Quote(p) then self.queue[#self.queue + 1] = p.key end
+  end
+  self:Next()
+end
+
+function BD:Next()
+  local key = self.queue and table.remove(self.queue, 1)
+  if not key then self.queue = nil; self:Refresh(); return end
+  self:BuyKey(key)
+end
+
+function BD:Refresh()
+  if not self:IsShown() then return end
+  self:BuildParts()
+  local pending, total, allFresh = 0, 0, true
+  for i, r in ipairs(dlg.rows) do
+    local part = self.list[i]
+    if part then
+      r:Show()
+      local qtyText = part.qty > 1 and (" x" .. part.qty) or ""
+      r.left:SetText(("%s  %s %s%s"):format(U.Color(U.COLOR.gray, PART_LABEL[part.key] or ""), U.IconText(part.itemID, 16), part.name or "?", qtyText))
+      local text
+      if Remaining(part) == 0 then
+        text = U.ICON_CHECK .. " " .. U.Color(U.COLOR.green, "bought " .. U.Money(part.spent or 0))
+      else
+        local cost, enough = self:Quote(part)
+        local rec = ns.Pricing:Get(part.itemID)
+        if cost then
+          text = U.Money(cost) .. (enough == false and U.Color(U.COLOR.red, " (not enough listed)") or "")
+          total = total + cost
+          pending = pending + 1
+        elseif rec and rec.src == "search" and rec.t >= (self.openedAt or 0) then
+          text = U.Color(U.COLOR.red, "none listed")
+        else
+          text = U.Color(U.COLOR.gray, "searching...")
+          allFresh = false
+        end
+      end
+      r.right:SetText(text)
+    else
+      r:Hide()
+    end
+  end
+  dlg.sub:SetText(allFresh and U.Color(U.COLOR.green, "Prices searched just now") or U.Color(U.COLOR.gray, "Searching current prices..."))
+  dlg.total:SetText(pending > 0 and ("Total: " .. U.Money(total)) or "")
+  -- status / current purchase
+  local B = ns.Buy
+  local status = self.note and U.Color(U.COLOR.yellow, self.note) or ""
+  if B.state ~= "idle" and B.message then
+    local color = (B.state == "failed" or B.state == "unknown") and U.COLOR.red or (B.state == "done" and U.COLOR.green or U.COLOR.white)
+    status = U.Color(color, B.message)
+    if B.state == "confirm" and B.increase and B.increase > 0 then
+      status = status .. U.Color(U.COLOR.orange, ("\nThat's %s more than the search showed."):format(U.Money(B.increase)))
+    end
+  end
+  if #self.list == 0 and not self.note then status = U.Color(U.COLOR.green, "You have everything this needs.") end
+  dlg.status:SetText(status)
+  local busy = B:IsBusy()
+  local function CanBuy(key)
+    local p = self.parts[key]
+    return not busy and p and Remaining(p) > 0 and self:Quote(p) ~= nil
+  end
+  local nextKey = self.queue and self.queue[1]
+  if nextKey and not busy then
+    local p = self.parts[nextKey]
+    dlg.buyAll:SetText("Buy next: " .. (PART_LABEL[nextKey] or nextKey))
+    dlg.buyAll:SetEnabled(p ~= nil)
+  else
+    dlg.buyAll:SetText("Buy all")
+    dlg.buyAll:SetEnabled(not busy and pending > 0)
+  end
+  dlg.buyA:SetEnabled(CanBuy(self.kind == "writ" and "writ" or "crate"))
+  dlg.buyB:SetEnabled(CanBuy(self.kind == "writ" and "item" or "bundle"))
+  dlg.confirm:SetShown(B.state == "confirm")
+  dlg.cancel:SetShown(busy)
+  if B.state == "confirm" then dlg.confirm:SetText("Confirm: " .. U.Money(B.price or 0)) end
+end
+
+ns:Subscribe("PRICES_UPDATED", function() if BD:IsShown() then BD:Refresh() end end)
+ns:Subscribe("BUY_UPDATE", function() if BD:IsShown() then BD:Refresh() end end)
+-- The purchase engine counts on its own copy of the part; add the result to the dialog's part.
+-- ("Buy all": the next part then waits for its own click; the button reads "Buy next".)
+ns:Subscribe("BUY_DONE", function(_, p)
+  if not BD:IsShown() or not p or not p.key then return end
+  local part = BD.parts[p.key]
+  if part and part.itemID == p.itemID then
+    part.bought = (part.bought or 0) + (p.bought or 0)
+    part.spent = (part.spent or 0) + (p.spent or 0)
+  end
+  if BD.queue and #BD.queue == 0 then BD.queue = nil end -- "Buy all" finished
+  BD:Refresh()
+end)
+ns:Subscribe("AH_CLOSED", function() BD:Close() end)

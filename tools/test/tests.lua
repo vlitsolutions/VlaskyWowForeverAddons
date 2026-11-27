@@ -22,6 +22,13 @@ M.questTitles[94240] = "Craftsman's Writ: Herbalist's Gloves"
 M.questTitles[94346] = "Craftsman's Writ: Runic Leather Headband"
 M.questUncached[94346] = true
 M.questTitles[94241] = "Some Other Quest"
+-- candidate IDs from the classic item database, confirmed by the client's item name
+M.AddItem(3391, "Elixir of Ogre's Strength", false)
+M.AddItem(5540, "Pearl-handled Dagger", false)   -- same item; Forever writes it "Pearl-Handled"
+M.AddItem(9224, "Elixir of Demonslaying", false) -- Forever's writ wants "Potion of Demonslaying"
+-- a Forever crate found by reading the item ID range
+M.AddItem(248712, "Waylaid Crate: Artisan Ingots", false)
+M.items[248712].quality = 2
 -- 0.1.0 saved prices under an empty realm name ("-Alliance"); 0.1.1 moves them
 VlaskyCommerceDB = { prices = { ["-" .. SIDE] = { [1] = { t = 1, total = 0, src = "old" } } }, lastFullScan = { ["-" .. SIDE] = 1 } }
 -- some items known to the client
@@ -190,6 +197,36 @@ check(s2.doneToday == 1, "counted in today's summary (" .. s2.doneToday .. ")")
 M.completed[94240] = nil
 
 ---------------------------------------------------------------------------
+section("item IDs and zones found in game")
+---------------------------------------------------------------------------
+local function InLog(text)
+  for _, line in ipairs(ns.db.log) do if line:find(text, 1, true) then return true end end
+  return false
+end
+check(ns.Items:GetID("Elixir of Ogre's Strength") == 3391, "candidate ID confirmed by the item's name")
+check(ns.Items:GetID("Pearl-Handled Dagger") == 5540, "candidate accepted when only the capitalisation differs")
+check(ns.Items:GetID("Potion of Demonslaying") == nil, "candidate rejected when the client names the item differently")
+check(ns.Items:GetID("Waylaid Crate: Artisan Ingots") == 248712, "crate ID found by reading Forever's item ID range")
+check(InLog("item ID candidates:") and InLog("item ID scan:"), "both ID searches logged")
+check(ns.db.itemScan ~= nil, "the ID range is read once per client build")
+M.questLog = { { questID = 94276, mapID = 1434 } } -- the Wicked Mithril Blade writ is in the quest log
+M.FireEvent("QUEST_ACCEPTED", 94276)
+M.Advance(2)
+check(ns.Writs:Get(264076).zone == "Stranglethorn Vale", "turn-in zone learned from the quest's map marker")
+check(ns.db.writs[264076].zone == "Stranglethorn Vale", "and saved")
+M.questLog = {}
+local cvq = ns.UI.CrateView
+local ingots, ore
+for _, c in ipairs(ns.Data.Crates) do
+  if c.short == "Artisan Ingots" then ingots = c end
+  if c.kind == "gathered" and not ns.Items:GetID(c.name) and not ore then ore = c end
+end
+check(cvq.Quality(ingots) == 2, "crate quality from the item")
+check(cvq.Quality(ore) == 1, "gathered-goods crate without an ID counts as white")
+check(cvq.Name(ingots):find("1eff00", 1, true), "crate name in its quality colour")
+check(cvq.NameSort(ingots) < cvq.NameSort(ore), "sorting puts green crates before white ones")
+
+---------------------------------------------------------------------------
 section("pricing")
 ---------------------------------------------------------------------------
 ns.Pricing:Store(765, { { unit = 25, qty = 30 }, { unit = 20, qty = 10 } }, "test")
@@ -201,6 +238,8 @@ ns.Pricing:Store(2447, {}, "test")
 local c3, e3, t3 = ns.Pricing:Cost(2447, 5)
 check(c3 == nil and e3 == false and t3 ~= nil, "none listed")
 check(ns.Pricing:Format(nil, t3):find("none listed"), "format none listed")
+check(ns.U.Money(12345):find("GoldIcon", 1, true) and ns.U.Money(12345, true) == "1g 23s", "coin icons, plain text on request")
+check(ns.CleanText(ns.U.Money(12345)) == "1g 23s", "the log turns coin icons back into g/s/c")
 
 ---------------------------------------------------------------------------
 section("auction house: full scan, name learning, refresh, timeouts")
@@ -294,6 +333,29 @@ check(not writsTable.empty:IsShown(), "no 'nothing matches' text before the tabl
 M.Advance(0) -- the client lays the new window out on the next frame
 check(writsTable.colX ~= nil, "writs table laid out after the first frame")
 check(Drawn(writsTable) > 10 and not writsTable.empty:IsShown(), "writs table draws rows (" .. Drawn(writsTable) .. ")")
+check(writsTable.flat[1].isHeader and writsTable.flat[1].title:find("to do: +", 1, true), "group header shows the reputation and cost total")
+-- hovering the crafted item's cell shows that item's plain tooltip; the order name shows ours
+local wt1 = ns.UI.Tabs[1]
+wt1.state.search = "Troll's Blood"
+wt1:Refresh()
+M.Advance(0)
+local hrf = writsTable.rowFrames[2]
+check(hrf.row and hrf.row.items and hrf.row.items.have == 90001, "the item cell knows its item")
+local function CursorOn(rf, key)
+  for i, col in ipairs(writsTable.columns) do
+    if col.key == key then M.cursorX = rf:GetLeft() + writsTable.colX[i].x + writsTable.colX[i].w / 2 end
+  end
+end
+CursorOn(hrf, "have")
+M.Script(hrf, "OnEnter")
+local plain = table.concat(GameTooltip.lines, "\n")
+check(GameTooltip.lines[1] == "Lesser Troll's Blood Elixir" and not plain:find("Vlasky Commerce", 1, true) and not plain:find("Rewards", 1, true), "item cell: plain item tooltip")
+CursorOn(hrf, "name")
+M.Advance(0.2)
+check(table.concat(GameTooltip.lines, "\n"):find("Rewards", 1, true), "moving to the order name shows our tooltip")
+M.Script(hrf, "OnLeave")
+wt1.state.search = nil
+wt1:Refresh()
 for _, tab in ipairs(ns.UI.Tabs) do
   ns.UI.MainWindow:Select(tab.id)
   M.Advance(0)
@@ -324,6 +386,7 @@ for _, tab in ipairs(ns.UI.Tabs) do
     if rf.row and rf.row.isHeader then M.Click(rf); break end
   end
 end
+check(ns.UI.Tabs[2].table.flat[1].title:find("Favor", 1, true), "crate group header shows the Favor and cost total")
 local writsTab = ns.UI.Tabs[1]
 writsTab.state.group = "rep"; writsTab.state.rep = 125; writsTab:Refresh()
 writsTab.state.group = "prof"; writsTab.state.rep = nil; writsTab.state.zone = "continent:Kalimdor"; writsTab:Refresh()
@@ -361,6 +424,20 @@ for i, label in ipairs({ "Shopping", "Selling", "Cancelling", "Other" }) do
   t:SetPoint("LEFT", i == 1 and ahf.Tabs[3] or otherTabs[i - 1], "RIGHT", -15, 0)
   otherTabs[i] = t
 end
+AuctionHouseFrameDisplayMode = { Buy = { "CategoriesList", "SearchBar", "BrowseResultsFrame" }, Auctions = { "AuctionsFrame" } }
+for _, key in ipairs({ "CategoriesList", "SearchBar", "BrowseResultsFrame", "AuctionsFrame" }) do
+  ahf[key] = CreateFrame("Frame", nil, ahf)
+  ahf[key]:SetAllPoints(ahf)
+end
+function ahf:SetDisplayMode(mode)
+  if self.displayMode == mode then return end
+  self.displayMode = mode
+  for _, m in pairs(AuctionHouseFrameDisplayMode) do for _, k in ipairs(m) do self[k]:Hide() end end
+  for _, k in ipairs(mode) do self[k]:Show() end
+end
+function ahf:GetDisplayMode() return self.displayMode end
+ahf:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+ahf.Tabs[1]:SetScript("OnClick", function() ahf:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy) end)
 local otherView = CreateFrame("Frame", "TestAHOtherView", ahf)
 otherView:SetAllPoints(ahf)
 otherView:SetFrameLevel(500)
@@ -380,6 +457,8 @@ local AT = ns.UI.AuctionTabs
 M.Click(side1)
 M.Advance(0.5)
 check(AT.panels.craftsman:IsShown(), "Craftsman panel opens from its tab")
+check(not ahf.BrowseResultsFrame:IsShown() and not ahf.SearchBar:IsShown(), "Blizzard's Buy view is hidden while our tab is open")
+check(ahf.selectedTab == 0, "no Blizzard tab looks selected")
 check(AT.panels.craftsman:GetFrameLevel() > otherView:GetFrameLevel(), "panel drawn above the other addon's view")
 check(Drawn(ns.UI.AuctionTabs.defs[1].table) > 0, "AH Craftsman table draws rows")
 M.Click(otherTabs[2])
@@ -389,9 +468,67 @@ M.Advance(0.3)
 check(AT.panels.waylaid:IsShown() and Drawn(ns.UI.AuctionTabs.defs[2].table) > 0, "Waylaid panel opens with rows")
 M.Click(side2)
 check(not AT.panels.waylaid:IsShown(), "clicking the open tab again closes it")
+check(ahf:GetDisplayMode() == AuctionHouseFrameDisplayMode.Buy and ahf.BrowseResultsFrame:IsShown(), "and brings Blizzard's view back")
 M.Click(side1)
 M.Click(ahf.Tabs[1])
-check(not AT.panels.craftsman:IsShown(), "a Blizzard tab hides our panel")
+check(not AT.panels.craftsman:IsShown() and ahf.BrowseResultsFrame:IsShown(), "a Blizzard tab hides our panel and shows its view")
+
+-- buy dialog --------------------------------------------------------------------
+M.searchResults[264017] = { commodity = false, list = { { 12000, 1 }, { 13000, 1 } } }
+M.searchResults[90001] = { commodity = false, list = { { 2100, 1 }, { 2600, 1 } } }
+M.searchResults[765] = { commodity = true, list = { { 18, 50 }, { 22, 100 } } }
+M.searchResults[248680] = { commodity = false, list = { { 500, 1 } } }
+M.SetBag(0, {})
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+local BD = AT.BuyDialog
+local D
+BD:Open("writ", ns.Writs:Get(264017))
+D = _G.VlaskyCommerceBuyDialog
+M.Advance(6)
+check(BD:IsShown() and BD.parts.writ and BD.parts.item and not BD.parts.recipe, "dialog lists the writ and the item (recipe known)")
+check(BD:Quote(BD.parts.writ) == 12000 and BD:Quote(BD.parts.item) == 2100, "prices searched again for the dialog")
+local bought0 = #M.purchases
+M.Click(D.buyA)
+check(ns.Buy.state == "confirm" and #M.purchases == bought0, "buying an item listing waits for Confirm; nothing bought yet")
+M.Click(D.confirm)
+check(M.CountPurchases("bid") == 1 and M.purchases[#M.purchases][2] == 264017 * 10 + 1 and M.purchases[#M.purchases][3] == 12000, "Confirm buys the cheapest listing by its auction ID")
+M.Advance(1)
+check(ns.Buy.state == "done" and BD.parts.writ.bought == 1 and D.buyA.__enabled == false, "bought, and its button is off")
+local herbsCrate
+for _, c in ipairs(ns.Data.Crates) do if c.short == "Apprentice Herbs" then herbsCrate = c end end
+BD:Open("crate", herbsCrate)
+M.Advance(8)
+check(BD.parts.crate and BD.parts.bundle and BD.parts.bundle.itemID == 765 and BD:Quote(BD.parts.bundle) == 360, "crate dialog: the crate and the cheapest bundle, freshly priced")
+M.Click(D.buyB)
+check(ns.Buy.state == "quoting" and M.CountPurchases("start") == 1, "a commodity purchase asks the AH for a quote")
+M.Advance(1)
+check(ns.Buy.state == "confirm" and ns.Buy.price == 360 and D.confirm:IsShown(), "the quote waits for Confirm")
+M.Click(D.confirm)
+M.Advance(1)
+check(M.CountPurchases("confirm") == 1 and ns.Buy.state == "done", "confirmed and bought")
+M.quoteFactor = 3
+BD:Open("crate", herbsCrate)
+M.Advance(8)
+M.Click(D.buyB)
+M.Advance(1)
+check(ns.Buy.state == "failed" and M.CountPurchases("cancel") >= 1 and M.CountPurchases("confirm") == 1, "a quote far above the search is refused and cancelled")
+M.quoteFactor = 1
+BD:Open("crate", herbsCrate)
+M.Advance(8)
+M.Click(D.buyAll)
+check(ns.Buy.state == "confirm", "Buy all starts with the first part")
+M.Click(D.confirm)
+M.Advance(1)
+check(BD.queue and #BD.queue == 1 and D.buyAll:GetText():find("Buy next", 1, true), "then the next part waits for its own click")
+M.Click(D.buyAll)
+M.Advance(1)
+check(ns.Buy.state == "confirm", "next part quoted")
+M.Click(D.confirm)
+M.Advance(1)
+check(ns.Buy.state == "done" and BD.queue == nil, "Buy all done")
+BD:Close()
+check(not D:IsShown(), "dialog closes")
 local function LogHas(text)
   for _, line in ipairs(ns.db.log) do if line:find(text, 1, true) then return true end end
   return false

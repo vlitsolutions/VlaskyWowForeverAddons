@@ -49,7 +49,8 @@ function securecallfunction(fn, ...) return fn(...) end
 function issecretvalue() return false end
 function IsShiftKeyDown() return M.shift or false end
 function IsControlKeyDown() return false end
-function GetCursorPosition() return 100, 100 end
+M.cursorX, M.cursorY = 100, 100
+function GetCursorPosition() return M.cursorX, M.cursorY end
 math.atan2 = math.atan2 or math.atan
 
 C_Timer = {}
@@ -84,6 +85,13 @@ function M.Advance(seconds)
   M.serverTime = M.serverTime + math.floor(target - M.gameTime)
   M.gameTime = target
   M.Layout()
+  -- one frame update: OnUpdate scripts of visible frames get the elapsed time
+  local n = #M.frames
+  for i = 1, n do
+    local f = M.frames[i]
+    local s = f.__scripts.OnUpdate
+    if s and f:IsVisible() then s(f, seconds or 0) end
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -400,6 +408,7 @@ C_XMLUtil = { GetTemplateInfo = function() return M.templates and {} or nil end 
 function PanelTemplates_TabResize() end
 function PanelTemplates_SelectTab() end
 function PanelTemplates_DeselectTab() end
+function PanelTemplates_SetTab(frame, id) frame.selectedTab = id end
 
 -- errors go to the client's error handler (BugSack in game); the tests read them here
 M.errors = {}
@@ -460,7 +469,7 @@ function C_Item.GetItemInfo(id)
   if it and it.cached then return it.name, "|Hitem:" .. id .. "|h[" .. it.name .. "]|h", 1 end
 end
 function C_Item.GetItemIconByID(id) return 134400 + (id % 10) end
-function C_Item.GetItemQualityByID() return 1 end
+function C_Item.GetItemQualityByID(id) local it = M.items[id]; return it and it.quality or 1 end
 function C_Item.RequestLoadItemDataByID(id)
   C_Timer.After(0.1, function()
     local it = M.items[id]
@@ -514,6 +523,15 @@ function C_TooltipInfo.GetMerchantItem(i)
 end
 
 C_QuestLog = {}
+M.questLog = {} -- { {questID = n, mapID = n} }
+function C_QuestLog.GetNumQuestLogEntries() return #M.questLog end
+function C_QuestLog.GetInfo(i) local q = M.questLog[i]; return q and { questID = q.questID, isHeader = false } end
+function C_QuestLog.GetNextWaypoint(questID)
+  for _, q in ipairs(M.questLog) do if q.questID == questID then return q.mapID, 0.5, 0.5 end end
+end
+M.maps = { [1434] = "Stranglethorn Vale" }
+C_Map = C_Map or {}
+function C_Map.GetMapInfo(id) return M.maps[id] and { name = M.maps[id] } end
 M.questUncached = {} -- titles the client has to ask the server for
 function C_QuestLog.IsQuestFlaggedCompleted(q) return M.completed[q] or false end
 function C_QuestLog.GetTitleForQuestID(q)
@@ -567,7 +585,11 @@ function C_AuctionHouse.IsThrottledMessageSystemReady() return true end
 function C_AuctionHouse.SendSearchQuery(key)
   M.sentSearches[#M.sentSearches + 1] = key.itemID
   local r = M.searchResults[key.itemID]
-  if r == false or r == nil then return end -- no answer: the addon must time out and retry
+  if r == false then return end -- no answer at all: the addon must time out and retry
+  if r == nil then -- nothing listed: the AH answers with no results
+    r = { commodity = true, list = {} }
+    M.searchResults[key.itemID] = r
+  end
   C_Timer.After(0.3, function()
     if r.commodity then
       M.FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", key.itemID)
@@ -590,6 +612,39 @@ end
 function C_AuctionHouse.GetNumItemSearchResults(key) local r = M.searchResults[key.itemID]; return r and #r.list or 0 end
 function C_AuctionHouse.GetItemSearchResultInfo(key, i)
   local e = M.searchResults[key.itemID].list[i]
-  return { buyoutAmount = e[1], quantity = e[2] }
+  return { buyoutAmount = e[1], quantity = e[2], auctionID = key.itemID * 10 + i }
+end
+
+-- purchases: every call is recorded; the AH answers a moment later
+M.purchases = {}
+M.quoteFactor = 1
+function C_AuctionHouse.StartCommoditiesPurchase(itemID, qty, unit)
+  table.insert(M.purchases, { "start", itemID, qty, unit })
+  local r = M.searchResults[itemID]
+  C_Timer.After(0.2, function()
+    if not r or not r.commodity then M.FireEvent("COMMODITY_PRICE_UNAVAILABLE") return end
+    local left, total = qty, 0
+    for _, e in ipairs(r.list) do
+      local take = math.min(left, e[2])
+      total, left = total + take * e[1], left - take
+    end
+    if left > 0 then M.FireEvent("COMMODITY_PRICE_UNAVAILABLE") return end
+    total = math.floor(total * M.quoteFactor)
+    M.FireEvent("COMMODITY_PRICE_UPDATED", math.ceil(total / qty), total)
+  end)
+end
+function C_AuctionHouse.ConfirmCommoditiesPurchase(itemID, qty)
+  table.insert(M.purchases, { "confirm", itemID, qty })
+  C_Timer.After(0.2, function() M.FireEvent("COMMODITY_PURCHASE_SUCCEEDED") end)
+end
+function C_AuctionHouse.CancelCommoditiesPurchase() table.insert(M.purchases, { "cancel" }) end
+function C_AuctionHouse.PlaceBid(auctionID, amount)
+  table.insert(M.purchases, { "bid", auctionID, amount })
+  C_Timer.After(0.2, function() M.FireEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", auctionID) end)
+end
+function M.CountPurchases(kind)
+  local n = 0
+  for _, pch in ipairs(M.purchases) do if pch[1] == kind then n = n + 1 end end
+  return n
 end
 function C_AuctionHouse.HasFullItemSearchResults() return true end

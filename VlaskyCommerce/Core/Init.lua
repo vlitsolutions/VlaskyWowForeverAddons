@@ -3,7 +3,7 @@ local ADDON, ns = ...
 
 ns.name = ADDON
 ns.title = "Vlasky Commerce"
-ns.BUILD = "0.1.2" -- code version; the .toc's Version is only re-read after a client restart
+ns.BUILD = "0.1.3" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
 
@@ -22,6 +22,7 @@ local logLines = {} -- replaced by the saved table once saved variables load
 local function Clean(s)
   if issecretvalue and issecretvalue(s) then return "<secret>" end -- can't inspect those
   s = tostring(s)
+  s = s:gsub("|T[^|]*GoldIcon[^|]*|t", "g"):gsub("|T[^|]*SilverIcon[^|]*|t", "s"):gsub("|T[^|]*CopperIcon[^|]*|t", "c")
   s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
   s = s:gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", "")
   return s

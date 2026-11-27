@@ -186,23 +186,38 @@ end
 ---------------------------------------------------------------------------
 -- Targeted searches
 ---------------------------------------------------------------------------
+-- The same sorts Blizzard's Buy tab uses: price, then name.
 local SORTS
 local function Sorts()
   if not SORTS then
-    local order = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0
-    SORTS = { { sortOrder = order, reverseSort = false } }
+    local E = Enum and Enum.AuctionHouseSortOrder
+    SORTS = { { sortOrder = E and E.Price or 0, reverseSort = false }, { sortOrder = E and E.Name or 1, reverseSort = false } }
   end
   return SORTS
 end
 
--- Queue item IDs for a fresh search (duplicates are ignored).
-function AH:QueueSearch(itemIDs)
+-- From the latest search of each item: commodity or not, and its listings by auction ID.
+local isCommodity, auctions = {}, {}
+function AH:IsCommodity(itemID) return isCommodity[itemID] end
+function AH:GetAuctions(itemID) return auctions[itemID] end
+
+-- Queue item IDs for a fresh search (duplicates are ignored). front = search these first.
+function AH:QueueSearch(itemIDs, front)
   local added = 0
   for _, id in ipairs(itemIDs) do
-    if id and not queued[id] and not (current and current.itemID == id) then
-      queued[id] = true
-      queue[#queue + 1] = { itemID = id, tries = 0 }
-      added = added + 1
+    if id and not (current and current.itemID == id) then
+      if queued[id] and front then
+        for i, q in ipairs(queue) do
+          if q.itemID == id then table.remove(queue, i) break end
+        end
+        queued[id] = nil
+      end
+      if not queued[id] then
+        queued[id] = true
+        local entry = { itemID = id, tries = 0 }
+        if front then table.insert(queue, 1 + added, entry) else queue[#queue + 1] = entry end
+        added = added + 1
+      end
     end
   end
   if added > 0 then self:Pump() end
@@ -246,7 +261,7 @@ local function OnTimeout()
   c.tries = c.tries + 1
   current = nil
   if c.tries <= SEARCH_RETRIES and isOpen then
-    table.insert(queue, 1, c) -- try again first
+    queue[#queue + 1] = c -- try again after the others, so one silent item can't hold up the rest
     queued[c.itemID] = true
     AH:SetStatus(("No answer for %s, retrying (%d/%d)..."):format(U.ItemName(c.itemID) or c.itemID, c.tries, SEARCH_RETRIES))
   else
@@ -280,12 +295,13 @@ function AH:Pump(fromClick)
   current.listings = {}
   lastSend = GetTime()
   self:SetStatus(("Searching %s (%d left)..."):format(U.ItemName(current.itemID) or current.itemID, #queue), true)
-  api.SendSearchQuery(current.key, Sorts(), true)
+  api.SendSearchQuery(current.key, Sorts(), false) -- as Blizzard's Buy tab: own auctions not split out
   current.timer = ns.NewTimer(SEARCH_TIMEOUT, OnTimeout)
 end
 
 local function ReadCommodity(itemID)
   local api = C()
+  isCommodity[itemID] = true
   local listings = {}
   for i = 1, api.GetNumCommoditySearchResults(itemID) or 0 do
     local r = api.GetCommoditySearchResultInfo(itemID, i)
@@ -299,14 +315,20 @@ end
 
 local function ReadItem(itemKey)
   local api = C()
-  local listings = {}
+  local listings, list = {}, {}
   for i = 1, api.GetNumItemSearchResults(itemKey) or 0 do
     local r = api.GetItemSearchResultInfo(itemKey, i)
     if r and r.buyoutAmount and r.buyoutAmount > 0 then
       local qty = (r.quantity and r.quantity > 0) and r.quantity or 1
       listings[#listings + 1] = { unit = r.buyoutAmount / qty, qty = qty }
+      if r.auctionID and not r.containsOwnerItem then
+        list[#list + 1] = { auctionID = r.auctionID, buyout = r.buyoutAmount, qty = qty }
+      end
     end
   end
+  table.sort(list, function(a, b) return a.buyout / a.qty < b.buyout / b.qty end)
+  isCommodity[itemKey.itemID] = false
+  auctions[itemKey.itemID] = list
   return listings
 end
 
@@ -377,3 +399,136 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
   if state == "replicating" then state = "idle" end
   ns:Fire("AH_CLOSED")
 end)
+
+---------------------------------------------------------------------------
+-- Buying, only from a click in our buy dialog: one AH purchase call per click, the same calls
+-- Blizzard's own buy frames make.
+--   commodity: Begin (click) -> StartCommoditiesPurchase -> COMMODITY_PRICE_UPDATED (quote)
+--              Confirm (click) -> ConfirmCommoditiesPurchase -> COMMODITY_PURCHASE_SUCCEEDED / FAILED
+--   item:      Begin -> the cheapest listing from the latest search, shown to confirm
+--              Confirm (click) -> PlaceBid(auctionID, buyout) -> AUCTION_HOUSE_PURCHASE_COMPLETED / SHOW_ERROR
+-- A quote far above the price we just searched is refused, as Blizzard's buy dialog does.
+---------------------------------------------------------------------------
+local Buy = { state = "idle" } -- idle | quoting | confirm | buying | done | failed | unknown
+ns.Buy = Buy
+local MAX_QUOTE_JUMP = 1.5
+local BUY_TIMEOUT = 12
+
+local function SetBuy(state, message)
+  Buy.state, Buy.message = state, message
+  if message then ns:Log("AH", "buy: " .. message) end
+  ns:Fire("BUY_UPDATE", Buy)
+end
+
+function Buy:IsBusy() return self.state == "quoting" or self.state == "confirm" or self.state == "buying" end
+
+-- part = { itemID, qty, name, quote = total copper from a fresh search }
+function Buy:Begin(part)
+  if self:IsBusy() then return false end
+  if not isOpen or not C() then SetBuy("failed", "the auction house is closed"); return false end
+  self.part, self.price, self.unit, self.auction, self.increase = part, nil, nil, nil, nil
+  if self.timer then self.timer:Cancel() end
+  local name = part.name or tostring(part.itemID)
+  if isCommodity[part.itemID] then
+    local unit = part.quote and math.ceil(part.quote / part.qty) or 0
+    SetBuy("quoting", ("asking the AH for %d x %s"):format(part.qty, name))
+    C().StartCommoditiesPurchase(part.itemID, part.qty, unit)
+    self.timer = ns.NewTimer(BUY_TIMEOUT, function()
+      if Buy.state == "quoting" then SetBuy("failed", "the AH didn't answer with a price; try again") end
+    end, "buy quote timeout")
+  elseif isCommodity[part.itemID] == false then
+    local list = auctions[part.itemID]
+    local a = list and list[1]
+    if not a then SetBuy("failed", ("no %s listed any more"):format(name)); return false end
+    self.auction, self.price = a, a.buyout
+    local each = part.quote and part.qty > 0 and part.quote / part.qty
+    if each and a.buyout / a.qty > each then self.increase = a.buyout - each * a.qty end
+    SetBuy("confirm", ("%s x%d for %s"):format(name, a.qty, U.Money(a.buyout)))
+  else
+    SetBuy("failed", ("search %s again first"):format(name))
+    return false
+  end
+  return true
+end
+
+function Buy:Confirm()
+  if self.state ~= "confirm" or not self.part then return false end
+  local part = self.part
+  local name = part.name or tostring(part.itemID)
+  if self.auction then
+    SetBuy("buying", ("buying %s for %s"):format(name, U.Money(self.price)))
+    C().PlaceBid(self.auction.auctionID, self.auction.buyout)
+  else
+    SetBuy("buying", ("buying %d x %s for %s"):format(part.qty, name, U.Money(self.price)))
+    C().ConfirmCommoditiesPurchase(part.itemID, part.qty)
+  end
+  if self.timer then self.timer:Cancel() end
+  self.timer = ns.NewTimer(BUY_TIMEOUT, function()
+    if Buy.state == "buying" then SetBuy("unknown", "no answer from the AH: check your mailbox before buying again") end
+  end, "buy timeout")
+  return true
+end
+
+function Buy:Cancel()
+  if (self.state == "quoting" or self.state == "confirm") and not self.auction then
+    local api = C()
+    if api and api.CancelCommoditiesPurchase then api.CancelCommoditiesPurchase() end
+  end
+  if self.timer then self.timer:Cancel() end
+  self.part, self.auction = nil, nil
+  if self.state ~= "idle" then SetBuy("idle") end
+end
+
+local function Bought()
+  local part = Buy.part
+  if Buy.timer then Buy.timer:Cancel() end
+  part.bought = (part.bought or 0) + (Buy.auction and Buy.auction.qty or part.qty)
+  part.spent = (part.spent or 0) + (Buy.price or 0)
+  if Buy.auction then -- that listing is gone; the next click takes the next-cheapest one
+    local list = auctions[part.itemID]
+    for i, a in ipairs(list or {}) do
+      if a.auctionID == Buy.auction.auctionID then table.remove(list, i) break end
+    end
+  end
+  SetBuy("done", ("bought %s for %s; it arrives in your mailbox"):format(part.name or tostring(part.itemID), U.Money(Buy.price or 0)))
+  ns:Fire("BUY_DONE", part)
+end
+
+ns:On("COMMODITY_PRICE_UPDATED", function(_, unit, total)
+  if Buy.state ~= "quoting" or not Buy.part then return end
+  if Buy.timer then Buy.timer:Cancel() end
+  local part = Buy.part
+  Buy.unit, Buy.price = unit, total
+  if part.quote and part.quote > 0 and total > part.quote * MAX_QUOTE_JUMP then
+    local api = C()
+    if api.CancelCommoditiesPurchase then api.CancelCommoditiesPurchase() end
+    SetBuy("failed", ("the price jumped to %s (searched %s): refresh and try again"):format(U.Money(total), U.Money(part.quote)))
+    return
+  end
+  Buy.increase = part.quote and total > part.quote and (total - part.quote) or nil
+  SetBuy("confirm", ("%d x %s for %s (%s each)"):format(part.qty, part.name or tostring(part.itemID), U.Money(total), U.Money(unit)))
+end)
+ns:On("COMMODITY_PRICE_UNAVAILABLE", function()
+  if Buy.state == "quoting" then SetBuy("failed", "not enough listed at that price any more: refresh and try again") end
+end)
+ns:On("COMMODITY_PURCHASE_SUCCEEDED", function()
+  if Buy.state == "buying" and not Buy.auction then Bought() end
+end)
+ns:On("COMMODITY_PURCHASE_FAILED", function()
+  if Buy.state == "buying" then SetBuy("failed", "the purchase failed (prices changed?): refresh and try again") end
+end)
+ns:On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID)
+  if Buy.state == "buying" and Buy.auction and Buy.auction.auctionID == auctionID then Bought() end
+end)
+ns:On("AUCTION_HOUSE_SHOW_ERROR", function()
+  if Buy.state == "buying" or Buy.state == "quoting" then
+    SetBuy("failed", "the auction house refused it (sold already?): refresh and try again")
+  end
+end)
+ns:On("ADDON_ACTION_BLOCKED", function(_, addonName, func)
+  if addonName == ADDON and Buy:IsBusy() and type(func) == "string"
+    and (func:find("Commodities", 1, true) or func:find("PlaceBid", 1, true)) then
+    SetBuy("failed", "WoW blocked the purchase call (" .. func .. ")")
+  end
+end)
+ns:On("AUCTION_HOUSE_CLOSED", function() Buy:Cancel() end)

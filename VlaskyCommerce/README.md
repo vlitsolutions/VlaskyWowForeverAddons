@@ -33,7 +33,7 @@ The window header shows your standing and progress, Merchant's Favor, reputation
 All 150 writs: 45 Journeyman (75 rep), 60 Expert (125 rep) and 45 Artisan (200 rep).
 
 **Grouping and filters:**
-- **Group** by zone (Kalimdor first, then the Eastern Kingdoms), reputation tier, profession, or none. Each group header shows the rep, how many writs you delivered today and how many are ready.
+- **Group** by zone (Kalimdor first, then the Eastern Kingdoms), reputation tier, profession, or none. Each group header shows the rep, how many writs you delivered today and how many are ready, and a **to do** total: the reputation from the writs not delivered yet and what finishing them costs on the AH.
 - **Filters:**
   - rep (75 / 125 / 200);
   - zone or a whole continent;
@@ -60,14 +60,16 @@ Status icons: ✓ means delivered today, `!` means ready in your bags, and the h
 
 Shift-click a row to link the writ in chat; Ctrl-click links the crafted item.
 
+Hovering an **item cell** (the crafted item, a recipe, a writ or crate price, a bundle) shows that item's own game tooltip. Hovering anywhere else in the row shows the addon's summary. Prices use gold, silver and copper coin icons.
+
 ### Waylaid Crates
 
-All 30 crate types, grouped by tier, with filters for tier, goods, "Only crates I carry" and "Only bundles I can fill".
+All 30 crate types, grouped by tier, with filters for tier, goods, "Only crates I carry" and "Only bundles I can fill". Crate names show their **item quality colour** (white crates pay less than green ones), and sorting on the Crate column orders by quality, then Favor. Each tier header totals the Favor and what filling every crate would cost.
 
 **Columns:**
 - Favor and coin per crate;
 - unfilled crates in your bags;
-- each bundle option, colored by what you own;
+- each bundle option with its item icon, coloured by what you own;
 - the cheapest way to finish a bundle on the AH.
 
 **Colors:**
@@ -110,6 +112,19 @@ When the AH opens, two tabs appear in a column on the **right side** of the AH w
 - the cheapest bundle to finish, and its cost;
 - the total, and cost per Favor.
 
+**Blizzard's view:** while one of our tabs is open, Blizzard's Buy (or Sell / Auctions) view is switched off with Blizzard's own display-mode call, and no Blizzard tab shows as selected. Clicking our open tab again brings the previous view back; clicking a Blizzard or other addon tab shows that view.
+
+**Buying:** click a row in either tab to open the buy dialog. It searches every part again first ("Prices searched just now"), then offers:
+- **Buy all** - everything still missing;
+- **Buy writ** / **Buy crate**;
+- **Buy item** / **Buy cheapest bundle**.
+
+Each purchase works the way Blizzard's own buy frames do, one AH call per click:
+- **Stackable goods:** the AH quotes the current price, and **Confirm** buys at that price. If the quote is more than 50% above what the search showed, it's refused and cancelled. A smaller rise is shown before you confirm.
+- **Single listings** (gear, recipes): Confirm buys the cheapest listing by its auction ID.
+
+"Buy all" then moves on part by part. Each one needs its own click ("Buy next"), because WoW requires a click for every AH purchase. Bought items arrive in your mailbox.
+
 **How prices are handled:**
 - **Prices are snapshots.** Every price shows its age. Prices older than 2 hours are marked stale and older than 24 hours old. Listings can sell before you get to them, so check before buying.
 - **Costs are listing ladders, not just the lowest price.** Buying 20 Silverleaf counts the cheapest 20 units listed. Rows say when not enough is listed.
@@ -141,6 +156,9 @@ It starts from guide data (Wowhead, Conquest Capped, method.gg, wow-professions.
 | Opening a coin pouch | Money from it, averaged per tier |
 | A profession vendor at the camp | Recipe list, Favor costs, reputation gates, known recipes |
 | An AH full scan, bags, vendors | Item IDs, matched by name |
+| Login | Candidate IDs for the crafted items and classic recipes (from the classic item database), each used only once the game reports the same name for it |
+| First login on a client build | Forever's new item-ID ranges are read once to find the typed and sealed crates |
+| A writ quest in your quest log | Its turn-in zone, from the quest's map marker |
 
 Learned data is account-wide (`VlaskyCommerceDB`). Turn-ins and the pouch queue are per character (`VlaskyCommerceCharDB`).
 

@@ -40,8 +40,10 @@ local GOLD_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t"
 local SILVER_ICON = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
 local COPPER_ICON = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
 
--- Short coin text, e.g. "12g 34s", "3s 50c", "75c". Rounds away copper above 1 gold.
-function U.Money(copper, withIcons)
+-- Coin text with gold/silver/copper icons, e.g. "12[g] 34[s]". plain = true gives "12g 34s".
+-- Rounds away copper above 1 gold.
+function U.Money(copper, plain)
+  local withIcons = not plain
   if not copper then return "" end
   copper = math.floor(copper + 0.5)
   local negative = copper < 0
@@ -194,6 +196,16 @@ function U.ItemIcon(itemID)
   if not itemID then return 134400 end -- question mark
   return (GetItemIconByID and GetItemIconByID(itemID)) or 134400
 end
+
+-- Inline icon for text: "|T<icon>:14:14|t"
+function U.IconText(itemIDOrIcon, size, isIcon)
+  local icon = isIcon and itemIDOrIcon or U.ItemIcon(itemIDOrIcon)
+  size = size or 14
+  return ("|T%s:%d:%d:0:0|t"):format(tostring(icon), size, size)
+end
+
+-- Item quality colours (hex without |cff): poor, common, uncommon, rare, epic, legendary
+U.QUALITY_COLOR = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
 
 function U.ItemQuality(itemID)
   if not itemID then return nil end

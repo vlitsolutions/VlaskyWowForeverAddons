@@ -375,6 +375,7 @@ end
 
 
 
+local HoverTick -- defined with the hover code below
 local HEADER_INSET = 16 -- header: 1px left, 15px right (scrollbar)
 local BODY_INSET = 23   -- body height = table height - header (20) - 3px of borders
 
@@ -450,6 +451,43 @@ function TableMixin:VisibleRows()
   return math.max(1, math.floor(h / self.rowHeight))
 end
 
+-- While the mouse is over a row: which column is it over? Item cells (row.items[columnKey] = itemID)
+-- show that item's plain game tooltip; the rest of the row shows the row's own tooltip.
+function HoverTick(frame, elapsed)
+  frame.hoverElapsed = (frame.hoverElapsed or 0) + elapsed
+  if frame.hoverElapsed < 0.05 then return end
+  frame.hoverElapsed = 0
+  ns.Call("row hover", frame.tbl.UpdateHover, frame.tbl, frame)
+end
+
+function TableMixin:ColumnAt(frame)
+  if not self.colX then return nil end
+  local x = GetCursorPosition()
+  local scale = frame:GetEffectiveScale()
+  local left = frame:GetLeft()
+  if not (x and scale and scale > 0 and left) then return nil end
+  local rel = x / scale - left
+  for i, cx in ipairs(self.colX) do
+    if rel >= cx.x and rel < cx.x + cx.w then return self.columns[i] end
+  end
+  return nil
+end
+
+function TableMixin:UpdateHover(frame)
+  local row = frame.row
+  if not row or row.isHeader then return end
+  local col = self:ColumnAt(frame)
+  local itemID = col and row.items and row.items[col.key]
+  local key = itemID and ("item:" .. itemID) or "row"
+  if frame.hoverKey == key then return end
+  frame.hoverKey = key
+  if itemID then
+    W.PlainItemTooltip(frame, itemID)
+  elseif row.onEnter then
+    row.onEnter(frame, row)
+  end
+end
+
 function TableMixin:GetRowFrame(i)
   local rf = self.rowFrames[i]
   if rf then return rf end
@@ -477,10 +515,16 @@ function TableMixin:GetRowFrame(i)
   rf.headerText:SetPoint("RIGHT", -6, 0)
   rf.headerText:SetJustifyH("LEFT")
   rf.headerText:SetWordWrap(false)
+  rf.tbl = self
   rf:SetScript("OnEnter", ns.Safe("row tooltip", function(frame)
-    if frame.row and frame.row.onEnter then frame.row.onEnter(frame, frame.row) end
+    frame.hoverKey = nil
+    self:UpdateHover(frame)
+    frame.hoverElapsed = 0
+    frame:SetScript("OnUpdate", HoverTick)
   end))
   rf:SetScript("OnLeave", ns.Safe("row leave", function(frame)
+    frame:SetScript("OnUpdate", nil)
+    frame.hoverKey = nil
     if frame.row and frame.row.onLeave then frame.row.onLeave(frame, frame.row) else GameTooltip:Hide() end
   end))
   rf:SetScript("OnClick", ns.Safe("row click", function(frame, button)
@@ -560,6 +604,7 @@ function TableMixin:Render()
   for i = 1, visible do
     local rf = self:GetRowFrame(i)
     local row = self.flat[i + self.offset]
+    if rf.row ~= row then rf.hoverKey = nil end
     rf.row = row
     if row then
       if row.isHeader then
@@ -620,6 +665,14 @@ function W.OnItemTooltip(fn)
     return pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetItem", function(tt) ns.Call("item tooltip", Run, tt) end)
   end
   return false
+end
+
+-- The item's own game tooltip, without our extra lines.
+function W.PlainItemTooltip(owner, itemID)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  ownTooltip.owner, ownTooltip.itemID = owner, itemID
+  if GameTooltip.SetItemByID then GameTooltip:SetItemByID(itemID) end
+  GameTooltip:Show()
 end
 
 function W.TooltipItem(owner, itemID, extra)

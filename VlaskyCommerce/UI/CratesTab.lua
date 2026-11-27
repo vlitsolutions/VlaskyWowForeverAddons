@@ -7,15 +7,29 @@ local V = {}
 ns.UI.CrateView = V
 
 local CRATE_ICON = 236994
-local STATE_COLOR = { sealed = U.COLOR.blue, full = U.COLOR.green, partial = U.COLOR.yellow, none = U.COLOR.gray }
 
 function V.Icon(crate)
   local id = ns.Items:GetID(crate.name)
   return id and U.ItemIcon(id) or CRATE_ICON
 end
 
-function V.Name(crate, status)
-  return U.Color(STATE_COLOR[status.state] or U.COLOR.white, crate.short)
+-- Item quality of the crate (white / green ...). Until the crate's item ID is known, crafted-goods
+-- crates count as green and gathered-goods crates as white (crafted ones pay more Favor).
+function V.Quality(crate)
+  local id = ns.Items:GetID(crate.name)
+  local q = id and U.ItemQuality(id)
+  if q then return q, true end
+  return crate.kind == "crafted" and 2 or 1, false
+end
+
+function V.Name(crate)
+  local q = V.Quality(crate)
+  return U.Color(U.QUALITY_COLOR[q] or U.COLOR.white, crate.short)
+end
+
+-- Sorts by quality (best first), then Favor, then name.
+function V.NameSort(crate)
+  return ("%d-%03d-%s"):format(9 - V.Quality(crate), 999 - (crate.favor or 0), crate.short)
 end
 
 function V.Status(status)
@@ -44,7 +58,7 @@ function V.Bundles(crate, status)
     local o = status.options[i]
     local text = ("%d %s"):format(opt.qty, opt.name)
     if o.have > 0 then text = text .. (" (%d)"):format(o.have) end
-    parts[#parts + 1] = U.Color(OPTION_COLOR[o.state], text)
+    parts[#parts + 1] = U.IconText(o.itemID, 14) .. " " .. U.Color(OPTION_COLOR[o.state], text)
   end
   return table.concat(parts, U.Color(U.COLOR.dim, " | "))
 end
@@ -74,7 +88,7 @@ function V.AddDetails(tt, crate, kind)
   tt:AddLine(("Fill with ONE bundle%s"):format(oldest and ("  (AH " .. U.Ago(oldest) .. ")") or ""), 1, 0.82, 0)
   for i, opt in ipairs(crate.options) do
     local o, c = status.options[i], cost.options[i]
-    local left = U.Color(OPTION_COLOR[o.state], ("  %d %s"):format(opt.qty, opt.name))
+    local left = "  " .. U.IconText(o.itemID, 14) .. " " .. U.Color(OPTION_COLOR[o.state], ("%d %s"):format(opt.qty, opt.name))
     local right
     if o.state == "full" then
       right = U.Color(U.COLOR.green, ("%d/%d  ready"):format(math.min(o.have, o.need), o.need))
@@ -185,6 +199,20 @@ function V.Groups(crates, makeRow)
     local st = ns.Crates:Status(crate)
     g.sealed = g.sealed + st.sealed
     g.count = g.count + 1
+    g.favor = (g.favor or 0) + crate.favor
+    -- what filling every crate in the group would cost (cheapest bundle, plus the crate if not carried)
+    if st.state ~= "full" and st.state ~= "sealed" then
+      local cost = ns.Crates:Cost(crate, st)
+      if cost.cheapestMissing then
+        local total = cost.cheapestMissing
+        if st.unfilled == 0 then
+          if cost.cratePrice then total = total + cost.cratePrice else g.unpriced = true end
+        end
+        g.cost = (g.cost or 0) + total
+      else
+        g.unpriced = true
+      end
+    end
     g.rows[#g.rows + 1] = makeRow(crate, st)
   end
   table.sort(groups, function(a, b) return a.tier < b.tier end)
@@ -192,6 +220,15 @@ function V.Groups(crates, makeRow)
     local level = ({ 10, 10, 20, 35 })[g.tier]
     local parts = { U.Color(U.COLOR.gold, ns.Data.CRATE_TIERS[g.tier] .. " (level " .. level .. ")"),
                     U.Color(U.COLOR.white, g.count .. " crates") }
+    local costText
+    if g.cost and g.cost > 0 then
+      costText = U.Money(g.cost) .. (g.unpriced and U.Color(U.COLOR.gray, " +?") or "")
+    elseif g.unpriced then
+      costText = U.Color(U.COLOR.gray, "cost ?")
+    else
+      costText = U.Color(U.COLOR.green, "nothing to buy")
+    end
+    parts[#parts + 1] = U.Color(U.COLOR.green, ("+%d Favor"):format(g.favor or 0)) .. "  " .. costText
     if g.sealed > 0 then parts[#parts + 1] = U.Color(U.COLOR.blue, g.sealed .. " sealed, ready to hand in") end
     g.title = table.concat(parts, U.Color(U.COLOR.dim, "  -  "))
   end
@@ -261,16 +298,17 @@ local function Row(crate, st)
   return {
     icon = V.Icon(crate),
     cells = {
-      status = status, name = V.Name(crate, st), level = tostring(crate.level), favor = V.Favor(crate),
+      status = status, name = V.Name(crate), level = tostring(crate.level), favor = V.Favor(crate),
       silver = U.Money(crate.silver), carried = st.unfilled > 0 and ("x" .. st.unfilled) or "",
       bundles = V.Bundles(crate, st), cost = costText,
     },
     sort = {
-      status = statusSort, name = crate.short, level = crate.level * 10 + crate.tier, favor = crate.favor,
+      status = statusSort, name = V.NameSort(crate), level = crate.level * 10 + crate.tier, favor = crate.favor,
       silver = crate.silver, carried = st.unfilled, bundles = st.bestRatio,
       cost = (st.state == "full" or st.state == "sealed") and 0 or (cost.cheapestMissing or math.huge),
     },
     tiebreak = crate.short,
+    items = { name = ns.Items:GetID(crate.name) },
     onEnter = function(frame) V.Tooltip(frame, crate) end,
     onLeave = function() GameTooltip:Hide() end,
     onClick = function()

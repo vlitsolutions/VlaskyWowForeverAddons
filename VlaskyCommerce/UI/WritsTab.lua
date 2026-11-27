@@ -43,8 +43,8 @@ function V.Have(writ)
   local qty = writ.qty or 1
   local color = have >= qty and U.COLOR.green or (have > 0 and U.COLOR.yellow or U.COLOR.dim)
   local text = U.Color(color, ("%d/%d"):format(math.min(have, 999), qty))
-  if not id then text = U.Color(U.COLOR.dim, "-") end
-  return text, have
+  if not id then return U.Color(U.COLOR.dim, "-"), have end
+  return U.IconText(id, 14) .. " " .. text, have
 end
 
 function V.Profession(writ)
@@ -197,17 +197,39 @@ local function OptionText(options, value, default)
 end
 V.OptionText = OptionText
 
--- Group header text: "Ashenvale  Kalimdor - 75 rep - 5 writs - 2 done today - 1 ready"
+-- Group header: "Ashenvale  Kalimdor - 75 rep - 5 writs - to do: +300 rep  1g 20s - 2 done today - 1 ready"
+-- The "to do" total covers the group's writs not delivered today: their reputation and what
+-- finishing them would cost on the AH.
 function V.GroupTitle(group, mode)
   local done, ready = 0, 0
+  local todo, todoRep, todoCost, unpriced = 0, 0, 0, false
   for _, writ in ipairs(group.writs) do
-    if ns.Writs:IsDoneToday(writ) then done = done + 1 end
-    if ns.Inventory:GetWritCount(writ.itemID) > 0 and not ns.Writs:IsDoneToday(writ) then ready = ready + 1 end
+    local isDone = ns.Writs:IsDoneToday(writ)
+    if isDone then done = done + 1 end
+    if ns.Inventory:GetWritCount(writ.itemID) > 0 and not isDone then ready = ready + 1 end
+    if not isDone then
+      todo = todo + 1
+      todoRep = todoRep + (ns.Writs:GetRep(writ) or 0)
+      local c = ns.Pricing:WritCost(writ)
+      todoCost = todoCost + (c.total or 0)
+      if not c.complete then unpriced = true end
+    end
   end
   local parts = { U.Color(U.COLOR.gold, group.title) }
   if mode == "zone" and group.continent then parts[#parts + 1] = U.Color(U.COLOR.gray, group.continent) end
   if group.rep and mode ~= "rep" then parts[#parts + 1] = U.Color(U.COLOR.green, group.rep .. " rep") end
   parts[#parts + 1] = U.Color(U.COLOR.white, #group.writs .. (#group.writs == 1 and " writ" or " writs"))
+  if todo > 0 then
+    local costText
+    if todoCost > 0 then
+      costText = U.Money(todoCost) .. (unpriced and U.Color(U.COLOR.gray, " +?") or "")
+    elseif unpriced then
+      costText = U.Color(U.COLOR.gray, "cost ?")
+    else
+      costText = U.Color(U.COLOR.green, "nothing to buy")
+    end
+    parts[#parts + 1] = U.Color(U.COLOR.green, ("to do: +%d rep"):format(todoRep)) .. "  " .. costText
+  end
   if done > 0 then parts[#parts + 1] = U.Color(U.COLOR.green, done .. " done today") end
   if ready > 0 then parts[#parts + 1] = U.Color(U.COLOR.yellow, ready .. " ready to deliver") end
   return table.concat(parts, U.Color(U.COLOR.dim, "  -  "))
@@ -325,6 +347,7 @@ local function Row(writ)
       cost = (c.complete and c.total) or math.huge,
     },
     tiebreak = writ.name or tostring(writ.itemID),
+    items = { have = c.itemID },
     onEnter = function(frame) V.Tooltip(frame, writ) end,
     onLeave = function() GameTooltip:Hide() end,
     onClick = function(frame) V.Click(frame, writ) end,

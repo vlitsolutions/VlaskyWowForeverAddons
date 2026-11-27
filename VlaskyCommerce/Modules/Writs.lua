@@ -545,3 +545,40 @@ ns:AddDiagnostic("writs", function()
   ns:Log("I", ("writ quest IDs: %d derived from the item ID, %d confirmed by title | delivered today: %s"):format(
     derived, verified, #done > 0 and table.concat(done, ", ") or "none"))
 end)
+
+---------------------------------------------------------------------------
+-- A writ quest in your log marks its turn-in spot on the map: learn the zone for writs that
+-- no guide lists one for.
+---------------------------------------------------------------------------
+function Writs:LearnZonesFromQuestLog()
+  local QL = C_QuestLog
+  if not (QL and QL.GetNumQuestLogEntries and QL.GetInfo and QL.GetNextWaypoint and C_Map and C_Map.GetMapInfo) then return end
+  for i = 1, QL.GetNumQuestLogEntries() or 0 do
+    local info = QL.GetInfo(i)
+    local writ = info and not info.isHeader and info.questID and byQuest[info.questID]
+    if writ and not writ.zone then
+      local mapID = QL.GetNextWaypoint(info.questID)
+      local map = mapID and C_Map.GetMapInfo(mapID)
+      local zone = map and map.name
+      if type(zone) == "string" and zone ~= "" and not U.IsSecret(zone) then
+        writ.zone = zone
+        Learned(writ.itemID).zone = zone
+        ns:Log("I", ("turn-in zone of %s from its map marker: %s"):format(writ.name or writ.itemID, zone))
+        ns:Fire("WRITS_UPDATED")
+      end
+    end
+  end
+end
+
+local zoneCheckQueued = false
+local function QueueZoneCheck(delay)
+  if zoneCheckQueued then return end
+  zoneCheckQueued = true
+  ns.After(delay or 2, function()
+    zoneCheckQueued = false
+    Writs:LearnZonesFromQuestLog()
+  end, "writ zone check")
+end
+ns:Subscribe("LOGIN", function() QueueZoneCheck(6) end)
+ns:On("QUEST_ACCEPTED", function() QueueZoneCheck(1) end)
+ns:On("QUEST_LOG_UPDATE", function() QueueZoneCheck(10) end)

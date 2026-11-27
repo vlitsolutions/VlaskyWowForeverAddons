@@ -27,7 +27,7 @@ ALLOWED_GLOBALS = re.compile(
     r"^(VlaskyCommerce\w*|SLASH_VLASKYCOMMERCE\d+)$"
 )
 # globals the test scenario itself creates
-TEST_GLOBALS = re.compile(r"^(AuctionHouseFrame|TestAH\w*)$")
+TEST_GLOBALS = re.compile(r"^(AuctionHouseFrame\w*|TestAH\w*)$")
 
 
 def toc_files(toc_path):
