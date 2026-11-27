@@ -132,11 +132,27 @@ local function ParseReagentList(text)
 end
 RI.ParseReagentList = ParseReagentList
 
+-- "Use: Teaches you how to craft Lesser Mageblood Elixir." -> "Lesser Mageblood Elixir"
+local function TaughtName(text)
+  local rest = text
+  if U.StartsWith(rest, USE_TEXT) then rest = U.Trim(rest:sub(#USE_TEXT + 1)) end
+  local name = rest:match("^Teaches you how to %a+ (.-)%.?$")
+  if not name then return nil end
+  name = name:gsub("^an? ", ""):gsub("^the ", "")
+  return name ~= "" and name or nil
+end
+RI.TaughtName = TaughtName
+
 -- Everything a recipe item's tooltip says: known, reputation gate, skill, the made item's name,
 -- its reagents. recipeName = the recipe's name without "Recipe: " (the made item, usually).
+-- Two layouts:
+--   classic:  Use: Teaches you... / the made item's lines / Requires <reagents>
+--   Forever:  a nested block with the made item's tooltip ("Retrieving item information" while it
+--             loads) / Use: Teaches you how to craft X. / <reagents> / Requires <Skill> (n)
 function RI.ParseTooltip(lines, recipeName)
   local out = {}
   local phase = "recipe" -- until the "Use: Teaches you..." line, then the made item and reagents
+  local nested = false
   local reagentText, reagentLines
   for _, line in ipairs(lines or {}) do
     local sid = line.spellID
@@ -144,29 +160,43 @@ function RI.ParseTooltip(lines, recipeName)
       out.spellIDs = out.spellIDs or {}
       out.spellIDs[#out.spellIDs + 1] = sid
     end
+    if phase == "recipe" and LINE.NestedBlock and line.type == LINE.NestedBlock then nested = true end
     local raw = line.leftText
     if type(raw) == "string" and not U.IsSecret(raw) then
       local text = U.Trim(ns.CleanText(raw))
+      local isError = (LINE.ErrorLine and line.type == LINE.ErrorLine) or (text ~= "" and text:find(RETRIEVING, 1, true))
+      if isError then out.incomplete = true end -- something is still loading: read it again later
       if text == KNOWN_TEXT then out.known = true end
       local rep = RepFromLine(text)
       if rep then out.rep = rep end
+      if not out.skill then
+        local what, skill = text:match(REQ_SKILL_PATTERN)
+        if skill and (phase == "recipe" or (nested and (SKILL_NAMES[what] or ns.Data.RECIPE_PREFIX[what]))) then out.skill = tonumber(skill) end
+      end
       if phase == "recipe" then
-        local _, skill = text:match(REQ_SKILL_PATTERN)
-        if skill and not out.skill then out.skill = tonumber(skill) end
-        if (LINE.ItemSpellTriggerLearn and line.type == LINE.ItemSpellTriggerLearn) or U.StartsWith(text, USE_TEXT) then
+        local learn = LINE.ItemSpellTriggerLearn and line.type == LINE.ItemSpellTriggerLearn
+        if learn or (not nested and U.StartsWith(text, USE_TEXT)) then
           phase = "made"
+          if nested then
+            out.createdName = TaughtName(text)
+            out.createdFromLearn = out.createdName ~= nil
+          end
         end
       elseif reagentLines then -- the lines after a "Reagents:" header
         if text == "" then reagentLines = nil else reagentLines[#reagentLines + 1] = text end
-      elseif text ~= "" then
-        if text:find(RETRIEVING, 1, true) then out.incomplete = true end
+      elseif text ~= "" and not isError then
         local isSell = (LINE.SellPrice and line.type == LINE.SellPrice) or U.StartsWith(text, SELL_PRICE)
+        local isRequirement = (LINE.UsageRequirement and line.type == LINE.UsageRequirement) or IsRequirement(text)
         local rest = text:match(REQ_ANY_PATTERN)
         if U.StartsWith(text, REAGENTS_LABEL) then
           local after = U.Trim(text:sub(#REAGENTS_LABEL + 1))
           if after ~= "" then reagentText = after else reagentLines = {} end
-        elseif rest and not IsRequirement(text) then
+        elseif rest and not isRequirement then
           reagentText = rest -- the last one wins: it comes after the made item's own lines
+        elseif nested then
+          if not reagentText and not isSell and not rest and not isRequirement then
+            reagentText = text -- Forever: the reagents follow "Use:" as a plain line
+          end
         elseif not out.createdName and not reagentText and not isSell and not rest and not out.incomplete then
           out.createdName = text -- the first line after "Use:" is the made item's name
         elseif out.createdName and not out.slot and line.type == LINE.EquipSlot then
@@ -399,7 +429,7 @@ end
 function RI:FromTooltip(prof, name, parsed, recipeID, src)
   if not parsed or (not parsed.reagents and not parsed.createdName) then return false end
   local info = { recipeID = recipeID, reagents = parsed.reagents, enchant = (RI.IsEnchant(prof, name) and not parsed.createdName) or nil }
-  if parsed.createdName and not parsed.incomplete then info.createdName = parsed.createdName end
+  if parsed.createdName and (parsed.createdFromLearn or not parsed.incomplete) then info.createdName = parsed.createdName end
   if parsed.reagents then self:Record(prof, name, info, src or "tooltip") end
   return parsed.reagents ~= nil
 end

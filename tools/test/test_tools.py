@@ -85,8 +85,24 @@ class BakeTests(unittest.TestCase):
         self.assertEqual(data.BakedItemIDs["Recipe: Elixir of Lesser Spirit"], 250381)
         self.assertEqual(data.BakedItemIDs["Peacebloom"], 2447)  # a reagent
         self.assertEqual(data.BakedItemIDs["Waylaid Crate: Artisan Ingots"], 248712)
-        self.assertIsNone(data.BakedItemIDs["Random"])
+        self.assertEqual(data.BakedItemIDs["Random"], 1)  # the addon only learns names it tracks: all are kept
         self.assertIsNotNone(data.Recipes)  # the hand-written parts are still there
+
+    def test_bakes_add_up(self):
+        self.bake()
+        other = SAVED.replace('["Random"] = 1', '["Random"] = 2, ["Linen Cloth"] = 2589').replace(
+            '["Peacebloom"] = 2447, ', '')
+        self.saved.write_text(other, encoding="utf-8")
+        out = self.bake()
+        data = load_lua_data(self.tmp)
+        self.assertEqual(data.BakedItemIDs["Peacebloom"], 2447)  # kept from the first bake
+        self.assertEqual(data.BakedItemIDs["Linen Cloth"], 2589)  # added by the second
+        self.assertEqual(data.BakedItemIDs["Random"], 2)  # the newer saved file wins
+        self.assertIn("changed: Random: 1 -> 2", out)
+        with redirect_stdout(io.StringIO()):
+            bake_saved_data.main([str(self.saved), "--data", str(self.tmp), "--replace"])
+        data = load_lua_data(self.tmp)
+        self.assertIsNone(data.BakedItemIDs["Peacebloom"])  # --replace starts over
 
     def test_rerun_is_stable(self):
         self.bake()

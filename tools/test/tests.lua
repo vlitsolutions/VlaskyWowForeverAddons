@@ -327,9 +327,12 @@ M.Advance(10)
 check(ns.db.suffixItems[3484] and ns.Pricing:Get(3484).min == 15000, "found under its suffix, and remembered")
 M.AddItem(95001, "Silky Sash")
 M.items[95001].classID = 4
+M.AddItem(95003, "Testweave Sash") -- a made-up item: real names now come built in
+M.items[95003].classID = 4
 M.AddItem(95002, "Silky Gown of Stars")
 check(not ns.Items:Offer("Silky Gown of Stars", 95002, "ah"), "not gear: a name with 'of' isn't a suffix")
-check(ns.Items:Offer("Silky Sash of the Owl", 95001, "ah") and ns.Items:GetID("Silky Sash") == 95001 and ns.db.suffixItems[95001], "a suffixed name identifies the base item")
+ns.Items:Track("Testweave Sash")
+check(ns.Items:Offer("Testweave Sash of the Owl", 95003, "ah") and ns.Items:GetID("Testweave Sash") == 95003 and ns.db.suffixItems[95003], "a suffixed name identifies the base item")
 check(InLog("Refresh finished:"), "refresh summary logged")
 -- closing the AH stops everything
 ns.AH:QueueSearch({ 2770, 2771 })
@@ -397,7 +400,7 @@ M.items[253891].equipLoc, M.items[253891].classID = "INVTYPE_FEET", 4
 M.AddItem(2320, "Coarse Thread")
 M.AddItem(sbID, "Pattern: Silky Boots")
 M.items[sbID].tooltip = { "Pattern: Silky Boots", "Requires Tailoring (60)", "Use: Teaches you how to sew Silky Boots.", "",
-  "Silky Boots", { leftText = "Feet", rightText = "Cloth" }, "Requires Level 12", "", "Requires Bolt of Linen Cloth (3), Coarse Thread (2)" }
+  "Silky Boots", { leftText = "Feet", rightText = "Cloth", type = 21 }, "Requires Level 12", "", "Requires Bolt of Linen Cloth (3), Coarse Thread (2)" }
 RI:ScanRecipeItems()
 M.Advance(30)
 local sb = RI:Get("Tailoring", "Silky Boots")
@@ -425,32 +428,93 @@ local tracked = ns.AH:TrackedIDs()
 check(tracked[253892] and tracked[253891] and tracked[2320], "recipes, what they make and reagents are priced by the full scan")
 -- what a recipe makes when nothing has said yet: first the ID step seen in the pairs we know
 -- (Silky Boots: recipe 253892, item 253891), then the IDs right around the recipes still missing one
-local pat, near
-for _, r in ipairs(ns.Vendor:GetRecipes("Tailoring")) do
-  if r.itemID and not RI:Created("Tailoring", r.name) and not M.items[r.itemID - 1] then
-    if not pat then pat = r elseif not near then near = r end
+local pat, near, nearOff
+local candidates = {}
+for _, prof in ipairs(ns.Data.PROFESSIONS) do
+  for _, r in ipairs(ns.Vendor:GetRecipes(prof)) do
+    local made, _, enchant = RI:Created(prof, r.name)
+    if r.itemID and not made and not enchant then candidates[#candidates + 1] = { prof = prof, name = r.name, itemID = r.itemID } end
   end
 end
-check(pat and near, "Tailoring recipes that don't know what they make yet")
+for _, e in ipairs(candidates) do
+  if not pat and not M.items[e.itemID - 1] then pat = e end
+end
+check(pat, "recipes that don't know what they make yet")
 M.AddItem(pat.itemID - 1, pat.name, false) -- the usual step, recipe ID - 1
-local nearOff
-for off = 2, 8 do if not nearOff and not M.items[near.itemID + off] then nearOff = off end end
+-- one off the pattern: an ID near its recipe that the pattern won't try for any recipe
+-- (recipe IDs are dense, so another recipe's step can land on it)
+local byProf, allSteps = RI:Steps()
+local tried = {}
+for _, m in ipairs((RI:MissingCreated())) do
+  for _, d in ipairs(byProf[m.prof] or {}) do tried[m.recipeID + d] = true end
+  for _, d in ipairs(allSteps) do tried[m.recipeID + d] = true end
+end
+for _, e in ipairs(candidates) do
+  if not near and e ~= pat then
+    for off = -8, 8 do
+      local id = e.itemID + off
+      if not near and off ~= 0 and off ~= -1 and not tried[id] and not M.items[id] then near, nearOff = e, off end
+    end
+  end
+end
+check(near, "a recipe with an ID nearby that the pattern doesn't try")
 M.AddItem(near.itemID + nearOff, near.name, false) -- off the pattern
 RI:GuessByPattern()
 M.Advance(120)
-check(RI:Created("Tailoring", pat.name) == pat.itemID - 1, "made item found by the ID step of the known pairs")
-check(not RI:Created("Tailoring", near.name), "the pattern alone misses one off the pattern")
+check(RI:Created(pat.prof, pat.name) == pat.itemID - 1, "made item found by the ID step of the known pairs")
+check(not RI:Created(near.prof, near.name), "the pattern alone misses one off the pattern")
 local _, knownBefore, totalMade = RI:MissingCreated()
 check(RI:Identify(), "identify starts")
 check(not RI:Identify(), "one at a time")
 M.Advance(400)
-check(RI:Created("Tailoring", near.name) == near.itemID + nearOff, "the IDs around the recipe find the rest")
+check(RI:Created(near.prof, near.name) == near.itemID + nearOff, "the IDs around the recipe find the rest")
 local _, knownAfter = RI:MissingCreated()
 check(not RI.identifying and knownAfter == knownBefore + 1 and InLog("identify:"), "identify finishes and logs what it found")
 check(totalMade > knownAfter and knownAfter >= 4, "recipes that make an item are counted (" .. knownAfter .. " of " .. totalMade .. ")")
 local spt = RI.ParseTooltip({ { leftText = "Use: Teaches you how to sew Silky Cape.", type = 38, spellID = 777 } }, "Silky Cape")
 check(spt.spellIDs and spt.spellIDs[1] == 777, "a spell ID on a tooltip line is kept")
 check(RI.DescribeLines({ { leftText = "x", type = 38, spellID = 777 } }):find("spellID=777", 1, true), "the log shows a tooltip line's other fields")
+-- Forever's recipe tooltips (lines as the game sent them, 2026-11-27): the made item comes as a
+-- nested block before "Use:", showing "Retrieving item information" (an error line) while it
+-- loads; the reagents follow "Use:" as a plain line; then "Requires Alchemy (75)".
+local L = function(t, text) return { type = t, leftText = text } end
+local mageblood = { L(22, "Recipe: Lesser Mageblood Elixir"), L(20, "Binds when picked up"), L(19, ""), L(41, "Retrieving item information"),
+  L(38, "Use: Teaches you how to craft Lesser Mageblood Elixir."), L(0, "Kingsblood (3), Empty Vial"), L(43, "Requires Alchemy (75)"), L(11, "") }
+local fp = RI.ParseTooltip(mageblood, "Lesser Mageblood Elixir")
+check(fp.incomplete, "Forever tooltip: the loading made item marks it to be read again")
+check(fp.reagents and #fp.reagents == 2 and fp.reagents[1].name == "Kingsblood" and fp.reagents[1].n == 3 and fp.reagents[2].name == "Empty Vial",
+  "Forever tooltip: the reagents after Use: (no Requires before them)")
+check(fp.createdName == "Lesser Mageblood Elixir" and fp.createdFromLearn and fp.skill == 75, "Forever tooltip: the made item from the Use: line, the skill after it")
+local arcane = { L(22, "Recipe: Lesser Arcane Elixir"), L(20, "Binds when picked up"), L(19, ""), L(41, "Retrieving item information"),
+  L(38, "Use: Teaches you how to craft Lesser Arcane Elixir."), L(43, "Requires Alchemy (120)"), L(11, "") }
+local ap = RI.ParseTooltip(arcane, "Lesser Arcane Elixir")
+check(ap.incomplete and not ap.reagents and ap.skill == 120, "Forever tooltip still loading its reagents: read again later")
+local loaded = { L(22, "Recipe: Lesser Mageblood Elixir"), L(20, "Binds when picked up"), L(19, ""), L(22, "Lesser Mageblood Elixir"),
+  L(0, "Use: Restores 600 mana over 30 sec."), L(0, "Requires Level 25"), L(38, "Use: Teaches you how to craft Lesser Mageblood Elixir."),
+  L(0, "Kingsblood (3), Empty Vial"), L(43, "Requires Alchemy (75)"), L(11, "") }
+local lp = RI.ParseTooltip(loaded, "Lesser Mageblood Elixir")
+check(not lp.incomplete and lp.reagents and #lp.reagents == 2 and lp.createdName == "Lesser Mageblood Elixir",
+  "Forever tooltip, loaded: the made item's own Use: line doesn't count as the recipe's")
+check(RI.TaughtName("Use: Teaches you how to make a Thorium Grenade.") == "Thorium Grenade", "the taught name drops a/an")
+-- reading it: the first read is still loading, the retry gets the reagents
+local mbID = 250960
+M.AddItem(mbID, "Recipe: Lesser Mageblood Elixir")
+M.items[mbID].tooltip = mageblood
+local mbArcane = 250961
+M.AddItem(mbArcane, "Recipe: Lesser Arcane Elixir")
+M.items[mbArcane].tooltip = arcane
+local firstGot
+RI:ReadRecipeItem("Alchemy", "Lesser Arcane Elixir", mbArcane, function(got) firstGot = got end)
+M.Advance(1)
+check(firstGot == "retry", "a recipe still loading is read again")
+M.items[mbArcane].tooltip = { L(22, "Recipe: Lesser Arcane Elixir"), L(20, "Binds when picked up"), L(19, ""), L(22, "Lesser Arcane Elixir"),
+  L(38, "Use: Teaches you how to craft Lesser Arcane Elixir."), L(0, "Goldthorn (3), Dragon's Teeth, Leaded Vial"), L(43, "Requires Alchemy (120)") }
+local secondGot
+RI:ReadRecipeItem("Alchemy", "Lesser Arcane Elixir", mbArcane, function(got) secondGot = got end)
+M.Advance(1)
+local arcInfo = RI:Get("Alchemy", "Lesser Arcane Elixir")
+check(secondGot == true and arcInfo and arcInfo.reagents and #arcInfo.reagents == 3 and arcInfo.createdName == "Lesser Arcane Elixir",
+  "the second read keeps the reagents and the made item's name")
 
 ---------------------------------------------------------------------------
 section("UI smoke test")

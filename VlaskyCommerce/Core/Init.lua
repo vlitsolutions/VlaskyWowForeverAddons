@@ -3,7 +3,7 @@ local ADDON, ns = ...
 
 ns.name = ADDON
 ns.title = "HClerk" -- the public name; the folder and saved variables keep "VlaskyCommerce"
-ns.BUILD = "0.1.6" -- code version; the .toc's Version is only re-read after a client restart
+ns.BUILD = "0.1.7" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
 

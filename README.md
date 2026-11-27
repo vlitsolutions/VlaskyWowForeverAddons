@@ -54,6 +54,14 @@ It fails on any global the addon leaks.
 
 The mock lays frames out lazily, the way the client does: a frame sized only by its anchors reads 0 wide until the next frame, when `OnSizeChanged` fires. It checks behaviour, not every widget call signature, so in-game testing is still needed after big UI changes.
 
+## Packaging for CurseForge / Wago
+
+```
+python3 tools/package.py        # dist/HClerk-<version>.zip
+```
+
+The zip holds the `VlaskyCommerce` folder itself, as WoW and the CurseForge app expect. It's only written if every file the .toc lists exists and compiles, and no Lua file sits outside the list. Upload it on the project's Files page and pick the WoW: Forever game version.
+
 ## Page screenshots
 
 `tools/screens/make_screens.py` renders the feature images in `public/screenshots/` from the addon's own UI: it runs the addon in the mock with a made-up play session (`scene.lua`), collects every visible frame, texture and text (`collect.lua`, with `pre.lua` recording what the test mock doesn't keep), draws them in a WoW-like style (`render.py`) and adds the captions and callouts (`compose.py`). Fonts and icons are free stand-ins; no game art is used.
@@ -78,14 +86,15 @@ python3 tools/read_log.py ... --last 300
 
 Some data is the same for every player and only changes with a patch: the recipe vendors' lists, what each recipe makes and its reagents, the item IDs of Forever's new items. Instead of every player gathering it in game, one character gathers it once and it's built into the addon:
 
-1. In game, with the addon installed: open each profession's recipe vendor at the supply camp, log in once more (the addon reads every recipe's tooltip after login), open your profession windows if you have them, press **Find made items** on the Recipes tab (or `/vcomm identify`) and wait about a minute, then `/vcomm save`.
+1. In game, with the addon installed: open each profession's recipe vendor at the supply camp, log in once more (the addon reads every recipe's tooltip after login), open your profession windows if you have them, press **Find made items** on the Recipes tab (or `/hclerk identify`) and wait about a minute, then `/hclerk save`.
 2. Build it in:
 
    ```
    python3 tools/bake_saved_data.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/VlaskyCommerce.lua"
    ```
 
-   It rewrites only the generated blocks (between `BEGIN GENERATED` / `END GENERATED`) in `VlaskyCommerce/Data/Recipes.lua` and `Data/Items.lua`.
+   It rewrites only the generated blocks (between `BEGIN GENERATED` / `END GENERATED`) in `VlaskyCommerce/Data/Recipes.lua` and `Data/Items.lua`. Every item ID the character learned goes in (the addon only learns the names it tracks), merged with what was built in before, so bakes from several characters add up; the saved file wins where they differ and the script lists those. `--replace` starts from nothing.
+3. Check it: `python3 tools/test/run_tests.py`, then package (below).
 
 **Blizzard's Game Data API** (`tools/build_data.py`) is the other way to build data, if WoW: Forever's items are in it. It needs your own free API client (develop.battle.net) in `BLIZZARD_CLIENT_ID` / `BLIZZARD_CLIENT_SECRET`:
 
@@ -110,6 +119,7 @@ tools/bake_saved_data.py  build an in-game scan into the addon's data
 tools/build_data.py       look items up in Blizzard's Game Data API (needs your own API client)
 tools/test/               WoW API mock and test runners
 tools/screens/            page screenshots rendered from the addon's UI
+tools/package.py          builds the uploadable zip (dist/)
 public/                   CurseForge / Wago page kit: name, summary, description, logo, screenshots
 AGENTS.md                 rules for AI agents (a copy ships in VlaskyCommerce/)
 ```

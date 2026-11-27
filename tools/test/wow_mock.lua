@@ -438,7 +438,9 @@ C_UI = { Reload = function() M.reloads = M.reloads + 1 end }
 ---------------------------------------------------------------------------
 -- game data APIs
 ---------------------------------------------------------------------------
-Enum = { AuctionHouseSortOrder = { Price = 0 }, TooltipDataType = { Item = 0 } }
+Enum = { AuctionHouseSortOrder = { Price = 0 }, TooltipDataType = { Item = 0 },
+  TooltipDataLineType = { None = 0, SellPrice = 11, NestedBlock = 19, ItemBinding = 20, EquipSlot = 21, ItemName = 22,
+    ItemSpellTriggerLearn = 38, ErrorLine = 41, UsageRequirement = 43 } }
 WOW_PROJECT_ID = 18
 function GetBuildInfo() return "1.60.1", "69913", "Nov 1 2026", 16001 end
 function GetLocale() return "enUS" end

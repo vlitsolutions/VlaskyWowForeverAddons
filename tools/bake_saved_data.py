@@ -13,7 +13,9 @@ Run it once per WoW patch, after one character has:
 It reads VlaskyCommerceDB (sandboxed: the file is evaluated with no functions available) and
 rewrites the generated blocks between the BEGIN/END GENERATED markers in
   VlaskyCommerce/Data/Recipes.lua - RecipeVendorScan, RecipeDetails, RecipeBuild
-  VlaskyCommerce/Data/Items.lua   - BakedItemIDs (recipe items, what they make, reagents, crates)
+  VlaskyCommerce/Data/Items.lua   - BakedItemIDs (every item ID the client confirmed by name)
+What was built in before is kept and merged with the new data (the saved file wins where they
+differ), so bakes from several characters add up. --replace starts from nothing instead.
 Everything else in those files is left alone. In game, a fresh scan still replaces the built-in
 lists, and item IDs are still checked against the client's item names.
 """
@@ -91,6 +93,21 @@ def newest_vendor_scans(db):
     return out
 
 
+def existing_block(path):
+    """The tables the current generated block sets (ns.Data.*), or {}."""
+    text = path.read_text(encoding="utf-8")
+    if BEGIN not in text:
+        return {}
+    start = text.index(BEGIN)
+    end = text.index(END, start)
+    lua = lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False)
+    run = lua.eval(
+        "function(code) local env = { ns = { Data = {} } }; local fn, err = loadstring(code, 'block'); "
+        "if not fn then error(err) end; setfenv(fn, env); fn(); return env.ns.Data end"
+    )
+    return to_py(run(text[start:end])) or {}
+
+
 def replace_block(path, body):
     text = path.read_text(encoding="utf-8")
     block = f"{BEGIN}\n{body.rstrip()}\n{END}\n"
@@ -110,38 +127,35 @@ def main(argv=None):
     ap.add_argument("saved", help="path to SavedVariables/VlaskyCommerce.lua")
     ap.add_argument("--dry-run", action="store_true", help="print what would be written")
     ap.add_argument("--data", help="the addon's Data folder (default: VlaskyCommerce/Data in this repo)")
+    ap.add_argument("--replace", action="store_true", help="don't keep what was built in before")
     args = ap.parse_args(argv)
     data_dir = pathlib.Path(args.data) if args.data else DATA
     db = load_saved(args.saved)
+    old_recipes = {} if args.replace else existing_block(data_dir / "Recipes.lua")
+    old_items = {} if args.replace else existing_block(data_dir / "Items.lua")
 
     scans = newest_vendor_scans(db)
-    details = {}
+    for prof, rec in (old_recipes.get("RecipeVendorScan") or {}).items():
+        if isinstance(rec, dict) and rec.get("items") and (prof not in scans or (rec.get("t") or 0) > (scans[prof].get("t") or 0)):
+            scans[prof] = rec
+    details = dict(old_recipes.get("RecipeDetails") or {})
     for key, info in (db.get("recipeInfo") or {}).items():
         if isinstance(info, dict) and (info.get("reagents") or info.get("created")):
             keep = {k: info[k] for k in ("recipeID", "spellID", "created", "createdName", "count", "reagents", "src", "enchant") if k in info}
             details[key] = keep
-    build = None
+    build = old_recipes.get("RecipeBuild")
     scan_key = db.get("itemScan")
     if isinstance(scan_key, str) and ":" in scan_key:
         build = scan_key.split(":")[0]
 
-    # item IDs worth shipping: recipe items, what they make, their reagents, crates
-    learned = db.get("items") or {}
-    wanted = set()
-    for prof, rec in scans.items():
-        for it in rec["items"]:
-            if it.get("fullName"):
-                wanted.add(it["fullName"])
-    for info in details.values():
-        if info.get("createdName"):
-            wanted.add(info["createdName"])
-        for r in info.get("reagents") or []:
-            if r.get("name"):
-                wanted.add(r["name"])
-    for name in learned:
-        if name.startswith(("Waylaid Crate: ", "Sealed Waylaid Crate: ")):
-            wanted.add(name)
-    item_ids = {n: learned[n] for n in sorted(wanted) if isinstance(learned.get(n), int)}
+    # every item ID the client confirmed by name: writs, what they ask for, crates and bundles,
+    # recipe items, what they make, reagents. All of it is the addon's own domain.
+    learned = {n: i for n, i in (db.get("items") or {}).items() if isinstance(n, str) and isinstance(i, int)}
+    before = {n: i for n, i in (old_items.get("BakedItemIDs") or {}).items() if isinstance(i, int)}
+    changed = sorted(n for n in learned if n in before and before[n] != learned[n])
+    merged = dict(before)
+    merged.update(learned)
+    item_ids = {n: merged[n] for n in sorted(merged)}
 
     stamp = datetime.date.today().isoformat()
     lines = [f"-- {stamp}: {sum(len(r['items']) for r in scans.values())} vendor items, {len(details)} recipe details"
@@ -162,7 +176,7 @@ def main(argv=None):
     lines.append("}")
     recipes_body = "\n".join(lines)
 
-    item_lines = [f"-- {stamp}: item IDs the client confirmed by name (vendor scans, AH, bags). Don't edit by hand."]
+    item_lines = [f"-- {stamp}: {len(item_ids)} item IDs the client confirmed by name (vendor scans, AH, bags, item data). Don't edit by hand."]
     item_lines.append("ns.Data.BakedItemIDs = {")
     cur = ""
     for name, iid in item_ids.items():
@@ -184,7 +198,10 @@ def main(argv=None):
         replace_block(data_dir / "Items.lua", items_body)
     summary = ", ".join("%s %d" % (p, len(r["items"])) for p, r in sorted(scans.items()))
     print("vendor lists: " + (summary or "none"))
-    print(f"recipe details: {len(details)}; item IDs: {len(item_ids)}; client build: {build or '?'}")
+    new_ids = len([n for n in learned if n not in before])
+    print(f"recipe details: {len(details)}; item IDs: {len(item_ids)} ({new_ids} new, {len(before)} built in before); client build: {build or '?'}")
+    for n in changed:
+        print(f"  changed: {n}: {before[n]} -> {learned[n]}")
 
 
 if __name__ == "__main__":
