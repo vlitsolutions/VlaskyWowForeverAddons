@@ -149,7 +149,7 @@ local scanQueued = false
 function Inventory:QueueScan(delay)
   if scanQueued then return end
   scanQueued = true
-  C_Timer.After(delay or 0.3, function()
+  ns.After(delay or 0.3, function()
     scanQueued = false
     Inventory:Scan()
   end)

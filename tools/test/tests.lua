@@ -17,6 +17,8 @@ local SIDE = M.faction
 local FID = SIDE == "Alliance" and 2586 or 2587
 local FACTION = ns.Data.Factions[SIDE]
 M.factions[FID] = { name = FACTION.name, reaction = 5, currentReactionThreshold = 3000, nextReactionThreshold = 9000, currentStanding = 4250 }
+-- 0.1.0 saved prices under an empty realm name ("-Alliance"); 0.1.1 moves them
+VlaskyCommerceDB = { prices = { ["-" .. SIDE] = { [1] = { t = 1, total = 0, src = "old" } } }, lastFullScan = { ["-" .. SIDE] = 1 } }
 -- some items known to the client
 M.AddItem(264017, "Craftsman's Writ: Lesser Troll's Blood Elixir")
 M.AddItem(264118, "Craftsman's Writ: Greater Fire Protection Potion", false) -- needs loading
@@ -37,6 +39,9 @@ check(#ns.Writs:All() == 150, "150 writs (got " .. #ns.Writs:All() .. ")")
 check(#ns.Data.Crates == 30, "30 crate types")
 check(#ns.Data.Recipes > 290, "recipe seed list loaded (" .. #ns.Data.Recipes .. ")")
 check(ns.db.factionIDs[SIDE] == FID, "faction ID found")
+check(ns.U.HouseKey() == "Forever-" .. SIDE, "empty realm name falls back to Forever (" .. ns.U.HouseKey() .. ")")
+check(ns.db.prices["Forever-" .. SIDE][1] and ns.db.prices["-" .. SIDE] == nil, "0.1.0 prices moved to the new key")
+check(ns.db.lastFullScan["Forever-" .. SIDE] == 1 and ns.db.lastFullScan["-" .. SIDE] == nil, "0.1.0 scan time moved")
 local d = ns.Reputation:Get()
 check(d and d.standing == "Friendly" and d.cur == 1250 and d.need == 6000, "standing parsed")
 
@@ -257,19 +262,42 @@ check(#guide == 67 and guide[1].source == "guide", "tailoring from guide (" .. #
 ---------------------------------------------------------------------------
 section("UI smoke test")
 ---------------------------------------------------------------------------
+local function Drawn(t)
+  local n = 0
+  for _, rf in ipairs(t.rowFrames) do if rf:IsShown() and rf.row then n = n + 1 end end
+  return n
+end
 ns.UI.MainWindow:Toggle()
 check(ns.UI.MainWindow:IsShown(), "main window opens")
+local writsTable = ns.UI.Tabs[1].table
+check(not writsTable.empty:IsShown(), "no 'nothing matches' text before the table is laid out")
+M.Advance(0) -- the client lays the new window out on the next frame
+check(writsTable.colX ~= nil, "writs table laid out after the first frame")
+check(Drawn(writsTable) > 10 and not writsTable.empty:IsShown(), "writs table draws rows (" .. Drawn(writsTable) .. ")")
 for _, tab in ipairs(ns.UI.Tabs) do
   ns.UI.MainWindow:Select(tab.id)
+  M.Advance(0)
   ns.UI.MainWindow:Refresh()
   check(tab.frame ~= nil, "tab built: " .. tab.id)
+  check(Drawn(tab.table) > 0, "rows drawn: " .. tab.id)
   -- exercise sorting on every column and the first row's tooltip
   for _, col in ipairs(tab.table.columns) do
     tab.table.sortKey = col.key
     tab.table:Rebuild()
   end
   for _, rf in ipairs(tab.table.rowFrames) do
-    if rf.row and not rf.row.isHeader and rf.row.onEnter then rf.row.onEnter(rf, rf.row); break end
+    if rf.row and not rf.row.isHeader and rf.row.onEnter then
+      M.Script(rf, "OnEnter")
+      if tab.id == "writs" then
+        local own, rewards = 0, 0
+        for _, line in ipairs(GameTooltip.lines) do
+          if line:find("Vlasky Commerce", 1, true) then own = own + 1 end
+          if line:find("Rewards", 1, true) then rewards = rewards + 1 end
+        end
+        check(own == 0 and rewards == 1, "row tooltip shows the details once (no second copy from the item hook)")
+      end
+      break
+    end
   end
   -- collapse a group
   for _, rf in ipairs(tab.table.rowFrames) do
@@ -290,23 +318,130 @@ check(hasRep, "minimap tooltip shows reputation")
 VlaskyCommerce_OnAddonCompartmentEnter(nil, UIParent)
 VlaskyCommerce_OnAddonCompartmentClick(nil, "LeftButton")
 
--- auction house tabs, integrated into a Blizzard-like AH frame
+-- auction house tabs: a column on the right of a Blizzard-like AH window that already has
+-- Blizzard's three tabs plus another addon's four tabs along the bottom
 local ahf = CreateFrame("Frame", "AuctionHouseFrame", UIParent)
-ahf.Tabs = { CreateFrame("Button", "AHTab1", ahf), CreateFrame("Button", "AHTab2", ahf), CreateFrame("Button", "AHTab3", ahf) }
+ahf:SetSize(800, 540)
+ahf:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -100)
+ahf.Tabs = {}
+for i, label in ipairs({ "Buy", "Sell", "Auctions" }) do
+  local t = CreateFrame("Button", "TestAHTab" .. i, ahf)
+  t:SetSize(90, 32)
+  t:SetText(label)
+  if i == 1 then t:SetPoint("TOPLEFT", ahf, "BOTTOMLEFT", 20, 2) else t:SetPoint("LEFT", ahf.Tabs[i - 1], "RIGHT", -15, 0) end
+  ahf.Tabs[i] = t
+end
+local otherBox = CreateFrame("Frame", "TestAHOtherTabs", ahf)
+otherBox:SetAllPoints(ahf)
+local otherTabs = {}
+for i, label in ipairs({ "Shopping", "Selling", "Cancelling", "Other" }) do
+  local t = CreateFrame("Button", "TestAHOther" .. i, otherBox)
+  t:SetSize(90, 32)
+  t:SetText(label)
+  t:SetPoint("LEFT", i == 1 and ahf.Tabs[3] or otherTabs[i - 1], "RIGHT", -15, 0)
+  otherTabs[i] = t
+end
+local otherView = CreateFrame("Frame", "TestAHOtherView", ahf)
+otherView:SetAllPoints(ahf)
+otherView:SetFrameLevel(500)
+
 M.FireEvent("AUCTION_HOUSE_SHOW")
+M.Advance(1)
+local side1, side2 = _G.VlaskyCommerceAHTab1, _G.VlaskyCommerceAHTab2
+check(side1 ~= nil and side2 ~= nil, "AH side tabs created")
+check(side1:GetLeft() >= ahf:GetRight() - 2, "our tabs sit on the AH window's right side")
+check(side2:GetTop() <= side1:GetBottom(), "second tab under the first")
+local function Overlaps(a, b)
+  return a:GetLeft() < b:GetRight() and b:GetLeft() < a:GetRight() and a:GetBottom() < b:GetTop() and b:GetBottom() < a:GetTop()
+end
+for _, t in ipairs(otherTabs) do check(not Overlaps(side1, t) and not Overlaps(side2, t), "no overlap with another addon's tab") end
+for _, t in ipairs(ahf.Tabs) do check(not Overlaps(side1, t) and not Overlaps(side2, t), "no overlap with Blizzard's tabs") end
+local AT = ns.UI.AuctionTabs
+M.Click(side1)
 M.Advance(0.5)
-local tab1 = _G.VlaskyCommerceAHTab1
-check(tab1 ~= nil, "AH tab created")
-M.Click(tab1)
-M.Advance(0.5)
-M.Click(_G.VlaskyCommerceAHTab2)
-M.Advance(0.5)
-M.Click(ahf.Tabs[1]) -- a Blizzard tab hides our panels
-M.Advance(0.5)
+check(AT.panels.craftsman:IsShown(), "Craftsman panel opens from its tab")
+check(AT.panels.craftsman:GetFrameLevel() > otherView:GetFrameLevel(), "panel drawn above the other addon's view")
+check(Drawn(ns.UI.AuctionTabs.defs[1].table) > 0, "AH Craftsman table draws rows")
+M.Click(otherTabs[2])
+check(not AT.panels.craftsman:IsShown(), "another addon's tab hides our panel")
+M.Click(side2)
+M.Advance(0.3)
+check(AT.panels.waylaid:IsShown() and Drawn(ns.UI.AuctionTabs.defs[2].table) > 0, "Waylaid panel opens with rows")
+M.Click(side2)
+check(not AT.panels.waylaid:IsShown(), "clicking the open tab again closes it")
+M.Click(side1)
+M.Click(ahf.Tabs[1])
+check(not AT.panels.craftsman:IsShown(), "a Blizzard tab hides our panel")
+local function LogHas(text)
+  for _, line in ipairs(ns.db.log) do if line:find(text, 1, true) then return true end end
+  return false
+end
+check(LogHas("other tab TestAHOther1 'Shopping'") and LogHas("our tab VlaskyCommerceAHTab1"), "AH layout written to the log")
 
 -- slash commands
 for _, cmd in ipairs({ "writs", "rep", "prices", "help", "minimap", "minimap" }) do SlashCmdList.VLASKYCOMMERCE(cmd) end
 SlashCmdList.VLASKYCOMMERCE("validate")
 M.Advance(12)
+
+---------------------------------------------------------------------------
+section("item tooltips")
+---------------------------------------------------------------------------
+local function Hover(id) return table.concat(M.HoverItem(id), "\n") end
+local wt = Hover(264017)
+check(wt:find("Vlasky Commerce", 1, true), "writ item tooltip has our section")
+check(wt:find("Rewards", 1, true) and wt:find("+75", 1, true), "writ tooltip: reputation")
+check(wt:find("Cost to finish  (AH ", 1, true), "writ tooltip: cost with the price age")
+check(wt:find("Writ |", 1, true) and wt:find("each)", 1, true), "writ tooltip: writ and crafted item priced, per unit")
+check(wt:find("Recipe |", 1, true) and wt:find("known", 1, true), "writ tooltip: recipe known")
+check(wt:find("Rep per gold", 1, true), "writ tooltip: rep per gold")
+M.SetBag(0, {
+  [1] = { itemID = 248680, count = 1, tooltip = { "Silverleaf: 12/20" } },
+  [2] = { itemID = 765, count = 3 },
+  [3] = { itemID = 248700, count = 1 },
+  [4] = { itemID = 248549, count = 1 },
+})
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+local ct = Hover(248680)
+check(ct:find("Fill with ONE bundle", 1, true), "crate tooltip lists the bundles")
+check(ct:find("15/20", 1, true) and ct:find("each)", 1, true), "partial bundle: have/need and the missing part priced per unit")
+check(ct:find("Cheapest to finish", 1, true) and ct:find("Per Favor", 1, true), "crate tooltip: cheapest to finish and per Favor")
+check(Hover(248700):find("Sealed and ready", 1, true), "sealed crate tooltip says where to hand it in")
+check(Hover(248549):find("Read the label", 1, true), "unread crate tooltip")
+check(not Hover(765):find("Vlasky Commerce", 1, true), "other items' tooltips untouched")
+
+---------------------------------------------------------------------------
+section("log")
+---------------------------------------------------------------------------
+check(LogHas("===== session start: Vlasky Commerce") and LogHas("character Vlasky Horezu") and LogHas("addons loaded: VlaskyCommerce"), "session header")
+check(LogHas("AH tabs set up on AuctionHouseFrame (right-side tabs)"), "AH setup logged")
+check(LogHas("[AH] full scan:") and LogHas("Full scan done"), "full scan logged")
+check(LogHas("vendor scan: " .. FACTION.vendors.Alchemy), "vendor scan logged")
+check(LogHas("turned in Lesser Troll's Blood Elixir"), "turn-in logged")
+local ran = false
+ns:Subscribe("TEST_MESSAGE", function() error("boom") end)
+ns:Subscribe("TEST_MESSAGE", function() ran = true end)
+local errorsBefore = #M.errors
+ns:Fire("TEST_MESSAGE")
+check(ran, "a failing handler doesn't stop the next one")
+check(LogHas("[E] TEST_MESSAGE:") and LogHas("boom"), "error written to the log")
+check(#M.errors == errorsBefore + 1, "error still passed on to the error handler (BugSack)")
+M.Script(_G.VlaskyCommerceMinimapButton, "OnClick", "LeftButton") -- errors in UI scripts are caught too
+ns:Print("|cff40ff40green|r text")
+check(LogHas("[I] green text"), "chat output logged without colour codes")
+SlashCmdList.VLASKYCOMMERCE("diag")
+check(LogHas("----- diagnostics -----") and LogHas("table 'writs': visible=") and LogHas("supply faction: " .. SIDE), "diagnostics written")
+check(LogHas("AH window AuctionHouseFrame"), "diagnostics include the AH layout")
+SlashCmdList.VLASKYCOMMERCE("save")
+check(M.reloads == 1, "/vcomm save reloads the UI so WoW writes the log")
+for i = 1, 3500 do ns:Log("D", "filler", i) end
+check(#ns.db.log <= 3200 and LogHas("filler 3500") and not LogHas("filler 1 "), "log stays bounded, newest kept")
+
+-- errors inside handlers are caught and logged (as in game), so check none slipped by
+local unexpected = {}
+for _, e in ipairs(M.errors) do
+  if not e:find("boom", 1, true) then unexpected[#unexpected + 1] = e end
+end
+check(#unexpected == 0, "no unexpected Lua errors:\n" .. table.concat(unexpected, "\n"))
 
 print(("ALL TESTS PASSED: %d checks"):format(passed))

@@ -159,3 +159,15 @@ ns:AddCommand("rep", "print supply-faction standing", function()
   end
   ns:Print(("%s: %s %s / %s (faction ID %s)"):format(d.factionName, d.standing, U.Commas(d.cur), U.Commas(d.need), tostring(d.id)))
 end)
+
+ns:AddDiagnostic("reputation", function()
+  local info = Rep:GetFactionInfo()
+  local d = Rep:Get()
+  local ids = {}
+  for side, id in pairs(ns.db.factionIDs) do ids[#ids + 1] = side .. "=" .. tostring(id) end
+  ns:Log("I", ("supply faction: %s | saved faction IDs: %s | %s"):format(
+    info and (info.side .. ", " .. info.name) or "none (no side chosen yet)",
+    #ids > 0 and table.concat(ids, ", ") or "none",
+    d and ("%s %s / %s, faction ID %s"):format(d.standing, U.Commas(d.cur), U.Commas(d.need), tostring(d.id)) or "standing not found"))
+  ns:Log("I", ("Merchant's Favor: %s | reputation gained today: %s"):format(tostring(Rep:GetFavor()), tostring(Rep:GainedToday())))
+end)

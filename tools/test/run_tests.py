@@ -27,7 +27,7 @@ ALLOWED_GLOBALS = re.compile(
     r"^(VlaskyCommerce\w*|SLASH_VLASKYCOMMERCE\d+)$"
 )
 # globals the test scenario itself creates
-TEST_GLOBALS = {"AuctionHouseFrame", "AHTab1", "AHTab2", "AHTab3"}
+TEST_GLOBALS = re.compile(r"^(AuctionHouseFrame|TestAH\w*)$")
 
 
 def toc_files(toc_path):
@@ -69,7 +69,7 @@ def run(faction, templates, verbose):
     after = set(lua.eval("function() local t = {} for k in pairs(_G) do t[#t+1] = k end return t end")().values())
     leaked = sorted(
         str(k) for k in after - before
-        if not ALLOWED_GLOBALS.match(str(k)) and str(k) not in TEST_GLOBALS and not str(k).startswith("__")
+        if not ALLOWED_GLOBALS.match(str(k)) and not TEST_GLOBALS.match(str(k)) and not str(k).startswith("__")
     )
     if leaked:
         raise AssertionError("addon leaked globals: " + ", ".join(leaked))

@@ -100,7 +100,14 @@ function Vendor:Scan()
   if #items == 0 then return end
   ns.db.vendors[v.side] = ns.db.vendors[v.side] or {}
   ns.db.vendors[v.side][v.prof] = { t = U.Now(), npc = npc, items = items }
-  ns:Debug("scanned vendor", npc, #items, "items")
+  local withCost, withRep, known = 0, 0, 0
+  for _, it in ipairs(items) do
+    if it.cost then withCost = withCost + 1 end
+    if it.rep then withRep = withRep + 1 end
+    if it.known then known = known + 1 end
+  end
+  ns:Log("I", ("vendor scan: %s (%s) - %d items, %d with a Favor cost, %d with a reputation requirement, %d already known"):format(
+    tostring(npc), v.prof, #items, withCost, withRep, known))
   ns:Fire("RECIPES_UPDATED")
 end
 
@@ -176,10 +183,21 @@ local scanQueued
 local function QueueScan()
   if scanQueued then return end
   scanQueued = true
-  C_Timer.After(0.5, function()
+  ns.After(0.5, function()
     scanQueued = false
     Vendor:Scan()
   end)
 end
 ns:On("MERCHANT_SHOW", QueueScan)
 ns:On("MERCHANT_UPDATE", QueueScan)
+
+ns:AddDiagnostic("vendors", function()
+  local parts = {}
+  for side, profs in pairs(ns.db.vendors) do
+    for prof, rec in pairs(profs) do
+      parts[#parts + 1] = ("%s %s: %d items from %s, %s"):format(side, prof, #(rec.items or {}), tostring(rec.npc), U.Ago(rec.t))
+    end
+  end
+  table.sort(parts)
+  ns:Log("I", "vendor scans: " .. (#parts > 0 and table.concat(parts, "; ") or "none yet (open each profession vendor at your camp once)"))
+end)

@@ -84,7 +84,7 @@ ns:On("ITEM_DATA_LOAD_RESULT", function(_, itemID, success)
   if not name then return end
   Items:Offer(name, itemID, "itemdata")
   if list then
-    for _, fn in ipairs(list) do ns.safecall(fn, itemID, name) end
+    for _, fn in ipairs(list) do ns.Call("item loaded", fn, itemID, name) end
   end
   ns:Fire("ITEM_LOADED", itemID, name)
 end)
@@ -154,7 +154,7 @@ ns:AddCommand("validate", "check built-in item IDs against item names (English c
       if done == total then finish() end
     end)
   end
-  C_Timer.After(10, function()
+  ns.After(10, function()
     if done < total then
       ns:Print(("%d of %d items didn't load (invalid IDs?)"):format(total - done, total))
       finish()

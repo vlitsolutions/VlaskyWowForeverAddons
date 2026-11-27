@@ -1,7 +1,8 @@
--- Two extra auction house tabs, "Craftsman" and "Waylaid", next to Blizzard's Buy/Sell/Auctions.
--- Our tabs and panels are our own frames: we never write to Blizzard's AH tables, we only read
--- AuctionHouseFrame.Tabs to place the buttons and hook their clicks to hide our panels.
--- If the AH window has no tab strip, the panels dock beside it instead.
+-- Two extra auction house tabs, "Craftsman" and "Waylaid", in a column on the AH window's right
+-- side, so they can't collide with Blizzard's or other addons' tabs along the bottom (Auctionator
+-- adds several). Our tabs and panels are our own frames: we never write to Blizzard's AH frames,
+-- we only hook the bottom tabs' clicks to hide our panel again.
+-- Without the modern AuctionHouseFrame the panels dock beside the AH window instead.
 local _, ns = ...
 local U, W = ns.U, ns.UI.W
 
@@ -11,7 +12,7 @@ ns.UI.AuctionTabs = AT
 local host, integrated, container
 local defs, tabs, panels = {}, {}, {}
 local activeID
-local hookedTabs = {}
+AT.tabs, AT.panels = tabs, panels -- read by /vcomm diag and the tests
 
 ---------------------------------------------------------------------------
 -- Shared top bar: Full scan / Refresh shown / Stop + status
@@ -77,7 +78,7 @@ local function TopBar(parent, getRefreshIDs)
   bar.elapsed = 0
   bar:SetScript("OnUpdate", function(self, elapsed)
     self.elapsed = self.elapsed + elapsed
-    if self.elapsed > 1 then self.elapsed = 0; self:Update() end
+    if self.elapsed > 1 then self.elapsed = 0; ns.Call("AH status bar", self.Update, self) end
   end)
   return bar
 end
@@ -130,7 +131,7 @@ function Craftsman:Create(parent)
   self.note:SetPoint("BOTTOMRIGHT", -8, 6)
   self.collapsed = ns.db.window.ahWritsCollapsed or {}
   ns.db.window.ahWritsCollapsed = self.collapsed
-  self.table = W.Table(parent, CRAFTSMAN_COLUMNS, { sortKey = "rpg", sortAsc = false, collapsed = self.collapsed,
+  self.table = W.Table(parent, CRAFTSMAN_COLUMNS, { name = "AH craftsman", sortKey = "rpg", sortAsc = false, collapsed = self.collapsed,
     emptyText = "No writs match these filters." })
   self.table:SetPoint("TOPLEFT", checks, "BOTTOMLEFT", 0, -4)
   self.table:SetPoint("BOTTOMRIGHT", -6, 22)
@@ -241,7 +242,7 @@ function Waylaid:Create(parent)
   self.note:SetPoint("BOTTOMRIGHT", -8, 6)
   self.collapsed = ns.db.window.ahCratesCollapsed or {}
   ns.db.window.ahCratesCollapsed = self.collapsed
-  self.table = W.Table(parent, WAYLAID_COLUMNS, { sortKey = "perFavor", collapsed = self.collapsed, emptyText = "No crates match these filters." })
+  self.table = W.Table(parent, WAYLAID_COLUMNS, { name = "AH waylaid", sortKey = "perFavor", collapsed = self.collapsed, emptyText = "No crates match these filters." })
   self.table:SetPoint("TOPLEFT", filters, "BOTTOMLEFT", 0, -4)
   self.table:SetPoint("BOTTOMRIGHT", -6, 22)
 end
@@ -323,15 +324,124 @@ function Waylaid:Refresh()
 end
 
 defs = { Craftsman, Waylaid }
+AT.defs = defs
 
 ---------------------------------------------------------------------------
 -- Tabs on the auction house window
 ---------------------------------------------------------------------------
+local SIDE_TAB_WIDTH, SIDE_TAB_HEIGHT, SIDE_TAB_GAP, SIDE_TAB_TOP = 116, 30, 4, -60
+local ICONS = { craftsman = "Interface\\Icons\\INV_Scroll_03", waylaid = "Interface\\Icons\\INV_Crate_02" }
+
+local ours = {}   -- our own frames, skipped when looking through the AH window's frames
+local hooked = {} -- tab buttons whose clicks hide our panel
+local loggedLayout
+
+-- Every frame inside the AH window (depth-limited), except ours.
+local function ForEachDescendant(frame, depth, fn)
+  for _, child in ipairs({ frame:GetChildren() }) do
+    if not ours[child] then
+      fn(child, depth)
+      if depth < 3 then ForEachDescendant(child, depth + 1, fn) end
+    end
+  end
+end
+
+-- Buttons hanging below the AH window's bottom edge: Blizzard's tabs and other addons' tabs.
+local function BottomTabs()
+  local out = {}
+  local bottom = host:GetBottom()
+  if not bottom then return out end
+  ForEachDescendant(host, 1, function(f)
+    if f.IsObjectType and f:IsObjectType("Button") and f:IsShown() then
+      local _, cy = f:GetCenter()
+      if cy and cy < bottom and cy > bottom - 60 then out[#out + 1] = f end
+    end
+  end)
+  return out
+end
+
+-- Clicking any other tab brings that tab's view back, so our panel goes away.
+local function HookTabs()
+  local list = {}
+  if type(host.Tabs) == "table" then
+    for _, t in ipairs(host.Tabs) do list[#list + 1] = t end
+  end
+  for _, t in ipairs(BottomTabs()) do list[#list + 1] = t end
+  for _, t in ipairs(list) do
+    if not hooked[t] and not ours[t] and t.HookScript then
+      hooked[t] = true
+      t:HookScript("OnClick", function() AT:Show(nil) end)
+    end
+  end
+end
+
+-- Put our panel above whatever the AH window (or an addon) is showing.
+local function RaisePanel(p)
+  local top = host:GetFrameLevel() or 1
+  ForEachDescendant(host, 1, function(f, depth)
+    if depth <= 2 and f:IsShown() then
+      local level = f:GetFrameLevel()
+      if level and level > top then top = level end
+    end
+  end)
+  p:SetFrameLevel(math.min(top + 10, 9000))
+end
+
+local function Describe(f)
+  local name = f.GetName and f:GetName()
+  local text = f.GetText and f:GetText()
+  local function n(v)
+    if U.IsSecret(v) then return "<secret>" end
+    return v and tostring(math.floor(v + 0.5)) or "?"
+  end
+  if U.IsSecret(text) then text = nil end
+  return ("%s%s x %s..%s y %s..%s level %s"):format(name or "(unnamed)",
+    type(text) == "string" and text ~= "" and (" '" .. ns.CleanText(text) .. "'") or "",
+    n(f:GetLeft()), n(f:GetRight()), n(f:GetBottom()), n(f:GetTop()), tostring(f:GetFrameLevel()))
+end
+
+-- Write where everything sits to the log (only when it changed, unless forced).
+local function LogLayout(force)
+  if not host then return end
+  local lines = { "AH window " .. Describe(host) .. " strata " .. tostring(host.GetFrameStrata and host:GetFrameStrata()) }
+  local blizzard = {}
+  if type(host.Tabs) == "table" then
+    for _, t in ipairs(host.Tabs) do
+      blizzard[t] = true
+      lines[#lines + 1] = "  Blizzard tab " .. Describe(t)
+    end
+  end
+  for _, t in ipairs(BottomTabs()) do
+    if not blizzard[t] then
+      local parent = t:GetParent()
+      lines[#lines + 1] = "  other tab " .. Describe(t) .. " parent " .. tostring(parent and parent.GetName and parent:GetName())
+    end
+  end
+  local right = host:GetRight()
+  if right then
+    ForEachDescendant(host, 1, function(f, depth)
+      local l = f:IsShown() and f:GetLeft()
+      if depth <= 2 and l and l >= right - 2 then lines[#lines + 1] = "  right of the window: " .. Describe(f) end
+    end)
+  end
+  for _, def in ipairs(defs) do
+    if tabs[def.id] then lines[#lines + 1] = "  our tab " .. Describe(tabs[def.id]) end
+  end
+  local sig = table.concat(lines, "\n")
+  if force or sig ~= loggedLayout then
+    loggedLayout = sig
+    for _, line in ipairs(lines) do ns:Log("UI", line) end
+  end
+end
+
 function AT:Show(id)
   activeID = id
   for _, def in ipairs(defs) do
     local p = panels[def.id]
-    if p then p:SetShown(def.id == id) end
+    if p then
+      if def.id == id and integrated then RaisePanel(p) end
+      p:SetShown(def.id == id)
+    end
     local tab = tabs[def.id]
     if tab and tab.SetSelected then tab:SetSelected(def.id == id) end
     if def.id == id then def:Refresh() end
@@ -339,50 +449,34 @@ function AT:Show(id)
   ns.AH:SetPaused(id == nil)
 end
 
-local function MakeTab(parent, name, text, onClick)
-  if integrated and W.HasTemplate("PanelTabButtonTemplate") then
-    local ok, b = pcall(CreateFrame, "Button", name, parent, "PanelTabButtonTemplate")
-    if ok and b then
-      b:SetText(text)
-      if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, b, 0) end
-      b:SetScript("OnClick", onClick)
-      function b:SetSelected(selected)
-        local fn = selected and PanelTemplates_SelectTab or PanelTemplates_DeselectTab
-        if fn then pcall(fn, self) end
-      end
-      b.blizzardStyle = true
-      return b
-    end
+local function SideTab(parent, name, def, onClick)
+  local b = W.TabButton(parent, def.title, onClick, name)
+  b:SetSize(SIDE_TAB_WIDTH, SIDE_TAB_HEIGHT)
+  local icon = b:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(20, 20)
+  icon:SetPoint("LEFT", 6, 0)
+  icon:SetTexture(ICONS[def.id])
+  local fs = b.GetFontString and b:GetFontString()
+  if fs then
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", icon, "RIGHT", 6, 0)
   end
-  return W.TabButton(parent, text, onClick, name)
+  return b
 end
 
--- Put our tabs after the last Blizzard (or other addon) tab; re-done on every AH open.
-local function AnchorTabs()
+-- A column outside the window's right edge, below the title bar.
+local function PlaceTabs()
   if not integrated then return end
-  local last
-  for _, t in ipairs(host.Tabs) do
-    local ours = false
-    for _, mine in pairs(tabs) do if mine == t then ours = true end end
-    if not ours and t:IsShown() then last = t end
-  end
-  local prev = last
+  local prev
   for _, def in ipairs(defs) do
     local tab = tabs[def.id]
     tab:ClearAllPoints()
     if prev then
-      tab:SetPoint("LEFT", prev, "RIGHT", tab.blizzardStyle and -15 or 4, 0)
+      tab:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -SIDE_TAB_GAP)
     else
-      tab:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 20, 2)
+      tab:SetPoint("TOPLEFT", host, "TOPRIGHT", -1, SIDE_TAB_TOP)
     end
     prev = tab
-  end
-  -- hide our panels whenever a Blizzard tab is clicked
-  for _, t in ipairs(host.Tabs) do
-    if not hookedTabs[t] then
-      hookedTabs[t] = true
-      t:HookScript("OnClick", function() AT:Show(nil) end)
-    end
   end
 end
 
@@ -390,7 +484,7 @@ function AT:Setup()
   if host then return end
   host = AuctionHouseFrame or AuctionFrame
   if not host then return end
-  integrated = (host == AuctionHouseFrame) and type(host.Tabs) == "table" and #host.Tabs > 0
+  integrated = (host == AuctionHouseFrame)
 
   local parent = host
   if not integrated then
@@ -402,6 +496,7 @@ function AT:Setup()
     local title = W.Text(container, "GameFontNormal", ns.title)
     title:SetPoint("TOPLEFT", 10, -8)
     parent = container
+    ours[container] = true
   end
 
   for i, def in ipairs(defs) do
@@ -415,46 +510,65 @@ function AT:Setup()
       p:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -4, 4)
     end
     W.Skin(p, { 0.03, 0.03, 0.04, 1 }, { 0.3, 0.3, 0.34, 1 })
-    p:EnableMouse(true) -- don't let clicks reach the Blizzard panel underneath
+    p:EnableMouse(true) -- don't let clicks reach the frames underneath
     p:Hide()
+    ours[p] = true
     def:Create(p)
     panels[def.id] = p
 
-    local tab = MakeTab(parent, "VlaskyCommerceAHTab" .. i, def.title, function()
-      if activeID == def.id and not integrated then AT:Show(nil) else AT:Show(def.id) end
-    end)
-    tabs[def.id] = tab
-    if not integrated then
+    local function Click()
+      if integrated then HookTabs() end -- catch tabs other addons added after the AH opened
+      if activeID == def.id then AT:Show(nil) else AT:Show(def.id) end
+    end
+    local tab
+    if integrated then
+      tab = SideTab(host, "VlaskyCommerceAHTab" .. i, def, Click)
+    else
+      tab = W.TabButton(container, def.title, Click, "VlaskyCommerceAHTab" .. i)
       tab:SetPoint("TOPLEFT", container, "TOPLEFT", 10 + (i - 1) * 130, -30)
     end
+    ours[tab] = true
+    tabs[def.id] = tab
   end
-  AnchorTabs()
+  PlaceTabs()
   host:HookScript("OnHide", function() AT:Show(nil) end)
+  ns:Log("UI", ("AH tabs set up on %s (%s)"):format(tostring(host:GetName()), integrated and "right-side tabs" or "docked window"))
   if not integrated then
     AT:Show(defs[1].id)
   end
 end
 
 ns:Subscribe("AH_OPENED", function()
-  C_Timer.After(0, function()
+  ns.After(0, function()
     AT:Setup()
-    AnchorTabs()
+    PlaceTabs()
     if activeID then AT:Show(activeID) end
-  end)
+  end, "AH tabs setup")
+  -- sizes and other addons' tabs settle a moment later
+  ns.After(0.5, function()
+    if integrated and host and host:IsShown() then
+      HookTabs()
+      LogLayout()
+    end
+  end, "AH tabs layout")
+end)
+
+ns:AddDiagnostic("AH tabs", function()
+  if host then LogLayout(true) else ns:Log("UI", "AH tabs: the auction house hasn't been opened this session") end
 end)
 
 local refreshQueued
 local function QueueRefresh()
   if refreshQueued or not activeID then return end
   refreshQueued = true
-  C_Timer.After(0.3, function()
+  ns.After(0.3, function()
     refreshQueued = false
     if activeID then
       for _, def in ipairs(defs) do
         if def.id == activeID then def:Refresh() end
       end
     end
-  end)
+  end, "AH refresh")
 end
 for _, msg in ipairs({ "PRICES_UPDATED", "INVENTORY_UPDATED", "WRITS_UPDATED", "ITEM_ID_LEARNED", "AH_QUEUE" }) do
   ns:Subscribe(msg, QueueRefresh)

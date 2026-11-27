@@ -46,11 +46,12 @@ GOLD_AMOUNT_TEXTURE SILVER_AMOUNT_TEXTURE COPPER_AMOUNT_TEXTURE UNKNOWN
 FACTION_STANDING_LABEL1 FACTION_STANDING_LABEL2 FACTION_STANDING_LABEL3 FACTION_STANDING_LABEL4
 FACTION_STANDING_LABEL5 FACTION_STANDING_LABEL6 FACTION_STANDING_LABEL7 FACTION_STANDING_LABEL8
 GetCoinTextureString GetMoneyString UiMapPoint C_SuperTrack ChatFrameUtil
+TooltipDataProcessor ItemRefTooltip C_UI ReloadUI WOW_PROJECT_ID GetLocale debugstack geterrorhandler
 """.split())
 
 # legacy or optional names: only ever read as a guarded fallback (`X and X()` / `A or X`)
 OPTIONAL_GLOBALS = set("""
-GetAddOnMetadata GetQuestResetTime GetItemInfo GetItemIcon GetItemCount GetFactionInfoByID GetMinimapShape
+GetAddOnMetadata GetQuestResetTime GetItemInfo GetItemIcon GetItemCount GetFactionInfoByID GetMinimapShape debug
 """.split())
 
 # globals the addon owns

@@ -87,7 +87,7 @@ The list starts from guide data. When you open a profession vendor at the camp, 
 
 ## Auction House tabs
 
-When the AH opens, two tabs appear after Blizzard's tabs: **Craftsman** and **Waylaid**.
+When the AH opens, two tabs appear in a column on the **right side** of the AH window: **Craftsman** and **Waylaid**. They sit there so they can't collide with Blizzard's tabs or other addons' tabs (such as Auctionator's) along the bottom. Clicking any bottom tab brings that view back; clicking our open tab again closes it.
 
 **Buttons:**
 - **Full scan**: one snapshot of the whole AH, about 15 minutes apart (a Blizzard limit). This is the cheapest way to price everything at once. Item names seen in the scan also teach the addon item IDs (writs, recipes, crates).
@@ -117,6 +117,16 @@ When the AH opens, two tabs appear after Blizzard's tabs: **Craftsman** and **Wa
   - A search that doesn't answer within 8 s is retried twice, then skipped.
   - The queue pauses while you're on Blizzard's tabs and is cleared when the AH closes.
 - **Manual mode:** if the client ever blocks automated searches, the addon switches to it and each **Refresh shown** click sends the next search.
+
+## Item tooltips
+
+Hovering a **Craftsman's Writ** anywhere (bags, the AH, chat links) adds:
+- rewards: reputation and average coin (your own average once you've turned some in);
+- the customer and zone, and whether it's delivered today, ready, or still needs the item;
+- the **cost to finish** from the last AH scan, with how long ago it was ("AH 3h ago"), then each part: the writ (if you don't carry it), the missing crafted items with the price each, and the recipe or "known";
+- reputation per gold.
+
+Hovering a **Waylaid Crate** adds its Favor and coin, then every bundle with what you have, the AH cost of the missing part and the price each, the cheapest way to finish and its cost per Favor. Sealed crates say who to hand them to; unread crates remind you to read the label.
 
 ## What the addon learns as you play
 
@@ -148,8 +158,23 @@ Name matching uses English item names, so other client languages will learn fewe
 | `/vcomm prices` | Stored prices for this AH and the last full scan time |
 | `/vcomm validate` | Check the built-in item IDs against item names |
 | `/vcomm minimap` | Show or hide the minimap button |
+| `/vcomm log` | How many lines the log has (`/vcomm log clear` empties it) |
+| `/vcomm diag` | Write a diagnostics report to the log |
+| `/vcomm save` | Reload the UI so WoW writes the log and saved data to disk |
 | `/vcomm debug` | Toggle debug messages |
 | `/vcomm help` | List commands |
+
+## Log
+
+The addon keeps a log of the last 3,000 lines: its chat output, Lua errors with a stack trace, AH scans and searches, vendor scans, writ turn-ins, coin pouches and the AH tab layout. Each login starts with a session header (client build, character, addons loaded).
+
+WoW only writes saved data to disk on `/reload`, logout or exit, so to share the log, run `/vcomm diag`, then `/vcomm save`. The log is in:
+
+```
+World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\VlaskyCommerce.lua
+```
+
+`tools/read_log.py` in the repository prints it.
 
 ## Known gaps
 
@@ -160,4 +185,5 @@ Name matching uses English item names, so other client languages will learn fewe
 - **Artisan crates:** their Favor is not confirmed and shows `?`.
 - **Missing recipes:** a few are missing from the guide list (for example two 270-Favor Engineering recipes). They appear after you open the vendor.
 - **Phoenix Pants:** the guide puts it in Alterac Mountains. A real turn-in updates the zone if that's wrong.
-- **Testing:** the addon has been tested outside the game (see the repository README). It has not yet been tested in a live session.
+- **Realm name:** Forever reports an empty realm name, so prices are stored per faction under "Forever-Alliance" / "Forever-Horde". Characters on different rulesets share those prices.
+- **Testing:** the offline tests (see the repository README) cover the logic, and the layout model behind the empty-table fix in 0.1.1. The UI still needs checking in game.

@@ -135,20 +135,45 @@ function U.PlayerSide()
   return nil
 end
 
+-- Forever's realmless rulesets report an empty realm name, so fall back to "Forever".
+local REALM_FALLBACK = "Forever"
+function U.Realm()
+  local realm = GetNormalizedRealmName and GetNormalizedRealmName()
+  if not realm or realm == "" then realm = GetRealmName and GetRealmName() end
+  if not realm or realm == "" then realm = REALM_FALLBACK end
+  return realm
+end
+
 function U.CharacterKey()
   local name, second = UnitName("player")
-  local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName() or "?"
   -- Forever characters have two-part names; UnitName's second return can be the second name.
   local full = second and second ~= "" and (name .. " " .. second) or name
-  return (full or "?") .. "-" .. realm
+  return (full or "?") .. "-" .. U.Realm()
 end
 
 -- Each auction house (ruleset/realm + faction) has its own prices.
 function U.HouseKey()
-  local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName() or "?"
   local side = (UnitFactionGroup and UnitFactionGroup("player")) or "?"
-  return realm .. "-" .. side
+  return U.Realm() .. "-" .. side
 end
+
+-- 0.1.0 saved data under keys with an empty realm ("-Alliance", "Name Second-"): move it.
+ns:Subscribe("DB_READY", function()
+  local db = ns.db
+  local function Move(map, old, new)
+    if map[old] ~= nil and map[new] == nil then map[new] = map[old] end
+    map[old] = nil
+  end
+  for _, side in ipairs({ "Alliance", "Horde", "?" }) do
+    Move(db.prices, "-" .. side, REALM_FALLBACK .. "-" .. side)
+    Move(db.lastFullScan, "-" .. side, REALM_FALLBACK .. "-" .. side)
+  end
+  local old = {}
+  for key in pairs(db.recipeKnown) do
+    if type(key) == "string" and key:sub(-1) == "-" then old[#old + 1] = key end
+  end
+  for _, key in ipairs(old) do Move(db.recipeKnown, key, key .. REALM_FALLBACK) end
+end)
 
 ---------------------------------------------------------------------------
 -- Items

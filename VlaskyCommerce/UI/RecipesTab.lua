@@ -50,7 +50,7 @@ function Tab:Create(parent)
   self.summary:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -6)
   self.collapsed = ns.db.window.recipesCollapsed or {}
   ns.db.window.recipesCollapsed = self.collapsed
-  self.table = W.Table(parent, COLUMNS, { sortKey = "skill", collapsed = self.collapsed, emptyText = "No recipes match these filters." })
+  self.table = W.Table(parent, COLUMNS, { name = "recipes", sortKey = "skill", collapsed = self.collapsed, emptyText = "No recipes match these filters." })
   self.table:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -24)
   self.table:SetPoint("BOTTOMRIGHT", 0, 0)
 end

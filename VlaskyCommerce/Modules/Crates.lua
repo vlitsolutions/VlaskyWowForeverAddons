@@ -67,6 +67,29 @@ function Crates:Cost(crate, status)
   return out
 end
 
+-- Which crate an item is, by name: crate, "crate" | "sealed"; or nil, "unread" for a plain
+-- "Waylaid Crate" whose label hasn't been read yet.
+local byShort
+function Crates:FromItemName(name)
+  if type(name) ~= "string" then return nil end
+  if name == "Waylaid Crate" then return nil, "unread" end
+  if not byShort then
+    byShort = {}
+    for _, c in ipairs(ns.Data.Crates) do byShort[c.short] = c end
+  end
+  local prefix = ns.Data.CRATE_PREFIX
+  if ns.U.StartsWith(name, prefix) then
+    local c = byShort[name:sub(#prefix + 1)]
+    if c then return c, "crate" end
+  end
+  if name:find("Sealed", 1, true) then
+    for short, c in pairs(byShort) do
+      if name:find(short, 1, true) then return c, "sealed" end
+    end
+  end
+  return nil
+end
+
 function Crates:Summary()
   local s = { sealed = 0, sealedFavor = 0, unfilled = 0, fillable = 0, unread = ns.Inventory:GetUnreadCrates() }
   for _, crate in ipairs(ns.Data.Crates) do

@@ -38,8 +38,10 @@ function AH:GetStatus() return statusText end
 function AH:IsManualMode() return manualMode end
 function AH:QueueLength() return #queue + (current and 1 or 0) end
 
-function AH:SetStatus(text)
+-- quiet = progress text that changes every few frames; it isn't written to the log.
+function AH:SetStatus(text, quiet)
   statusText = text or ""
+  if statusText ~= "" and not quiet then ns:Log("AH", statusText) end
   ns:Fire("AH_STATUS", statusText)
 end
 
@@ -92,7 +94,7 @@ function AH:StartFullScan()
   self:SetStatus("Full scan requested, waiting for the auction house...")
   C().ReplicateItems()
   if replicateTimer then replicateTimer:Cancel() end
-  replicateTimer = C_Timer.NewTimer(60, function()
+  replicateTimer = ns.NewTimer(60, function()
     if state == "replicating" then
       state = "idle"
       AH:SetStatus("The auction house didn't answer the full scan. It may be on cooldown from another addon; try again later.")
@@ -101,12 +103,13 @@ function AH:StartFullScan()
   return true
 end
 
-local function FinishFullScan(listings, unknown, tracked)
+local function FinishFullScan(listings, unknown, tracked, total)
   local P = ns.Pricing
-  local stored = 0
+  local stored, listed = 0, 0
   for itemID in pairs(tracked) do
     P:Store(itemID, listings[itemID] or {}, "full") -- not in the scan = none listed
     stored = stored + 1
+    if listings[itemID] then listed = listed + 1 end
   end
   ns.db.lastFullScan[U.HouseKey()] = U.Now()
   state = "idle"
@@ -115,6 +118,9 @@ local function FinishFullScan(listings, unknown, tracked)
 
   -- Items without cached names: load a batch to find writ items, recipes and crates we
   -- don't have IDs for yet.
+  local unknownCount = U.Count(unknown)
+  ns:Log("AH", ("full scan: %d auctions read, %d tracked items (%d listed, %d not listed), %d items without a cached name (loading up to %d)"):format(
+    total or 0, stored, listed, stored - listed, unknownCount, MAX_NAME_LOADS))
   local loads = 0
   for itemID, list in pairs(unknown) do
     if loads >= MAX_NAME_LOADS then break end
@@ -168,10 +174,10 @@ function AH:ProcessReplicate()
     end
     index = last + 1
     if index < total then
-      AH:SetStatus(("Reading auctions %s / %s"):format(U.Commas(index), U.Commas(total)))
-      C_Timer.After(0, Step)
+      AH:SetStatus(("Reading auctions %s / %s"):format(U.Commas(index), U.Commas(total)), true)
+      ns.After(0, Step, "full scan")
     else
-      FinishFullScan(listings, unknown, tracked)
+      FinishFullScan(listings, unknown, tracked, total)
     end
   end
   Step()
@@ -231,7 +237,7 @@ local function FinishCurrent(listings, totalQty, failed)
     AH:SetStatus(failed and "Refresh finished (some items didn't answer)." or "Refresh finished.")
   end
   ns:Fire("AH_QUEUE")
-  C_Timer.After(0, function() AH:Pump() end)
+  ns.After(0, function() AH:Pump() end)
 end
 
 local function OnTimeout()
@@ -247,7 +253,7 @@ local function OnTimeout()
     AH:SetStatus(("No answer for %s, skipped."):format(U.ItemName(c.itemID) or c.itemID))
   end
   ns:Fire("AH_QUEUE")
-  C_Timer.After(0.5, function() AH:Pump() end)
+  ns.After(0.5, function() AH:Pump() end)
 end
 
 -- Send the next search. In manual mode only a click (fromClick = true) may send.
@@ -265,7 +271,7 @@ function AH:Pump(fromClick)
   end
   local wait = MIN_INTERVAL - (GetTime() - lastSend)
   if wait > 0 and not fromClick then
-    C_Timer.After(wait, function() AH:Pump() end)
+    ns.After(wait, function() AH:Pump() end)
     return
   end
   current = table.remove(queue, 1)
@@ -273,9 +279,9 @@ function AH:Pump(fromClick)
   current.key = api.MakeItemKey(current.itemID)
   current.listings = {}
   lastSend = GetTime()
-  self:SetStatus(("Searching %s (%d left)..."):format(U.ItemName(current.itemID) or current.itemID, #queue))
+  self:SetStatus(("Searching %s (%d left)..."):format(U.ItemName(current.itemID) or current.itemID, #queue), true)
   api.SendSearchQuery(current.key, Sorts(), true)
-  current.timer = C_Timer.NewTimer(SEARCH_TIMEOUT, OnTimeout)
+  current.timer = ns.NewTimer(SEARCH_TIMEOUT, OnTimeout)
 end
 
 local function ReadCommodity(itemID)
@@ -355,6 +361,12 @@ end)
 ns:On("AUCTION_HOUSE_SHOW", function()
   isOpen = true
   ns:Fire("AH_OPENED")
+end)
+
+ns:AddDiagnostic("auction house", function()
+  ns:Log("I", ("AH: open=%s state=%s manualMode=%s paused=%s queued=%d | house %s: %d prices, last full scan %s"):format(
+    tostring(isOpen), state, tostring(manualMode), tostring(paused), AH:QueueLength(),
+    U.HouseKey(), ns.Pricing:Count(), U.Ago(ns.Pricing:LastFullScan())))
 end)
 
 ns:On("AUCTION_HOUSE_CLOSED", function()

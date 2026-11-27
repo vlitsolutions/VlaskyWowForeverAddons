@@ -47,7 +47,17 @@ It fails on any global the addon leaks.
 
 **`globals_check.py`** reports any global that isn't on its known-API list, including in code paths the scenario tests never reach.
 
-The mock checks behaviour, not every widget call signature, so in-game testing is still needed after big UI changes.
+The mock lays frames out lazily, the way the client does: a frame sized only by its anchors reads 0 wide until the next frame, when `OnSizeChanged` fires. It checks behaviour, not every widget call signature, so in-game testing is still needed after big UI changes.
+
+## Reading an addon's log
+
+The addons keep a log in their saved data, which WoW writes on `/reload`, logout or exit:
+
+```
+python3 tools/read_log.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/VlaskyCommerce.lua"           # latest session
+python3 tools/read_log.py ... --errors   # only errors and warnings
+python3 tools/read_log.py ... --last 300
+```
 
 ## Layout
 
@@ -58,5 +68,6 @@ VlaskyCommerce/
   Data/      seed data: factions, items, writs, crates, recipes
   Modules/   inventory, reputation, writs, crates, vendor scan, pricing, AH scanner
   UI/        widgets, main window and tabs, minimap button, AH tabs
-tools/test/  WoW API mock and test runners
+tools/read_log.py   print an addon's log from its SavedVariables file
+tools/test/         WoW API mock and test runners
 ```

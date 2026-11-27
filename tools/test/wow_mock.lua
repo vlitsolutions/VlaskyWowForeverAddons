@@ -79,14 +79,21 @@ function M.Advance(seconds)
       M.gameTime = t.at
     end
     if not t.cancelled then t.fn() end
+    if M.layoutDirty then M.Layout() end
   end
   M.serverTime = M.serverTime + math.floor(target - M.gameTime)
   M.gameTime = target
+  M.Layout()
 end
 
 ---------------------------------------------------------------------------
 -- frames
+--
+-- Geometry works like the client: frames are positioned by anchors and laid out lazily. A frame
+-- sized only by its anchors reports width/height 0 and nil edges until the next layout pass
+-- (M.Layout, run by M.Advance), and OnSizeChanged fires during that pass, parents first.
 ---------------------------------------------------------------------------
+local SCREEN_W, SCREEN_H = 1920, 1080
 local Methods = {}
 local FrameMT = {
   __index = function(self, key)
@@ -99,19 +106,25 @@ local FrameMT = {
   end,
 }
 
+local REGION_KINDS = { Texture = true, FontString = true, AnimationGroup = true }
+
 local function NewObject(kind, name, parent)
   local o = setmetatable({ __kind = kind, __name = name, __parent = parent, __scripts = {}, __hooks = {},
-    __shown = true, __text = "", __w = nil, __h = nil, __level = 1, __value = 0, __min = 0, __max = 0 }, FrameMT)
+    __shown = true, __text = "", __w = nil, __h = nil, __value = 0, __min = 0, __max = 0,
+    __points = {}, __children = {}, __strata = "MEDIUM",
+    __level = (parent and parent.__level or 0) + 1 }, FrameMT)
   if name then _G[name] = o end
   return o
 end
 M.NewObject = NewObject
+M.frames = {}
 
 function CreateFrame(kind, name, parent, template)
   local f = NewObject(kind or "Frame", name, parent)
   f.__template = template
-  M.frames = M.frames or {}
+  if parent then table.insert(parent.__children, f) end
   M.frames[#M.frames + 1] = f
+  M.layoutDirty = true
   return f
 end
 
@@ -120,17 +133,162 @@ function Methods:CreateFontString(name) return NewObject("FontString", name, sel
 function Methods:CreateAnimationGroup() return NewObject("AnimationGroup", nil, self) end
 function Methods:GetThumbTexture() self.__thumb = self.__thumb or NewObject("Texture", nil, self); return self.__thumb end
 function Methods:GetParent() return self.__parent end
+function Methods:SetParent(p)
+  local old = self.__parent
+  if old and old.__children then
+    for i, c in ipairs(old.__children) do if c == self then table.remove(old.__children, i) break end end
+  end
+  self.__parent = p
+  if p and not REGION_KINDS[self.__kind] then table.insert(p.__children, self) end
+end
+function Methods:GetChildren() return unpack(self.__children) end
+function Methods:GetNumChildren() return #self.__children end
 function Methods:GetName() return self.__name end
-function Methods:SetSize(w, h) self.__w, self.__h = w, h end
-function Methods:SetWidth(w) self.__w = w end
-function Methods:SetHeight(h) self.__h = h end
-function Methods:GetWidth() return self.__w or 800 end
-function Methods:GetHeight() return self.__h or 400 end
+function Methods:GetObjectType() return self.__kind end
+function Methods:IsObjectType(t)
+  local k = self.__kind
+  if k == t then return true end
+  if t == "Button" and k == "CheckButton" then return true end
+  if t == "Frame" and not REGION_KINDS[k] then return true end
+  return false
+end
+
+-- anchors -------------------------------------------------------------------
+local function Invalidate(self)
+  self.__rect = nil
+  if not REGION_KINDS[self.__kind] then M.layoutDirty = true end
+end
+
+function Methods:SetPoint(point, a, b, c, d)
+  local rel, relPoint, x, y
+  if type(a) == "number" then
+    x, y = a, b
+  else
+    rel = a
+    if type(b) == "string" then relPoint, x, y = b, c, d
+    elseif type(b) == "number" then x, y = b, c end
+  end
+  if type(rel) == "string" then rel = _G[rel] end
+  rel = rel or self.__parent or UIParent
+  relPoint = relPoint or point
+  for i, p in ipairs(self.__points) do
+    if p.point == point then table.remove(self.__points, i) break end
+  end
+  table.insert(self.__points, { point = point, rel = rel, relPoint = relPoint, x = x or 0, y = y or 0 })
+  Invalidate(self)
+end
+function Methods:ClearAllPoints() self.__points = {}; Invalidate(self) end
+function Methods:SetAllPoints(rel)
+  if type(rel) == "string" then rel = _G[rel] end
+  rel = rel or self.__parent or UIParent
+  self.__points = {}
+  self:SetPoint("TOPLEFT", rel, "TOPLEFT", 0, 0)
+  self:SetPoint("BOTTOMRIGHT", rel, "BOTTOMRIGHT", 0, 0)
+end
+function Methods:GetNumPoints() return #self.__points end
+function Methods:GetPoint(i)
+  local p = self.__points[i or 1]
+  if p then return p.point, p.rel, p.relPoint, p.x, p.y end
+end
+
+local function Frac(point)
+  local fx = point:find("LEFT") and 0 or (point:find("RIGHT") and 1 or 0.5)
+  local fy = point:find("TOP") and 1 or (point:find("BOTTOM") and 0 or 0.5)
+  return fx, fy
+end
+
+-- left, bottom, width, height from the anchors (nil if not anchored to something laid out)
+local memo
+local function ComputeRect(f, depth)
+  if f == UIParent then return 0, 0, SCREEN_W, SCREEN_H end
+  if memo and memo[f] then return unpack(memo[f]) end
+  depth = (depth or 0) + 1
+  if depth > 60 or #f.__points == 0 then return nil end
+  local left, right, cx, top, bottom, cy
+  for _, p in ipairs(f.__points) do
+    local rl, rb, rw, rh = ComputeRect(p.rel, depth)
+    if not rl then return nil end
+    local rfx, rfy = Frac(p.relPoint)
+    local tx, ty = rl + rw * rfx + p.x, rb + rh * rfy + p.y
+    local fx, fy = Frac(p.point)
+    if fx == 0 then left = tx elseif fx == 1 then right = tx else cx = tx end
+    if fy == 0 then bottom = ty elseif fy == 1 then top = ty else cy = ty end
+  end
+  local w, h
+  if left and right then w = right - left
+  else
+    w = f.__w or 0
+    if not left then
+      if right then left = right - w elseif cx then left = cx - w / 2 end
+    end
+  end
+  if top and bottom then h = top - bottom
+  else
+    h = f.__h or 0
+    if not bottom then
+      if top then bottom = top - h elseif cy then bottom = cy - h / 2 end
+    end
+  end
+  if not left or not bottom then return nil end
+  if memo then memo[f] = { left, bottom, w, h } end
+  return left, bottom, w, h
+end
+
+-- One layout pass over visible frames; fires OnSizeChanged where the size changed.
+function M.Layout()
+  for _ = 1, 8 do
+    M.layoutDirty = false
+    memo = {}
+    for _, f in ipairs(M.frames) do
+      if f:IsVisible() then
+        local l, b, w, h = ComputeRect(f)
+        if l then
+          local r = f.__rect
+          f.__rect = { l, b, w, h }
+          if not r or math.abs(r[3] - w) > 0.01 or math.abs(r[4] - h) > 0.01 then
+            local s = f.__scripts.OnSizeChanged
+            if s then s(f, w, h) end
+            for _, hk in ipairs(f.__hooks.OnSizeChanged or {}) do hk(f, w, h) end
+          end
+        end
+      end
+    end
+    memo = nil
+    if not M.layoutDirty then break end
+  end
+end
+
+function Methods:SetSize(w, h) self.__w, self.__h = w, h; Invalidate(self) end
+function Methods:SetWidth(w) self.__w = w; Invalidate(self) end
+function Methods:SetHeight(h) self.__h = h; Invalidate(self) end
+function Methods:GetWidth() if self.__rect then return self.__rect[3] end return self.__w or 0 end
+function Methods:GetHeight() if self.__rect then return self.__rect[4] end return self.__h or 0 end
 function Methods:GetSize() return self:GetWidth(), self:GetHeight() end
+function Methods:GetLeft() return self.__rect and self.__rect[1] end
+function Methods:GetRight() return self.__rect and (self.__rect[1] + self.__rect[3]) end
+function Methods:GetBottom() return self.__rect and self.__rect[2] end
+function Methods:GetTop() return self.__rect and (self.__rect[2] + self.__rect[4]) end
+function Methods:GetCenter()
+  local r = self.__rect
+  if r then return r[1] + r[3] / 2, r[2] + r[4] / 2 end
+end
+function Methods:GetRect() if self.__rect then return unpack(self.__rect) end end
+function Methods:GetEffectiveScale() return 1 end
+function Methods:GetScale() return 1 end
+
+-- text, visibility, scripts ------------------------------------------------------
 function Methods:SetText(t) self.__text = t == nil and "" or tostring(t) end
 function Methods:GetText() return self.__text end
 function Methods:GetStringWidth() return #(self.__text or "") * 6 end
-function Methods:Show() self.__shown = true; local s = self.__scripts.OnShow; if s then s(self) end end
+function Methods:SetFontString(fs) self.__fs = fs end
+function Methods:GetFontString() return self.__fs end
+function Methods:Show()
+  local was = self.__shown
+  self.__shown = true
+  if not was then M.layoutDirty = true end
+  local s = self.__scripts.OnShow
+  if s then s(self) end
+end
 function Methods:Hide()
   local was = self.__shown
   self.__shown = false
@@ -142,7 +300,14 @@ function Methods:Hide()
 end
 function Methods:SetShown(v) if v then self:Show() else self:Hide() end end
 function Methods:IsShown() return self.__shown end
-function Methods:IsVisible() return self.__shown end
+function Methods:IsVisible()
+  local f = self
+  while f do
+    if not f.__shown then return false end
+    f = f.__parent
+  end
+  return true
+end
 function Methods:SetChecked(v) self.__checked = v and true or false end
 function Methods:GetChecked() return self.__checked end
 function Methods:SetScript(name, fn) self.__scripts[name] = fn end
@@ -159,9 +324,8 @@ end
 function Methods:UnregisterEvent(event) if M.eventFrames[event] then M.eventFrames[event][self] = nil end end
 function Methods:GetFrameLevel() return self.__level end
 function Methods:SetFrameLevel(l) self.__level = l end
-function Methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
-function Methods:GetCenter() return 0, 0 end
-function Methods:GetEffectiveScale() return 1 end
+function Methods:GetFrameStrata() return self.__strata end
+function Methods:SetFrameStrata(s) self.__strata = s end
 function Methods:SetMinMaxValues(a, b) self.__min, self.__max = a, b end
 function Methods:GetMinMaxValues() return self.__min, self.__max end
 function Methods:SetValue(v)
@@ -170,7 +334,6 @@ function Methods:SetValue(v)
   if s then s(self, v) end
 end
 function Methods:GetValue() return self.__value end
-function Methods:SetFontString(fs) self.__fs = fs end
 function Methods:SetEnabled(v) self.__enabled = v end
 
 -- run a script handler plus hooks, as the client would
@@ -194,13 +357,42 @@ function M.FireEvent(event, ...)
 end
 
 UIParent = NewObject("Frame", "UIParent")
-Minimap = NewObject("Frame", "Minimap")
+UIParent.__rect = { 0, 0, SCREEN_W, SCREEN_H }
+Minimap = CreateFrame("Frame", "Minimap", UIParent)
+Minimap:SetSize(140, 140)
+Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
+
+-- tooltips -------------------------------------------------------------------------
+TooltipDataProcessor = { postCalls = {} }
+function TooltipDataProcessor.AddTooltipPostCall(kind, fn) table.insert(TooltipDataProcessor.postCalls, { kind = kind, fn = fn }) end
+
 GameTooltip = NewObject("GameTooltip", "GameTooltip")
 GameTooltip.lines = {}
 function GameTooltip:AddLine(text) table.insert(self.lines, tostring(text)) end
 function GameTooltip:AddDoubleLine(a, b) table.insert(self.lines, tostring(a) .. " | " .. tostring(b)) end
 function GameTooltip:SetText(text) self.lines = { tostring(text) } end
-function GameTooltip:SetOwner() self.lines = {} end
+function GameTooltip:SetOwner(owner) self.lines = {}; self.__owner = owner; self.__item = nil end
+function GameTooltip:GetOwner() return self.__owner end
+function GameTooltip:SetItemByID(id)
+  local it = M.items[id]
+  self.lines = { it and it.name or ("item " .. id) }
+  self.__item = id
+  for _, c in ipairs(TooltipDataProcessor.postCalls) do
+    if c.kind == Enum.TooltipDataType.Item then c.fn(self, { id = id, type = c.kind }) end
+  end
+end
+function GameTooltip:GetItem()
+  local id = self.__item
+  local it = id and M.items[id]
+  return it and it.name, id and ("|Hitem:" .. id .. "|h[" .. (it and it.name or "?") .. "]|h"), id
+end
+-- what the client does when you hover an item in your bags
+function M.HoverItem(itemID, owner)
+  GameTooltip:SetOwner(owner or UIParent)
+  GameTooltip:SetItemByID(itemID)
+  return GameTooltip.lines
+end
+
 UISpecialFrames = {}
 SlashCmdList = {}
 
@@ -209,10 +401,21 @@ function PanelTemplates_TabResize() end
 function PanelTemplates_SelectTab() end
 function PanelTemplates_DeselectTab() end
 
+-- errors go to the client's error handler (BugSack in game); the tests read them here
+M.errors = {}
+function geterrorhandler() return function(err) M.errors[#M.errors + 1] = tostring(err) end end
+function debugstack() return debug.traceback("", 2) end
+date = os.date
+M.reloads = 0
+C_UI = { Reload = function() M.reloads = M.reloads + 1 end }
+
 ---------------------------------------------------------------------------
 -- game data APIs
 ---------------------------------------------------------------------------
-Enum = { AuctionHouseSortOrder = { Price = 0 } }
+Enum = { AuctionHouseSortOrder = { Price = 0 }, TooltipDataType = { Item = 0 } }
+WOW_PROJECT_ID = 18
+function GetBuildInfo() return "1.60.1", "69913", "Nov 1 2026", 16001 end
+function GetLocale() return "enUS" end
 NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5
 for i, n in ipairs({ "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }) do
   _G["FACTION_STANDING_LABEL" .. i] = n
@@ -227,8 +430,9 @@ function UnitName(unit)
   if unit == "npc" then return M.npc end
   return nil
 end
-function GetRealmName() return "Normal" end
-function GetNormalizedRealmName() return "Normal" end
+M.realm = "" -- Forever's realmless rulesets report an empty realm
+function GetRealmName() return M.realm end
+function GetNormalizedRealmName() if M.realm ~= "" then return M.realm end end
 function GetMoney() return M.money end
 function GetRealZoneText() return M.zone end
 function GetZoneText() return M.zone end
@@ -238,7 +442,12 @@ function GetQuestItemLink(_, i) local id = M.questRewards[i]; return id and ("|H
 function GetNumLootItems() return #M.loot end
 function GetLootSourceInfo(slot) return M.loot[slot] end
 
-C_AddOns = { GetAddOnMetadata = function() return "0.1.0-test" end }
+C_AddOns = {
+  GetAddOnMetadata = function(name, key) if key == "Version" then return name == "VlaskyCommerce" and "0.1.1-test" or "1.0" end end,
+  GetNumAddOns = function() return 2 end,
+  GetAddOnInfo = function(i) return ({ "VlaskyCommerce", "Auctionator" })[i] end,
+  IsAddOnLoaded = function() return true end,
+}
 C_DateAndTime = { GetSecondsUntilDailyReset = function() return M.resetIn end }
 
 C_Item = {}

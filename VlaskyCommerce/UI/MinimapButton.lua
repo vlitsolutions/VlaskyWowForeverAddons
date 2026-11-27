@@ -111,13 +111,13 @@ function MB:Create()
   icon:SetPoint("TOPLEFT", 7, -6)
   button.icon = icon
 
-  button:SetScript("OnClick", function(_, mouse)
+  button:SetScript("OnClick", ns.Safe("minimap click", function(_, mouse)
     if mouse == "RightButton" then
       ns.UI.MainWindow:Toggle("crates")
     else
       ns.UI.MainWindow:Toggle()
     end
-  end)
+  end))
   button:SetScript("OnDragStart", function(self)
     self:SetScript("OnUpdate", function()
       local mx, my = Minimap:GetCenter()
@@ -129,11 +129,11 @@ function MB:Create()
     end)
   end)
   button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-  button:SetScript("OnEnter", function(self)
+  button:SetScript("OnEnter", ns.Safe("minimap tooltip", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     MB:FillTooltip(GameTooltip)
     GameTooltip:Show()
-  end)
+  end))
   button:SetScript("OnLeave", function() GameTooltip:Hide() end)
   UpdatePosition()
   button:SetShown(not ns.db.minimap.hide)
@@ -152,15 +152,15 @@ ns:AddCommand("minimap", "show or hide the minimap button", function()
 end)
 
 -- Addon compartment (the minimap's addon list) - names are set in the .toc
-function VlaskyCommerce_OnAddonCompartmentClick(_, mouse)
+VlaskyCommerce_OnAddonCompartmentClick = ns.Safe("compartment click", function(_, mouse)
   if mouse == "RightButton" then ns.UI.MainWindow:Toggle("crates") else ns.UI.MainWindow:Toggle() end
-end
+end)
 
-function VlaskyCommerce_OnAddonCompartmentEnter(_, owner)
+VlaskyCommerce_OnAddonCompartmentEnter = ns.Safe("compartment tooltip", function(_, owner)
   GameTooltip:SetOwner(owner or UIParent, "ANCHOR_LEFT")
   MB:FillTooltip(GameTooltip)
   GameTooltip:Show()
-end
+end)
 
 function VlaskyCommerce_OnAddonCompartmentLeave()
   GameTooltip:Hide()

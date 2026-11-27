@@ -199,7 +199,7 @@ local refreshQueued
 local function QueueRefresh()
   if refreshQueued then return end
   refreshQueued = true
-  C_Timer.After(0.2, function()
+  ns.After(0.2, function()
     refreshQueued = false
     MW:Refresh()
   end)

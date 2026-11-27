@@ -359,6 +359,8 @@ ns:On("QUEST_TURNED_IN", function(_, questID, _, money)
   if writ.tier then l.tier = writ.tier end
   if writ.prof then l.prof = writ.prof end
   ApplyLearned(writ)
+  ns:Log("I", ("turned in %s (#%d, quest %s) to %s in %s"):format(writ.name or "?", writ.itemID, tostring(questID),
+    tostring(l.npc), tostring(zone)))
   if money and not U.IsSecret(money) and money > 0 then RecordCoin(writ.tier, money) end
   -- Coin pouches share one item ID across tiers, so remember the order they were earned in.
   local q = ns.char.pouchQueue
@@ -367,6 +369,7 @@ ns:On("QUEST_TURNED_IN", function(_, questID, _, money)
   -- The reputation update can arrive just before or just after this event.
   if recentGain and GetTime() - recentGain.at < 2 then
     RecordRep(writ, recentGain.amount)
+    ns:Log("I", ("  reputation +%s"):format(tostring(recentGain.amount)))
     recentGain = nil
   else
     repWaiting = { writ = writ, at = GetTime() }
@@ -378,6 +381,7 @@ end)
 ns:Subscribe("REPUTATION_GAINED", function(_, amount)
   if repWaiting and GetTime() - repWaiting.at < 5 then
     RecordRep(repWaiting.writ, amount)
+    ns:Log("I", ("  reputation +%s for %s"):format(tostring(amount), repWaiting.writ.name or "?"))
     repWaiting = nil
     ns:Fire("WRITS_UPDATED")
   else
@@ -410,10 +414,11 @@ ns:On("LOOT_CLOSED", function()
   local p = pouchLoot
   pouchLoot = nil
   if not p then return end
-  C_Timer.After(0.5, function()
+  ns.After(0.5, function()
     local gained = GetMoney() - p.money
     if gained > 0 then
       RecordCoin(p.tier, gained)
+      ns:Log("I", ("coin pouch (%s): %s"):format(tostring(p.tier), U.Money(gained)))
       ns:Fire("WRITS_UPDATED")
     end
   end)
@@ -426,4 +431,16 @@ ns:AddCommand("writs", "print today's writ summary", function()
   local s = Writs:Summary()
   ns:Print(("today: %d writs turned in (+%d rep). In bags: %d ready (+%d rep), %d waiting for reset.")
     :format(s.doneToday, s.repToday, s.ready, s.readyRep, s.blocked))
+end)
+
+ns:AddDiagnostic("writs", function()
+  local s = Writs:Summary()
+  local withQuest, inBags = 0, 0
+  for _, w in ipairs(Writs:All()) do
+    if w.questID then withQuest = withQuest + 1 end
+    if ns.Inventory:GetWritCount(w.itemID) > 0 then inBags = inBags + 1 end
+  end
+  ns:Log("I", ("writs: %d known, %d with quest IDs, %d in bags | today %d delivered (+%d rep), %d ready (+%d rep), %d waiting for reset | sealed J/E/A %d/%d/%d | learned item IDs: %d"):format(
+    #Writs:All(), withQuest, inBags, s.doneToday, s.repToday, s.ready, s.readyRep, s.blocked or 0,
+    s.sealed.J or 0, s.sealed.E or 0, s.sealed.A or 0, U.Count(ns.db.items)))
 end)

@@ -8,6 +8,7 @@ ns.UI.W = W
 ns.UI.Tabs = ns.UI.Tabs or {}
 
 W.ROW_HEIGHT = 18
+W.tables = {} -- every table, for /vcomm diag
 W.WHITE = "Interface\\Buttons\\WHITE8x8"
 
 local function HasTemplate(name)
@@ -65,7 +66,7 @@ function W.Button(parent, text, width, height, onClick)
   end
   b:SetSize(width or 100, height or 22)
   b:SetText(text or "")
-  if onClick then b:SetScript("OnClick", onClick) end
+  if onClick then b:SetScript("OnClick", ns.Safe("button " .. tostring(text), onClick)) end
   return b
 end
 
@@ -91,7 +92,7 @@ function W.TabButton(parent, text, onClick, name)
       fs:SetFontObject("GameFontNormal")
     end
   end
-  b:SetScript("OnClick", onClick)
+  b:SetScript("OnClick", ns.Safe("tab " .. tostring(text), onClick))
   return b
 end
 
@@ -121,7 +122,7 @@ function W.Check(parent, label, onChange)
   cb.label:SetPoint("LEFT", cb, "RIGHT", 1, 0)
   cb:SetHitRectInsets(0, -(cb.label:GetStringWidth() + 4), 0, 0)
   cb:SetScript("OnClick", function(self)
-    if onChange then onChange(self:GetChecked() and true or false) end
+    if onChange then ns.Call("checkbox " .. tostring(label), onChange, self:GetChecked() and true or false) end
   end)
   function cb:GetFullWidth() return 22 + self.label:GetStringWidth() end
   return cb
@@ -144,7 +145,7 @@ function W.SearchBox(parent, width, onChange)
   eb:SetScript("OnTextChanged", function(self)
     local text = self:GetText() or ""
     hint:SetShown(text == "")
-    if onChange then onChange(text) end
+    if onChange then ns.Call("search box", onChange, text) end
   end)
   return eb
 end
@@ -214,7 +215,7 @@ local function EnsurePopup()
         b:SetScript("OnClick", function(btn)
           local cb = popup.onSelect
           ClosePopup()
-          if cb then cb(btn.item.value, btn.item.text) end
+          if cb then ns.Call("dropdown choice", cb, btn.item.value, btn.item.text) end
         end)
       end
       b:Show()
@@ -239,7 +240,7 @@ function W.Dropdown(parent, width, getItems, onSelect)
     self.value = value
     self:SetText(text or tostring(value))
   end
-  dd:SetScript("OnClick", function(self)
+  dd:SetScript("OnClick", ns.Safe("dropdown", function(self)
     local p = EnsurePopup()
     if p:IsShown() and p.owner == self then ClosePopup(); return end
     p.owner = self
@@ -255,7 +256,7 @@ function W.Dropdown(parent, width, getItems, onSelect)
     p:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
     p:Show()
     p:Render()
-  end)
+  end))
   dd:HookScript("OnHide", function(self) if popup and popup.owner == self then ClosePopup() end end)
   return dd
 end
@@ -282,6 +283,8 @@ function W.Table(parent, columns, opts)
   t.collapsed = opts.collapsed or {}
   t.sortKey = opts.sortKey
   t.sortAsc = opts.sortAsc ~= false
+  t.name = opts.name or ("table " .. (#W.tables + 1))
+  W.tables[#W.tables + 1] = t
   W.Skin(t, { 0, 0, 0, 0.35 }, { 0.22, 0.22, 0.26, 1 })
 
   -- header
@@ -307,10 +310,10 @@ function W.Table(parent, columns, opts)
       local hl = b:CreateTexture(nil, "HIGHLIGHT")
       hl:SetAllPoints()
       hl:SetColorTexture(1, 1, 1, 0.06)
-      b:SetScript("OnClick", function()
+      b:SetScript("OnClick", ns.Safe("sort " .. tostring(col.key), function()
         if t.sortKey == col.key then t.sortAsc = not t.sortAsc else t.sortKey, t.sortAsc = col.key, true end
         t:Rebuild()
-      end)
+      end))
     end
     if col.tooltip then
       b:SetScript("OnEnter", function(self)
@@ -333,6 +336,7 @@ function W.Table(parent, columns, opts)
 
   t.empty = W.Text(t.body, "GameFontDisable", opts.emptyText or "Nothing to show.", "CENTER")
   t.empty:SetPoint("CENTER")
+  t.empty:Hide() -- shown by Render once the table knows its size and has no rows
 
   -- scrollbar
   local sb = CreateFrame("Slider", nil, t)
@@ -357,13 +361,53 @@ function W.Table(parent, columns, opts)
   end)
   t.scrollbar = sb
 
-  t:SetScript("OnSizeChanged", function() t:Layout() end)
+  -- WoW sizes anchored frames lazily: until the first layout pass GetWidth() returns 0, and a
+  -- child (the header) may still be unsized while our OnSizeChanged runs. So lay out from the
+  -- size WoW hands us, again on show, and retry next frame if it's still unknown.
+  t:SetScript("OnSizeChanged", ns.Safe("table size", function(self, w, h)
+    if w and w > 0 then self.knownWidth = w end
+    if h and h > 0 then self.knownHeight = h end
+    self:Layout()
+  end))
+  t:SetScript("OnShow", ns.Safe("table show", function(self) self:Layout() end))
   return t
 end
 
+
+
+local HEADER_INSET = 16 -- header: 1px left, 15px right (scrollbar)
+local BODY_INSET = 23   -- body height = table height - header (20) - 3px of borders
+
+-- The size from OnSizeChanged is the newest; the header's own width can lag a layout pass.
+function TableMixin:Width()
+  local w = self.knownWidth
+  if w and w > HEADER_INSET then return w - HEADER_INSET end
+  w = self.header:GetWidth()
+  if w and w > 0 then return w end
+  w = self:GetWidth()
+  if w and w > HEADER_INSET then return w - HEADER_INSET end
+  return nil
+end
+
+-- Try again next frame (WoW hasn't sized us yet); OnShow / OnSizeChanged also call Layout.
+function TableMixin:RetryLayout()
+  if self.retryPending then return end
+  self.retries = (self.retries or 0) + 1
+  if self.retries > 30 then return end
+  self.retryPending = true
+  ns.After(0, function()
+    self.retryPending = false
+    if not self.colX then self:Layout() end
+  end, "table layout retry")
+end
+
 function TableMixin:Layout()
-  local width = self.header:GetWidth()
-  if not width or width <= 0 then return end
+  local width = self:Width()
+  if not width or width <= 0 then
+    self:RetryLayout()
+    return
+  end
+  self.retries = 0
   local fixed, fills = 0, 0
   for _, col in ipairs(self.columns) do
     if (col.width or 0) > 0 then fixed = fixed + col.width else fills = fills + 1 end
@@ -400,7 +444,9 @@ function TableMixin:LayoutRow(rf)
 end
 
 function TableMixin:VisibleRows()
-  local h = self.body:GetHeight() or 0
+  local h = self.knownHeight and (self.knownHeight - BODY_INSET)
+  if not h or h <= 0 then h = self.body:GetHeight() or 0 end
+  if h <= 0 then h = (self:GetHeight() or 0) - BODY_INSET end
   return math.max(1, math.floor(h / self.rowHeight))
 end
 
@@ -431,13 +477,13 @@ function TableMixin:GetRowFrame(i)
   rf.headerText:SetPoint("RIGHT", -6, 0)
   rf.headerText:SetJustifyH("LEFT")
   rf.headerText:SetWordWrap(false)
-  rf:SetScript("OnEnter", function(frame)
+  rf:SetScript("OnEnter", ns.Safe("row tooltip", function(frame)
     if frame.row and frame.row.onEnter then frame.row.onEnter(frame, frame.row) end
-  end)
-  rf:SetScript("OnLeave", function(frame)
+  end))
+  rf:SetScript("OnLeave", ns.Safe("row leave", function(frame)
     if frame.row and frame.row.onLeave then frame.row.onLeave(frame, frame.row) else GameTooltip:Hide() end
-  end)
-  rf:SetScript("OnClick", function(frame, button)
+  end))
+  rf:SetScript("OnClick", ns.Safe("row click", function(frame, button)
     local row = frame.row
     if not row then return end
     if row.isHeader then
@@ -446,7 +492,7 @@ function TableMixin:GetRowFrame(i)
     elseif row.onClick then
       row.onClick(frame, row, button)
     end
-  end)
+  end))
   self.rowFrames[i] = rf
   self:LayoutRow(rf)
   return rf
@@ -506,7 +552,10 @@ function TableMixin:Scroll(delta)
 end
 
 function TableMixin:Render()
-  if not self.colX then return end
+  if not self.colX then
+    self:Layout() -- calls Render itself once the size is known
+    return
+  end
   local visible = self:VisibleRows()
   for i = 1, visible do
     local rf = self:GetRowFrame(i)
@@ -546,8 +595,36 @@ end
 ---------------------------------------------------------------------------
 -- Tooltip helpers
 ---------------------------------------------------------------------------
+-- Item tooltips anywhere in the game (bags, AH, chat links). fn(tooltip, itemID).
+-- Our own row tooltips already show these details, so the hook skips the item they display.
+local ownTooltip = { owner = nil, itemID = nil }
+
+function W.OnItemTooltip(fn)
+  local function Run(tt, data)
+    if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+    if tt.IsForbidden and tt:IsForbidden() then return end
+    local id = data and data.id
+    if not id and tt.GetItem then
+      local _, link = tt:GetItem()
+      id = U.ItemIDFromLink(link)
+    end
+    if not id or U.IsSecret(id) or type(id) ~= "number" then return end
+    if tt == GameTooltip and ownTooltip.itemID == id and tt.GetOwner and tt:GetOwner() == ownTooltip.owner then return end
+    fn(tt, id)
+  end
+  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data) ns.Call("item tooltip", Run, tt, data) end)
+    return true
+  end
+  if GameTooltip and GameTooltip.HookScript then
+    return pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetItem", function(tt) ns.Call("item tooltip", Run, tt) end)
+  end
+  return false
+end
+
 function W.TooltipItem(owner, itemID, extra)
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  ownTooltip.owner, ownTooltip.itemID = owner, itemID
   if itemID and GameTooltip.SetItemByID then
     GameTooltip:SetItemByID(itemID)
   end
@@ -568,3 +645,19 @@ end
 function W.DoubleLine(tt, left, right, lr, lg, lb)
   tt:AddDoubleLine(left, right, lr or 1, lg or 0.82, lb or 0, 1, 1, 1)
 end
+
+---------------------------------------------------------------------------
+-- /vcomm diag: every table's size and what it drew
+---------------------------------------------------------------------------
+ns:AddDiagnostic("tables", function()
+  for _, t in ipairs(W.tables) do
+    local rendered = 0
+    for _, rf in ipairs(t.rowFrames) do
+      if rf:IsShown() and rf.row then rendered = rendered + 1 end
+    end
+    ns:Log("UI", ("table '%s': visible=%s size=%sx%s (OnSizeChanged %sx%s) columns=%s rows=%d drawn=%d offset=%d empty-text=%s"):format(
+      t.name, tostring(t:IsVisible()), tostring(math.floor(t:GetWidth() or 0)), tostring(math.floor(t:GetHeight() or 0)),
+      tostring(t.knownWidth and math.floor(t.knownWidth)), tostring(t.knownHeight and math.floor(t.knownHeight)),
+      t.colX and "laid out" or "NOT laid out", #t.flat, rendered, t.offset, tostring(t.empty:IsShown())))
+  end
+end)

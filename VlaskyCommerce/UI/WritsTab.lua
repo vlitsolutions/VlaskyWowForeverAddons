@@ -52,36 +52,88 @@ function V.Profession(writ)
   return writ.skill and ("%s %d"):format(writ.prof, writ.skill) or writ.prof
 end
 
+-- Rewards, today's status and what's left to buy on the AH (with each part priced). Shared by
+-- the table row tooltip and the writ item's own tooltip (bags, AH, chat links).
+function V.AddDetails(tt, writ)
+  local P = ns.Pricing
+  local qty = writ.qty or 1
+  local rep, repObserved = ns.Writs:GetRep(writ)
+  local coin, coinObserved, n = ns.Writs:GetCoin(writ.tier)
+  W.DoubleLine(tt, "Rewards", ("%s rep  +  %s coin"):format(rep and U.Color(U.COLOR.green, "+" .. rep) or "?", coin and U.Money(coin) or "?"))
+  tt:AddLine(("  rep: %s,  coin: %s"):format(repObserved and "your average" or "guide value",
+    coinObserved and ("your average of %d pouch%s"):format(n, n == 1 and "" or "es") or "guide estimate"), 0.6, 0.6, 0.6)
+  W.DoubleLine(tt, "Deliver to", ("%s, %s"):format(writ.npc or "?", writ.zone or "?"))
+
+  local done = ns.Writs:IsDoneToday(writ)
+  local carried = ns.Inventory:GetWritCount(writ.itemID)
+  local have = ns.Writs:HaveItemCount(writ)
+  local status
+  if done then
+    local reset = U.SecondsUntilDailyReset()
+    status = U.Color(U.COLOR.green, "delivered today") .. (reset and (", resets in " .. U.Duration(reset)) or "")
+  elseif carried > 0 and have >= qty then
+    status = U.Color(U.COLOR.green, "ready to deliver")
+  elseif carried > 0 then
+    status = U.Color(U.COLOR.yellow, ("in bags, need %d more"):format(qty - have))
+  else
+    status = "not in your bags"
+  end
+  W.DoubleLine(tt, "Today", status)
+
+  local c = P:WritCost(writ)
+  tt:AddLine(" ")
+  local scanned = c.oldest or c.itemAge or c.writAge or c.recipeAge
+  if not scanned then
+    tt:AddLine("Auction house: no prices yet. Open the AH and press Full scan.", 0.6, 0.6, 0.6, true)
+    return
+  end
+  local total
+  if c.total == 0 and c.complete then
+    total = U.Color(U.COLOR.green, "nothing to buy")
+  elseif c.complete then
+    total = U.Money(c.total)
+  else
+    total = U.Money(c.total) .. U.Color(U.COLOR.gray, " + unpriced")
+  end
+  tt:AddDoubleLine(("Cost to finish  (AH %s)"):format(U.Ago(scanned)), total, 1, 0.82, 0, 1, 1, 1)
+  if not c.carried then
+    W.DoubleLine(tt, "  Writ", P:Format(c.writPrice, c.writAge, c.writEnough))
+  end
+  local itemName = writ.name or "Crafted item"
+  if not c.itemID then
+    W.DoubleLine(tt, "  " .. itemName, U.Color(U.COLOR.dim, "not identified yet"))
+  elseif c.missingQty == 0 then
+    W.DoubleLine(tt, ("  %s x%d"):format(itemName, qty), U.Color(U.COLOR.green, "have it"))
+  elseif c.itemMissing then
+    W.DoubleLine(tt, ("  %s x%d"):format(itemName, c.missingQty),
+      P:Format(c.itemMissing, c.itemAge, c.itemEnough) .. U.Color(U.COLOR.gray, ("  (%s each)"):format(U.Money(c.itemMissing / c.missingQty))))
+  else
+    W.DoubleLine(tt, ("  %s x%d"):format(itemName, c.missingQty), P:Format(nil, c.itemAge))
+  end
+  if c.recipeID then
+    W.DoubleLine(tt, "  Recipe", c.recipeKnown and U.Color(U.COLOR.green, "known") or P:Format(c.recipePrice, c.recipeAge, c.recipeEnough))
+  end
+  if c.repPerGold then W.DoubleLine(tt, "Rep per gold", ("%.1f"):format(c.repPerGold)) end
+end
+
 function V.Tooltip(owner, writ)
   W.TooltipItem(owner, writ.itemID, function(tt)
-    local qty = writ.qty or 1
-    tt:AddLine(("%s order (%s)"):format(U.TIER_NAME[writ.tier] or "Unknown tier", writ.prof or "?"), 1, 0.82, 0)
-    tt:AddLine(("Deliver %dx %s to %s, %s"):format(qty, writ.name or "?", writ.npc or "?", writ.zone or "?"), 1, 1, 1, true)
-    if writ.skill then W.DoubleLine(tt, "Skill", tostring(writ.skill)) end
-    local rep, repObserved = ns.Writs:GetRep(writ)
-    W.DoubleLine(tt, "Reputation", (rep and ("+" .. rep) or "?") .. (repObserved and "  (your average)" or "  (guide)"))
-    local coin, coinObserved, n = ns.Writs:GetCoin(writ.tier)
-    W.DoubleLine(tt, "Coin pouch", (coin and U.Money(coin) or "?") .. (coinObserved and ("  (your average of %d)"):format(n) or "  (guide estimate)"))
-    local done = ns.Writs:IsDoneToday(writ)
-    local reset = U.SecondsUntilDailyReset()
-    W.DoubleLine(tt, "Delivered today", done and ("yes, resets in " .. (reset and U.Duration(reset) or "?")) or "no")
-    W.DoubleLine(tt, "In bags", ("writ x%d, item %d/%d"):format(ns.Inventory:GetWritCount(writ.itemID), (ns.Writs:HaveItemCount(writ)), qty))
-    local c = ns.Pricing:WritCost(writ)
-    local P = ns.Pricing
-    tt:AddLine(" ")
-    tt:AddLine("Auction house", 1, 0.82, 0)
-    W.DoubleLine(tt, "Writ", c.carried and "in your bags" or P:Format(c.writPrice, c.writAge))
-    W.DoubleLine(tt, ("Item x%d"):format(qty), c.itemID and P:Format(c.itemPrice, c.itemAge, c.itemEnough) or U.Color(U.COLOR.dim, "item not identified yet"))
-    if c.recipeID then
-      W.DoubleLine(tt, "Recipe", c.recipeKnown and U.Color(U.COLOR.green, "known") or P:Format(c.recipePrice, c.recipeAge))
-    end
-    W.DoubleLine(tt, "You'd pay", c.complete and U.Money(c.total) or (U.Money(c.total) .. U.Color(U.COLOR.gray, " + unpriced")))
-    if c.repPerGold then W.DoubleLine(tt, "Rep per gold", ("%.1f"):format(c.repPerGold)) end
-    if c.oldest then tt:AddLine("Prices from " .. U.Ago(c.oldest) .. "; listings may have changed.", 0.6, 0.6, 0.6, true) end
+    tt:AddLine(("%s order (%s%s)"):format(U.TIER_NAME[writ.tier] or "Unknown tier", writ.prof or "?",
+      writ.skill and (" " .. writ.skill) or ""), 1, 0.82, 0)
+    V.AddDetails(tt, writ)
     if writ.questID then tt:AddLine("Quest ID " .. writ.questID, 0.5, 0.5, 0.5) end
     tt:AddLine("Shift-click: link writ   Ctrl-click: link item", 0.5, 0.5, 0.5)
   end)
 end
+
+-- The writ item's own tooltip, wherever it's shown.
+W.OnItemTooltip(function(tt, itemID)
+  local writ = ns.Writs and ns.Writs:Get(itemID)
+  if not writ then return end
+  tt:AddLine(" ")
+  tt:AddLine(ns.title .. U.Color(U.COLOR.gray, ("  %s %s"):format(U.TIER_NAME[writ.tier] or "", writ.prof or "")), 1, 0.82, 0)
+  V.AddDetails(tt, writ)
+end)
 
 function V.Click(_, writ)
   if IsShiftKeyDown() then
@@ -235,7 +287,7 @@ function Tab:Create(parent)
 
   self.collapsed = ns.db.window.writsCollapsed or {}
   ns.db.window.writsCollapsed = self.collapsed
-  self.table = W.Table(parent, COLUMNS, { sortKey = "name", collapsed = self.collapsed, emptyText = "No writs match these filters." })
+  self.table = W.Table(parent, COLUMNS, { name = "writs", sortKey = "name", collapsed = self.collapsed, emptyText = "No writs match these filters." })
   self.table:SetPoint("TOPLEFT", checks, "BOTTOMLEFT", 0, -4)
   self.table:SetPoint("BOTTOMRIGHT", 0, 0)
 end
