@@ -348,6 +348,9 @@ function Methods:SetValue(v)
 end
 function Methods:GetValue() return self.__value end
 function Methods:SetEnabled(v) self.__enabled = v end
+function Methods:Enable() self.__enabled = true end
+function Methods:Disable() self.__enabled = false end
+function Methods:IsEnabled() return self.__enabled ~= false end
 
 -- run a script handler plus hooks, as the client would
 function M.Click(frame, button)

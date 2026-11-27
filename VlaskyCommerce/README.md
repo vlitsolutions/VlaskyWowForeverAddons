@@ -62,7 +62,7 @@ Status icons: ✓ means delivered today, `!` means ready in your bags, and the h
 
 Hovering an **item cell** (the crafted item, a writ or crate price, a bundle, what a recipe makes, a reagent) shows that item's own game tooltip. Hovering anywhere else in the row shows the addon's summary.
 
-**Money columns line up:** gold, silver and copper each have their own slot, so "1g 20s", "45s 10c" and "3s" sit unit under unit. Grey = old prices, red = older than a day, `*` = fewer listed than you need, `+` = part of it isn't priced.
+**Money columns line up** the way Blizzard's auction house shows prices: silver and copper are always shown, zeros too, each in its own slot, and gold sits to their left when there is any. So "1g 20s 0c", "45s 10c" and "3s 0c" sit unit under unit. Digits use the game's number font, as Blizzard's prices do, and so do the reputation, Favor, skill and count columns. Grey = old prices, red = older than a day, `*` = fewer listed than you need, `+` = part of it isn't priced.
 
 ### Waylaid Crates
 
@@ -85,8 +85,10 @@ Partly filled crates count the progress already inside them.
 
 Every Merchant's Favor recipe of the seven profession vendors (330 items, 312 recipes).
 
-- **Columns:** the recipe, what it **creates** (icon and name; hover for the item's tooltip), profession, skill, the made item's level, Favor cost, the standing it needs, and **Mats**: the reagents for one craft at AH prices.
-- **Reagents:** click a recipe and its reagents open under it: each with its icon, what one craft needs and what you have (bags and bank), and its AH price. Hover a reagent for its tooltip; "Show all reagents" opens them all.
+- **Columns:** the recipe, what it **creates** (icon and name), profession, skill, the made item's level, Favor cost and the standing it needs.
+- **Hover:** the recipe shows the recipe's own tooltip; the Creates cell shows the made item's.
+- **Every recipe opens like an accordion:** click it and its reagents open under it, each with its icon, what one craft needs, what you have (bags and bank) and its AH price. Then come the mats total for one craft, the recipe's own AH price and the vendor that sells it. Click again to close it; "Open all" opens every recipe. AH prices are only shown here, not on the recipe rows.
+- **Find made items** (top right, or `/vcomm identify`): looks up the item every recipe makes, so Creates shows it and the AH can price it. It reads the recipe tooltips again, tries the ID step seen between recipes and what they make (often the recipe's ID minus 1), then reads the IDs right around each recipe still missing its item. Every hit is checked by name, and it only loads item data (about a minute). The summary line counts how many recipes know what they make.
 - **Group by** reputation gate, **skill** (Apprentice 1-75, Journeyman 75-150, Expert 150-225, Artisan 225-300) or **item slot** (Head, Neck, Feet... and Potion, Elixir, Bag... for things you don't wear; enchants on their own). Headers count the recipes, how many you know and the Favor for the rest.
 - Status: known, buyable now, or locked. Filters: "Can buy now" and "Hide known"; search matches the recipe or what it makes.
 
@@ -175,6 +177,7 @@ It starts from guide data (Wowhead, Conquest Capped, method.gg, wow-professions.
 | Login | Candidate IDs for the crafted items and classic recipes (from the classic item database), each used only once the game reports the same name for it |
 | First login on a client build | Forever's new item-ID ranges, and the IDs next to each recipe item, are read once to find crates and what recipes make |
 | A suffixed name ("... of the Owl") | That the item has random suffixes, so the AH is searched by name for it |
+| Login, and **Find made items** | What each recipe makes: the ID step seen in known pairs is tried for the rest, then the IDs around each recipe, each checked by name |
 | A writ quest in your quest log | Its turn-in zone, from the quest's map marker |
 
 Learned data is account-wide (`VlaskyCommerceDB`). Turn-ins and the pouch queue are per character (`VlaskyCommerceCharDB`).
@@ -192,6 +195,7 @@ Name matching uses English item names, so other client languages will learn fewe
 | `/vcomm rep` | Supply-faction standing and the faction ID found |
 | `/vcomm prices` | Stored prices for this AH and the last full scan time |
 | `/vcomm validate` | Check the built-in item IDs against item names |
+| `/vcomm identify` | Find what every Merchant's Favor recipe makes (about a minute) |
 | `/vcomm tip <itemID>` | Write an item's tooltip lines to the log (to check how recipe tooltips read) |
 | `/vcomm minimap` | Show or hide the minimap button |
 | `/vcomm log` | How many lines the log has (`/vcomm log clear` empties it) |
@@ -218,8 +222,8 @@ World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\VlaskyCommerce.
   - The faction IDs are first guessed as 2586 (ACA) and 2587 (DSL), then checked by name.
   - If the guess is wrong, the addon searches the reputation list and the ID range.
   - `/vcomm rep` shows what it found.
-- **Artisan crates:** their Favor is not confirmed and shows `?`.
-- **Reputation gates at the vendor:** the first vendor scan found no reputation line in the recipe tooltips, so the gates come from the guide for now. 0.1.4 logs two recipes' raw tooltip lines per vendor visit to check the wording.
+- **Artisan crates:** their Favor is not confirmed yet and is shown in grey.
+- **Reputation gates at the vendor:** the first vendor scan found no reputation line in the recipe tooltips, so the gates come from the guide for now. The addon logs two recipes' raw tooltip lines per vendor visit, now with every field each line carries (a spell ID, for one), to check the wording.
 - **Recipe tooltips:** the reagents line is read in the classic "Requires A (2), B" form (and a "Reagents:" list). If Forever words it differently, the profession window and the recipe spells still give exact data; `/vcomm tip <itemID>` shows a tooltip's lines.
 - **Phoenix Pants:** the guide puts it in Alterac Mountains. A real turn-in updates the zone if that's wrong.
 - **Realm name:** Forever reports an empty realm name, so prices are stored per faction under "Forever-Alliance" / "Forever-Horde". Characters on different rulesets share those prices.

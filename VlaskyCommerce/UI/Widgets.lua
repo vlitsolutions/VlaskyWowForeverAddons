@@ -278,11 +278,18 @@ end
 ---------------------------------------------------------------------------
 local TableMixin = {}
 local MARK_WIDTH = 8
-local COIN = { -- smaller coins than U.Money's, so a money column stays narrow
-  g = "|TInterface\\MoneyFrame\\UI-GoldIcon:10:10:1:0|t",
-  s = "|TInterface\\MoneyFrame\\UI-SilverIcon:10:10:1:0|t",
-  c = "|TInterface\\MoneyFrame\\UI-CopperIcon:10:10:1:0|t",
+-- Money cells work like Blizzard's auction house (MoneyDisplayFrame): silver and copper are
+-- always shown, zeros too, each in a fixed slot; gold, when there is any, sits left of them.
+-- Digits use a number font (Arial Narrow, equal-width digits), as Blizzard's prices do.
+local COIN = {
+  g = "|TInterface\\MoneyFrame\\UI-GoldIcon:11:11:1:0|t",
+  s = "|TInterface\\MoneyFrame\\UI-SilverIcon:11:11:1:0|t",
+  c = "|TInterface\\MoneyFrame\\UI-CopperIcon:11:11:1:0|t",
 }
+local function NumberFont()
+  return (_G.Number12Font and "Number12Font") or "GameFontHighlightSmall"
+end
+W.NumberFont = NumberFont
 local PLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:12:12:0:0|t"
 local MINUS = "|TInterface\\Buttons\\UI-MinusButton-Up:12:12:0:0|t"
 local DIM = { 0.55, 0.55, 0.55 }
@@ -312,6 +319,9 @@ function W.Table(parent, columns, opts)
   t.sortKey = opts.sortKey
   t.sortAsc = opts.sortAsc ~= false
   t.name = opts.name or ("table " .. (#W.tables + 1))
+  -- the row icon gets its own space left of the first column, so the first column keeps its
+  -- full width (a 14px status icon in a squeezed cell shows as "...")
+  t.gutter = opts.gutter or 18
   W.tables[#W.tables + 1] = t
   W.Skin(t, { 0, 0, 0, 0.35 }, { 0.22, 0.22, 0.26, 1 })
 
@@ -438,19 +448,19 @@ function TableMixin:Layout()
   end
   self.retries = 0
   if not self.slotWidth then
-    -- one coin slot: two digits and the coin icon, measured in the font the cells use
-    local fs = self.header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    -- one coin slot: two digits, the coin icon and a gap, measured in the money font
+    local fs = self.header:CreateFontString(nil, "OVERLAY", NumberFont())
     fs:SetText("00")
     local w = fs:GetStringWidth()
     fs:Hide()
-    self.slotWidth = math.ceil(((w and w > 0) and w or 11) + 12)
+    self.slotWidth = math.ceil(((w and w > 0) and w or 12) + 16)
   end
   local fixed, fills = 0, 0
   for _, col in ipairs(self.columns) do
     if (col.width or 0) > 0 then fixed = fixed + col.width else fills = fills + 1 end
   end
-  local fillWidth = fills > 0 and math.max(40, (width - fixed) / fills) or 0
-  local x = 0
+  local fillWidth = fills > 0 and math.max(40, (width - self.gutter - fixed) / fills) or 0
+  local x = self.gutter
   self.colX = {}
   for i, col in ipairs(self.columns) do
     local w = (col.width or 0) > 0 and col.width or fillWidth
@@ -473,7 +483,6 @@ function TableMixin:LayoutRow(rf)
     local cx = self.colX[i]
     cell:ClearAllPoints()
     local left = cx.x + 4
-    if i == 1 then left = left + 18 end -- room for the icon
     cell:SetPoint("LEFT", rf, "LEFT", left, 0)
     local w = math.max(10, cx.w - (left - cx.x) - 4)
     cell:SetWidth(w)
@@ -560,16 +569,18 @@ function TableMixin:GetRowFrame(i)
   rf.icon:SetSize(self.rowHeight - 3, self.rowHeight - 3)
   rf.cells, rf.money = {}, {}
   for _, col in ipairs(self.columns) do
-    local fs = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local fs = rf:CreateFontString(nil, "OVERLAY", col.number and NumberFont() or "GameFontHighlightSmall")
     fs:SetJustifyH(col.align or "LEFT")
     fs:SetWordWrap(false)
+    if col.number and fs.SetShadowOffset then fs:SetShadowOffset(1, -1); fs:SetShadowColor(0, 0, 0, 1) end
     rf.cells[col.key] = fs
     if col.money then
       local m = {}
       for _, part in ipairs({ "g", "s", "c", "mark" }) do
-        local f = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local f = rf:CreateFontString(nil, "OVERLAY", part == "mark" and "GameFontHighlightSmall" or NumberFont())
         f:SetJustifyH(part == "mark" and "LEFT" or "RIGHT")
         f:SetWordWrap(false)
+        if f.SetShadowOffset then f:SetShadowOffset(1, -1); f:SetShadowColor(0, 0, 0, 1) end
         m[part] = f
       end
       rf.money[col.key] = m
@@ -738,11 +749,11 @@ function TableMixin:RenderCells(rf, row)
       if value ~= nil then
         local copper, color, mark = value, nil, nil
         if type(value) == "table" then copper, color, mark = value[1] or value.copper, value.color, value.mark end
-        local g, s, c, negative = U.MoneyParts(copper)
+        local g, s, c, negative = U.MoneyPartsAll(copper)
         local minus = negative and "-" or ""
         m.g:SetText(g and (minus .. U.Commas(g) .. COIN.g) or "")
-        m.s:SetText(s and ((g and "" or minus) .. s .. COIN.s) or "")
-        m.c:SetText(c and (((g or s) and "" or minus) .. c .. COIN.c) or "")
+        m.s:SetText((g and "" or minus) .. s .. COIN.s)
+        m.c:SetText(c .. COIN.c)
         m.mark:SetText(mark or "")
         local r, gr, b = HexRGB(color or "ffffff")
         if dim then r, gr, b = DIM[1], DIM[2], DIM[3] end

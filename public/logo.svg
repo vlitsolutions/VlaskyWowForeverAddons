@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="36%" r="78%">
+      <stop offset="0" stop-color="#1E4D57"/>
+      <stop offset="0.55" stop-color="#10313B"/>
+      <stop offset="1" stop-color="#07171D"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFD36B" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#FFD36B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0" stop-color="#FFF3BF"/>
+      <stop offset="0.35" stop-color="#F4C858"/>
+      <stop offset="0.75" stop-color="#C98D28"/>
+      <stop offset="1" stop-color="#8A5612"/>
+    </linearGradient>
+    <linearGradient id="goldInner" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FBE38F"/>
+      <stop offset="1" stop-color="#D19A33"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#B8773A"/>
+      <stop offset="1" stop-color="#7E4B1E"/>
+    </linearGradient>
+    <linearGradient id="woodTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#DDA261"/>
+      <stop offset="1" stop-color="#B37336"/>
+    </linearGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C8874A"/>
+      <stop offset="1" stop-color="#94592A"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF7DE"/>
+      <stop offset="0.55" stop-color="#EDD59E"/>
+      <stop offset="1" stop-color="#C6A363"/>
+    </linearGradient>
+    <radialGradient id="wax" cx="38%" cy="32%" r="72%">
+      <stop offset="0" stop-color="#E8545B"/>
+      <stop offset="1" stop-color="#8A161D"/>
+    </radialGradient>
+    <linearGradient id="iron" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D3DADF"/>
+      <stop offset="1" stop-color="#6A747A"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="206" r="214" fill="url(#glow)"/>
+
+  <!-- the coin: Merchant's Favor, commerce -->
+  <circle cx="256" cy="212" r="152" fill="#5E390A"/>
+  <circle cx="256" cy="206" r="150" fill="url(#gold)"/>
+  <circle cx="256" cy="206" r="142" fill="none" stroke="#9A6216" stroke-width="9" stroke-dasharray="3.2 6.4"/>
+  <circle cx="256" cy="206" r="123" fill="url(#goldInner)" stroke="#9A6216" stroke-width="5"/>
+  <!-- balance scale, struck into the coin (highlight, then the cut) -->
+  <g transform="translate(2.5 2.5)" fill="none" stroke="#FFF0B0" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.8">
+    <path d="M256 122 V236 M186 146 H326 M198 146 L172 204 M198 146 L224 204 M314 146 L288 204 M314 146 L340 204 M226 238 H286"/>
+  </g>
+  <g fill="none" stroke="#7A4A0C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 122 V236 M186 146 H326 M198 146 L172 204 M198 146 L224 204 M314 146 L288 204 M314 146 L340 204 M226 238 H286"/>
+  </g>
+  <path d="M164 204 H232 Q198 244 164 204 Z" fill="#7A4A0C"/>
+  <path d="M280 204 H348 Q314 244 280 204 Z" fill="#7A4A0C"/>
+  <circle cx="256" cy="116" r="11" fill="#7A4A0C"/>
+  <path d="M149.8 167.4 A113 113 0 0 1 208.2 103.6" fill="none" stroke="#FFFBE8" stroke-width="7" stroke-linecap="round" opacity="0.55"/>
+  <path d="M398 67 Q398 84 415 84 Q398 84 398 101 Q398 84 381 84 Q398 84 398 67 Z" fill="#FFF4C8" opacity="0.95"/>
+  <path d="M112 112 Q112 122 122 122 Q112 122 112 132 Q112 122 102 122 Q112 122 112 112 Z" fill="#FFF4C8" opacity="0.8"/>
+  <path d="M424 149 Q424 156 431 156 Q424 156 424 163 Q424 156 417 156 Q424 156 424 149 Z" fill="#FFF4C8" opacity="0.7"/>
+
+  <!-- the Waylaid crate -->
+  <ellipse cx="256" cy="456" rx="156" ry="17" fill="#000" opacity="0.38"/>
+  <path d="M150 262 H362 L382 292 H130 Z" fill="url(#woodTop)" stroke="#40240B" stroke-width="5" stroke-linejoin="round"/>
+  <g stroke="#7A461B" stroke-width="3">
+    <path d="M192.4 262 L179.6 292 M234.8 262 L229.2 292 M277.2 262 L278.8 292 M319.6 262 L328.4 292"/>
+  </g>
+  <rect x="130" y="292" width="252" height="156" fill="url(#wood)" stroke="#40240B" stroke-width="5"/>
+  <g stroke="#55310F" stroke-width="3">
+    <path d="M154 331 H358 M154 370 H358 M154 409 H358"/>
+  </g>
+  <!-- frame boards and the brace -->
+  <path d="M164 420 L348 320" stroke="#40240B" stroke-width="30" stroke-linecap="butt"/>
+  <path d="M164 420 L348 320" stroke="url(#board)" stroke-width="22"/>
+  <rect x="130" y="292" width="252" height="24" fill="url(#board)" stroke="#40240B" stroke-width="5"/>
+  <rect x="130" y="424" width="252" height="24" fill="url(#board)" stroke="#40240B" stroke-width="5"/>
+  <rect x="130" y="292" width="26" height="156" fill="url(#board)" stroke="#40240B" stroke-width="5"/>
+  <rect x="356" y="292" width="26" height="156" fill="url(#board)" stroke="#40240B" stroke-width="5"/>
+  <!-- iron corners -->
+  <g fill="url(#iron)" stroke="#33393D" stroke-width="4" stroke-linejoin="round">
+    <path d="M126 288 H176 V302 H140 V338 H126 Z"/>
+    <path d="M386 288 H336 V302 H372 V338 H386 Z"/>
+    <path d="M126 452 H176 V438 H140 V402 H126 Z"/>
+    <path d="M386 452 H336 V438 H372 V402 H386 Z"/>
+  </g>
+  <g fill="#EEF2F4" stroke="#33393D" stroke-width="2">
+    <circle cx="133" cy="295" r="3.5"/><circle cx="379" cy="295" r="3.5"/>
+    <circle cx="133" cy="445" r="3.5"/><circle cx="379" cy="445" r="3.5"/>
+  </g>
+
+  <!-- the writ: a rolled order with a ribbon and a wax seal -->
+  <g transform="rotate(-13 256 300)">
+    <path d="M104 279 H408 V321 H104 Z" fill="#000" opacity="0.28" transform="translate(4 8)"/>
+    <rect x="104" y="276" width="304" height="46" rx="8" fill="url(#paper)" stroke="#5E4018" stroke-width="5"/>
+    <path d="M122 290 H390" stroke="#FFFBEA" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+    <ellipse cx="104" cy="299" rx="15" ry="27" fill="#F6E5B6" stroke="#5E4018" stroke-width="5"/>
+    <path d="M104 286 A8 11 0 1 0 106 312" fill="none" stroke="#A9864A" stroke-width="3"/>
+    <ellipse cx="408" cy="299" rx="15" ry="27" fill="#E2C485" stroke="#5E4018" stroke-width="5"/>
+    <path d="M408 286 A8 11 0 1 1 406 312" fill="none" stroke="#9C7A40" stroke-width="3"/>
+    <!-- ribbon -->
+    <rect x="244" y="272" width="24" height="54" fill="#B8262F" stroke="#5C0E13" stroke-width="3.5"/>
+    <path d="M250 324 L232 372 L244 366 L250 378 L262 330 Z" fill="#A61F28" stroke="#5C0E13" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M262 324 L286 368 L273 364 L270 378 L252 330 Z" fill="#B8262F" stroke="#5C0E13" stroke-width="3.5" stroke-linejoin="round"/>
+    <!-- wax seal -->
+    <path d="M256 290 l7 3 7 -1 4 6 7 3 0 7 4 6 -3 7 1 7 -6 4 -3 7 -7 0 -6 4 -7 -3 -7 1 -4 -6 -7 -3 0 -7 -4 -6 3 -7 -1 -7 6 -4 3 -7 7 0 Z"
+          fill="url(#wax)" stroke="#5C0E13" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="256" cy="321" r="17" fill="none" stroke="#F28B90" stroke-width="3" opacity="0.65"/>
+    <path d="M256 309 L259.5 317.5 L268.5 317.8 L261.4 323.3 L264 332 L256 327 L248 332 L250.6 323.3 L243.5 317.8 L252.5 317.5 Z" fill="#6E1218" opacity="0.85"/>
+  </g>
+</svg>

@@ -1,6 +1,7 @@
--- Recipes tab: the Merchant's Favor recipes per profession, what each one makes, and its
--- reagents (click a row: need / have / AH price, hover for the item). Grouped by reputation
--- gate, skill bracket or the made item's slot.
+-- Recipes tab: the Merchant's Favor recipes per profession and what each one makes (hover the
+-- recipe for its tooltip, "Creates" for the made item's). Every recipe opens like an accordion
+-- (click it): its reagents with need / have / AH price, the mats total, the recipe's own AH
+-- price and its vendor. Grouped by reputation gate, skill bracket or the made item's slot.
 local _, ns = ...
 local U, W = ns.U, ns.UI.W
 
@@ -22,14 +23,14 @@ end
 
 local COLUMNS = {
   { key = "status", title = "", width = 26, align = "CENTER", tooltip = "Check: you know it. Coin: you can buy it now (reputation and Favor). Lock: reputation too low." },
-  { key = "name", title = "Recipe", width = 220, expander = true, tooltip = "Click a recipe to show its reagents. Shift-click an item: link it, or search it on the open auction house." },
+  { key = "name", title = "Recipe", width = 230, expander = true, tooltip = "Click a recipe to open it: reagents, AH prices, vendor. Shift-click an item: link it, or search it on the open auction house." },
   { key = "creates", title = "Creates", width = 200, tooltip = "What the recipe makes. Hover it for the item's tooltip." },
   { key = "prof", title = "Profession", width = 96 },
-  { key = "skill", title = "Skill", width = 40, align = "CENTER" },
-  { key = "level", title = "Lvl", width = 34, align = "CENTER", tooltip = "Required level of the crafted item." },
-  { key = "cost", title = "Favor", width = 60, align = "RIGHT" },
+  { key = "skill", title = "Skill", width = 40, align = "CENTER", number = true },
+  { key = "level", title = "Lvl", width = 34, align = "CENTER", number = true, tooltip = "Required level of the crafted item." },
+  { key = "cost", title = "Favor", width = 60, align = "RIGHT", number = true },
   { key = "rep", title = "Needs", width = 72, align = "CENTER", tooltip = "Reputation the vendor wants. Grey: from the guide or the price, not the vendor's tooltip." },
-  { key = "mats", title = "Mats (AH)", width = 96, align = "RIGHT", money = true, tooltip = "The reagents for one craft at auction house prices. + = some reagents aren't priced (vendor items, or not scanned)." },
+  { key = "mats", title = "AH price", width = 96, align = "RIGHT", money = true, sortable = false, tooltip = "Open a recipe (click it) to see its reagents' AH prices, the mats for one craft and the recipe's own price. + = some reagents aren't priced." },
   { key = "source", title = "", width = 0, tooltip = "Where the recipe list comes from: your vendor scan, the built-in scan, or the guide." },
 }
 
@@ -65,7 +66,7 @@ function Tab:Create(parent)
   local hideKnown = W.Check(bar, "Hide known", function(v) self.state.hideKnown = v; self:Refresh() end)
   hideKnown:SetPoint("LEFT", buyable, "RIGHT", buyable.label:GetStringWidth() + 12, 0)
   hideKnown:SetChecked(self.state.hideKnown and true or false)
-  local reagents = W.Check(bar, "Show all reagents", function(v)
+  local reagents = W.Check(bar, "Open all", function(v)
     self.state.expandAll = v
     self.table.expandAll = v and true or false
     wipe(self.expanded)
@@ -76,6 +77,22 @@ function Tab:Create(parent)
   local search = W.SearchBox(bar, 140, function(text) self.state.search = text; self:Refresh() end)
   search:SetPoint("LEFT", reagents, "RIGHT", reagents.label:GetStringWidth() + 12, 0)
   search:SetText(self.state.search or "")
+  -- what each recipe makes: item IDs for the Creates column (and AH prices of the made items)
+  local identify = W.Button(bar, "Find made items", 112, 20, function()
+    if ns.RecipeInfo:Identify() then self:SetIdentifying(true) end
+  end)
+  identify:SetPoint("RIGHT", 0, 0)
+  identify:SetScript("OnEnter", function(b)
+    GameTooltip:SetOwner(b, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:SetText("Find made items", 1, 1, 1)
+    GameTooltip:AddLine("Looks up the item every recipe makes, so Creates shows it and the auction house can price it. It only loads item data (about a minute); /vcomm identify does the same.", 0.8, 0.8, 0.8, true)
+    local _, known, total = ns.RecipeInfo:MissingCreated()
+    W.DoubleLine(GameTooltip, "Known now", ("%d of %d recipes"):format(known, total))
+    GameTooltip:Show()
+  end)
+  identify:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  self.identify = identify
+  ns:Subscribe("IDENTIFY_STARTED", function() self:SetIdentifying(true) end)
 
   self.summary = W.Text(parent, "GameFontHighlightSmall")
   self.summary:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 2, -6)
@@ -89,6 +106,13 @@ function Tab:Create(parent)
   self.table.expandAll = self.state.expandAll and true or false
   self.table:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -24)
   self.table:SetPoint("BOTTOMRIGHT", 0, 0)
+end
+
+function Tab:SetIdentifying(busy)
+  local b = self.identify
+  if not b then return end
+  b:SetText(busy and "Looking..." or "Find made items")
+  if busy then b:Disable() else b:Enable() end
 end
 
 local function ItemText(itemID, name, count)
@@ -120,15 +144,24 @@ local function MatsCost(reagents)
   return total, oldest, enough, unpriced
 end
 
-local function ReagentRows(reagents)
+local INDENT = "        "
+
+local function Shift(itemID)
+  return function()
+    if IsShiftKeyDown() and itemID then W.ShiftClickItem(itemID) end
+  end
+end
+
+-- What opens under a recipe: its reagents, the mats for one craft, the recipe's AH price, its vendor.
+local function DetailRows(prof, r, reagents)
   local rows = {}
-  for _, g in ipairs(reagents) do
+  for _, g in ipairs(reagents or {}) do
     local have = g.id and ns.Inventory:Count(g.id) or 0
     local cost, enough, t
     if g.id then cost, enough, t = ns.Pricing:Cost(g.id, g.n) end
     rows[#rows + 1] = {
       cells = {
-        name = "        " .. ItemText(g.id, g.name),
+        name = INDENT .. ItemText(g.id, g.name),
         creates = HaveText(have, g.n),
         mats = cost and "" or (g.id and ns.Pricing:Format(nil, t) or U.Color(U.COLOR.dim, "item not known yet")),
       },
@@ -141,9 +174,42 @@ local function ReagentRows(reagents)
         GameTooltip:Show()
       end,
       onLeave = function() GameTooltip:Hide() end,
-      onClick = function()
-        if IsShiftKeyDown() and g.id then W.ShiftClickItem(g.id) end
-      end,
+      onClick = Shift(g.id),
+    }
+  end
+  if reagents and #reagents > 0 then
+    local mats, oldest, enough, unpriced = MatsCost(reagents)
+    rows[#rows + 1] = {
+      cells = {
+        name = INDENT .. U.Color(U.COLOR.gold, "Mats for one craft"),
+        creates = unpriced > 0 and U.Color(U.COLOR.gray, ("%d not priced"):format(unpriced)) or "",
+        mats = mats > 0 and "" or U.Color(U.COLOR.dim, "not priced"),
+      },
+      money = { mats = mats > 0 and ns.Pricing:Cell(mats, oldest, enough, unpriced > 0 and "+" or nil) or nil },
+      sort = {},
+    }
+  else
+    rows[#rows + 1] = {
+      cells = { name = INDENT .. U.Color(U.COLOR.dim, "Reagents not known yet: they're read from the recipe after login, at the vendor, or from your profession window.") },
+      sort = {},
+    }
+  end
+  local price, enough, t
+  if r.itemID then price, enough, t = ns.Pricing:Cost(r.itemID, 1) end
+  rows[#rows + 1] = {
+    cells = {
+      name = INDENT .. (r.itemID and (U.IconText(r.itemID, 14) .. " ") or "") .. U.Color(U.COLOR.white, "This recipe on the AH"),
+      mats = price and "" or (r.itemID and ns.Pricing:Format(nil, t) or U.Color(U.COLOR.dim, "?")),
+    },
+    money = { mats = price and ns.Pricing:Cell(price, t, enough) or nil },
+    sort = {}, item = r.itemID,
+    onClick = Shift(r.itemID),
+  }
+  local fi = ns.Reputation:GetFactionInfo()
+  if fi then
+    rows[#rows + 1] = {
+      cells = { name = INDENT .. U.Color(U.COLOR.gray, ("Sold by %s at %s for %s"):format(fi.vendors[prof] or "?", fi.camp or "the camp", r.cost and U.Favor(r.cost) or "?")) },
+      sort = {},
     }
   end
   return rows
@@ -183,17 +249,6 @@ local function Row(r, prof, favor)
   else
     creates = U.Color(U.COLOR.dim, (createdName or "?") .. "  (not identified yet)")
   end
-  local mats, matsT, matsEnough, unpriced = MatsCost(reagents)
-  local matsCell, matsText = nil, ""
-  if reagents and #reagents > 0 then
-    if mats > 0 then
-      matsCell = ns.Pricing:Cell(mats, matsT, matsEnough, unpriced > 0 and "+" or nil)
-    else
-      matsText = U.Color(U.COLOR.dim, "not priced")
-    end
-  else
-    matsText = U.Color(U.COLOR.dim, "reagents ?")
-  end
   local repColor = repOK and U.COLOR.green or U.COLOR.red
   if r.repSource ~= "vendor" then repColor = repOK and "70b070" or "b06060" end
   local source = SOURCE_TEXT[r.source] or r.source or ""
@@ -211,65 +266,28 @@ local function Row(r, prof, favor)
       level = level and tostring(level) or "",
       cost = r.cost and U.Favor(r.cost) or "?",
       rep = U.Color(repColor, r.rep or "Neutral"),
-      mats = matsText,
+      mats = "",
       source = U.Color(U.COLOR.gray, source),
     },
-    money = { mats = matsCell },
     sort = {
       status = sortStatus, name = r.name, creates = createdName or r.name, prof = prof, skill = r.skill or 0,
-      level = level or 0, cost = r.cost or 0, rep = GATE_ORDER[r.rep or "Neutral"] or 1,
-      mats = (reagents and #reagents > 0 and unpriced == 0) and mats or math.huge, source = r.scanned or 0,
+      level = level or 0, cost = r.cost or 0, rep = GATE_ORDER[r.rep or "Neutral"] or 1, source = r.scanned or 0,
     },
     tiebreak = r.name,
+    hasReagents = reagents and #reagents > 0 or false,
+    makesItem = not enchant, made = createdID ~= nil,
+    -- hover: the recipe's own tooltip, and the made item's over "Creates"
+    item = r.itemID,
     items = { creates = createdID },
-    children = (reagents and #reagents > 0) and ReagentRows(reagents) or nil,
+    children = DetailRows(prof, r, reagents),
     expandKey = RI.Key(prof, r.name),
-    onEnter = function(frame)
-      local function Extra(tt)
-        W.DoubleLine(tt, "Merchant's Favor", r.cost and U.Favor(r.cost) or "?")
-        local from = r.repSource == "vendor" and "" or (r.repSource == "guide" and "  (guide)" or "  (from the price)")
-        W.DoubleLine(tt, "Needs", (r.rep or "Neutral") .. from .. (repOK and "  - you have it" or "  - not yet"))
-        if r.skill then W.DoubleLine(tt, "Skill", tostring(r.skill)) end
-        if createdID or createdName then
-          W.DoubleLine(tt, "Makes", (createdName or U.ItemName(createdID) or "?") .. ((info and info.count and info.count > 1) and (" x" .. info.count) or ""))
-        end
-        if reagents and #reagents > 0 then
-          tt:AddLine(" ")
-          tt:AddLine("Reagents for one craft", 1, 0.82, 0)
-          for _, g in ipairs(reagents) do
-            local have = g.id and ns.Inventory:Count(g.id) or 0
-            local c, e, t
-            if g.id then c, e, t = ns.Pricing:Cost(g.id, g.n) end
-            tt:AddDoubleLine(("  %s x%d  %s"):format(g.name or "?", g.n, U.Color(have >= g.n and U.COLOR.green or U.COLOR.gray, "(have " .. have .. ")")),
-              c and ns.Pricing:Format(c, t, e) or U.Color(U.COLOR.dim, "not priced"), 1, 1, 1, 1, 1, 1)
-          end
-          if mats > 0 then
-            tt:AddDoubleLine("Mats on the AH", U.Money(mats) .. (unpriced > 0 and U.Color(U.COLOR.gray, " + not priced") or ""), 1, 0.82, 0, 1, 1, 1)
-          end
-          tt:AddLine(("Details from: %s"):format(info and (info.src == "tradeskill" and "your profession window"
-            or info.src == "schematic" and "the recipe's spell" or info.src == "builtin" and "the built-in scan" or "the recipe's tooltip") or "?"), 0.5, 0.5, 0.5)
-        else
-          tt:AddLine("Reagents aren't known yet: they're read from the recipe after login, at the vendor, or when you open the profession.", 0.6, 0.6, 0.6, true)
-        end
-        if r.itemID then
-          local price, enough, t = ns.Pricing:Cost(r.itemID, 1)
-          if price then W.DoubleLine(tt, "Recipe on the AH", ns.Pricing:Format(price, t, enough)) end
-        end
-        local fi = ns.Reputation:GetFactionInfo()
-        if fi then tt:AddLine(("Sold by %s at %s."):format(fi.vendors[prof] or "?", fi.camp), 0.7, 0.7, 0.7, true) end
-        if r.source == "guide" then
-          tt:AddLine("From the guide: open the vendor once to load the exact list.", 0.6, 0.6, 0.6, true)
-        end
-        tt:AddLine("Click: reagents.  Shift-click: link / search the AH.", 0.5, 0.5, 0.5)
-      end
-      if r.itemID then
-        W.TooltipItem(frame, r.itemID, Extra)
-      else
-        GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
-        GameTooltip:SetText(r.fullName or r.name, 1, 1, 1)
-        Extra(GameTooltip)
-        GameTooltip:Show()
-      end
+    onEnter = function(frame) -- only when the recipe item isn't identified (else its own tooltip shows)
+      GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+      GameTooltip:SetText(r.fullName or r.name, 1, 1, 1)
+      W.DoubleLine(GameTooltip, "Merchant's Favor", r.cost and U.Favor(r.cost) or "?")
+      W.DoubleLine(GameTooltip, "Needs", (r.rep or "Neutral") .. (repOK and "  - you have it" or "  - not yet"))
+      GameTooltip:AddLine("This recipe's item isn't identified yet: open the vendor once to load the exact list.", 0.6, 0.6, 0.6, true)
+      GameTooltip:Show()
     end,
     onLeave = function() GameTooltip:Hide() end,
     onClick = function(_, _, _, itemID)
@@ -300,7 +318,7 @@ function Tab:Refresh()
   local favor = ns.Reputation:GetFavor()
   local search = st.search and st.search ~= "" and st.search:lower() or nil
   local groups, byKey = {}, {}
-  local sources, shown, withReagents = {}, 0, 0
+  local sources, shown, withReagents, made, makesItems = {}, 0, 0, 0, 0
   local profs = st.prof and { st.prof } or ns.Data.PROFESSIONS
   for i, p in ipairs(ns.Data.PROFESSIONS) do PROF_ORDER[p] = i end
   for _, prof in ipairs(profs) do
@@ -327,7 +345,11 @@ function Tab:Refresh()
         g.rows[#g.rows + 1] = row
         if row.known then g.known = g.known + 1 else g.favorLeft = g.favorLeft + (r.cost or 0) end
         shown = shown + 1
-        if row.children then withReagents = withReagents + 1 end
+        if row.hasReagents then withReagents = withReagents + 1 end
+        if row.makesItem then
+          makesItems = makesItems + 1
+          if row.made then made = made + 1 end
+        end
       end
     end
   end
@@ -354,8 +376,11 @@ function Tab:Refresh()
   for _, src in ipairs({ "vendor", "builtin", "guide" }) do
     if sources[src] then lists[#lists + 1] = ("%d %s"):format(sources[src], src == "vendor" and "from your scans" or (src == "builtin" and "built in" or "from the guide")) end
   end
-  self.summary:SetText(("Merchant's Favor: %s   |   Standing: %s   |   %d recipes shown, %d with reagents   |   Vendor lists: %s"):format(
-    favor and U.Favor(favor) or "?", U.Color(U.COLOR.gold, d and d.standing or "Neutral"), shown, withReagents, table.concat(lists, ", ")))
+  local madeText = ("%d of %d know what they make"):format(made, makesItems)
+  if made < makesItems then madeText = U.Color(U.COLOR.gray, madeText) end
+  self.summary:SetText(("Merchant's Favor: %s   |   Standing: %s   |   %d recipes shown, %d with reagents, %s   |   Vendor lists: %s"):format(
+    favor and U.Favor(favor) or "?", U.Color(U.COLOR.gold, d and d.standing or "Neutral"), shown, withReagents, madeText, table.concat(lists, ", ")))
+  self:SetIdentifying(ns.RecipeInfo.identifying)
 end
 
 ns.UI.RegisterTab(Tab)

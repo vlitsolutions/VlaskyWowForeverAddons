@@ -229,6 +229,7 @@ local function Spread(list, perStep, fn, where)
   end
   return math.floor(#list / perStep) * 0.1
 end
+Items.Spread = Spread
 
 function Items:VerifyCandidates()
   local list = {}

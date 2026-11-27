@@ -99,13 +99,13 @@ local Craftsman = { id = "craftsman", title = "Craftsman" }
 
 local CRAFTSMAN_COLUMNS = {
   { key = "status", title = "", width = 24, align = "CENTER" },
-  { key = "name", title = "Order", width = 172 },
-  { key = "zone", title = "Turn-in zone", width = 110 },
-  { key = "rep", title = "Rep", width = 38, align = "RIGHT" },
-  { key = "writ", title = "Writ", width = 100, align = "RIGHT", money = true, tooltip = "Cheapest single listing of the writ (blank if you carry one)." },
-  { key = "item", title = "Item", width = 100, align = "RIGHT", money = true, tooltip = "Cheapest way to buy the crafted item(s) you're missing. Gear with random suffixes (of the Bear...) counts the cheapest suffix." },
-  { key = "total", title = "You pay", width = 86, align = "RIGHT", money = true, tooltip = "Writ (if not carried) + missing items." },
-  { key = "rpg", title = "Rep/g", width = 42, align = "RIGHT", tooltip = "Reputation per gold spent." },
+  { key = "name", title = "Order", width = 160 },
+  { key = "zone", title = "Turn-in zone", width = 100 },
+  { key = "rep", title = "Rep", width = 38, align = "RIGHT", number = true },
+  { key = "writ", title = "Writ", width = 106, align = "RIGHT", money = true, tooltip = "Cheapest single listing of the writ (blank if you carry one)." },
+  { key = "item", title = "Item", width = 112, align = "RIGHT", money = true, tooltip = "Cheapest way to buy the crafted item(s) you're missing. Gear with random suffixes (of the Bear...) counts the cheapest suffix." },
+  { key = "total", title = "You pay", width = 96, align = "RIGHT", money = true, tooltip = "Writ (if not carried) + missing items." },
+  { key = "rpg", title = "Rep/g", width = 42, align = "RIGHT", number = true, tooltip = "Reputation per gold spent." },
   { key = "age", title = "Prices", width = 0, align = "RIGHT" },
 }
 
@@ -235,15 +235,15 @@ end
 local Waylaid = { id = "waylaid", title = "Waylaid" }
 
 local WAYLAID_COLUMNS = {
-  { key = "status", title = "", width = 28, align = "CENTER" },
-  { key = "name", title = "Crate", width = 132 },
-  { key = "favor", title = "Favor", width = 46, align = "RIGHT", tooltip = "Merchant's Favor for the sealed crate." },
+  { key = "status", title = "", width = 26, align = "CENTER" },
+  { key = "name", title = "Crate", width = 110 },
+  { key = "favor", title = "Favor", width = 46, align = "RIGHT", number = true, tooltip = "Merchant's Favor for the sealed crate. Grey: not confirmed yet." },
   { key = "coin", title = "Coin", width = 70, align = "RIGHT", money = true },
-  { key = "crate", title = "Crate", width = 98, align = "RIGHT", money = true, tooltip = "Cheapest listing of this crate type (blank if you carry one)." },
-  { key = "bundle", title = "Cheapest bundle", width = 110, tooltip = "The bundle that costs least to finish, counting what you have." },
-  { key = "bundleCost", title = "Bundle", width = 82, align = "RIGHT", money = true },
-  { key = "total", title = "Total", width = 84, align = "RIGHT", money = true, tooltip = "Crate (if not carried) + cheapest bundle." },
-  { key = "perFavor", title = "Per Favor", width = 80, align = "RIGHT", money = true, tooltip = "Total divided by the crate's Merchant's Favor." },
+  { key = "crate", title = "Crate", width = 105, align = "RIGHT", money = true, tooltip = "Cheapest listing of this crate type (blank if you carry one)." },
+  { key = "bundle", title = "Cheapest bundle", width = 90, tooltip = "The bundle that costs least to finish, counting what you have." },
+  { key = "bundleCost", title = "Bundle", width = 90, align = "RIGHT", money = true },
+  { key = "total", title = "Total", width = 92, align = "RIGHT", money = true, tooltip = "Crate (if not carried) + cheapest bundle." },
+  { key = "perFavor", title = "Per Favor", width = 70, align = "RIGHT", money = true, tooltip = "Total divided by the crate's Merchant's Favor." },
   { key = "age", title = "Prices", width = 0, align = "RIGHT" },
 }
 

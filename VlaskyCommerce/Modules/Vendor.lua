@@ -139,6 +139,11 @@ function RI.ParseTooltip(lines, recipeName)
   local phase = "recipe" -- until the "Use: Teaches you..." line, then the made item and reagents
   local reagentText, reagentLines
   for _, line in ipairs(lines or {}) do
+    local sid = line.spellID
+    if type(sid) == "number" and not U.IsSecret(sid) then -- the "Use: Teaches you..." line may name its spell
+      out.spellIDs = out.spellIDs or {}
+      out.spellIDs[#out.spellIDs + 1] = sid
+    end
     local raw = line.leftText
     if type(raw) == "string" and not U.IsSecret(raw) then
       local text = U.Trim(ns.CleanText(raw))
@@ -186,8 +191,17 @@ local function DescribeLines(lines)
     if U.IsSecret(text) then text = "<secret>" end
     local right = line.rightText
     if U.IsSecret(right) then right = "<secret>" end
-    parts[#parts + 1] = ("%d:%s:%s%s"):format(i, tostring(line.type), ns.CleanText(tostring(text or "")),
-      right and right ~= "" and (" | " .. ns.CleanText(tostring(right))) or "")
+    local extra = {}
+    for k, v in pairs(line) do
+      if k ~= "leftText" and k ~= "rightText" and k ~= "type" and k ~= "lineIndex" and not U.IsSecret(v)
+        and (type(v) == "number" or type(v) == "string" or type(v) == "boolean") then
+        extra[#extra + 1] = tostring(k) .. "=" .. ns.CleanText(tostring(v))
+      end
+    end
+    table.sort(extra)
+    parts[#parts + 1] = ("%d:%s:%s%s%s"):format(i, tostring(line.type), ns.CleanText(tostring(text or "")),
+      right and right ~= "" and (" | " .. ns.CleanText(tostring(right))) or "",
+      #extra > 0 and (" {" .. table.concat(extra, ",") .. "}") or "")
   end
   return table.concat(parts, " || ")
 end
@@ -439,6 +453,9 @@ function RI:ReadRecipeItem(prof, name, recipeID, done)
       if ok and data and data.lines then
         local parsed = RI.ParseTooltip(data.lines, name)
         if parsed.known ~= nil then Vendor:SetKnownFromTooltip(recipeID, prof, name, parsed.known) end
+        for _, sid in ipairs(parsed.spellIDs or {}) do
+          if not got then got = self:FromSpell(prof, name, sid, recipeID) end
+        end
         if not got then
           got = self:FromTooltip(prof, name, parsed, recipeID)
           if not got and not parsed.incomplete then LogLines(RI.Key(prof, name), data.lines) end
@@ -469,6 +486,10 @@ function RI:ScanRecipeItems()
   local function Finish()
     scanRunning = false
     ns:Log("I", ("recipe tooltips: %d recipes read, %d with new details, %d still loading"):format(read, found, #retry))
+    if not RI.patternTried and not RI.identifying then -- once per session: the cheap pattern guess
+      RI.patternTried = true
+      RI:GuessByPattern(function(n) if n > 0 then ns:Log("I", ("made items found by the ID pattern: %d"):format(n)); RI:Changed() end end)
+    end
     if #retry > 0 then
       ns.After(20, function()
         for _, e in ipairs(retry) do RI:ReadRecipeItem(e.prof, e.name, e.id) end
@@ -487,6 +508,149 @@ function RI:ScanRecipeItems()
   end
   ns.After(math.floor(#list / 4) * 0.1 + 15, function() if scanRunning then Finish() end end, "recipe tooltips done")
 end
+
+-- What each recipe makes, by item ID. A recipe tooltip names the made item, but its ID is known
+-- only once the client has seen that item. Three cheap ways to find it (none sends a server
+-- query beyond loading item data):
+--   pattern - made items tend to sit a fixed step from their recipe items (recipe ID - 1, say):
+--             the steps seen in the pairs we know are tried for the rest;
+--   around  - the IDs right next to each recipe still missing its item;
+--   by name - the made item's name, once the client has it cached.
+-- Every hit is checked by name. /vcomm identify, or "Find made items" on the Recipes tab.
+local IDENTIFY_SPAN = 8
+
+function RI:MissingCreated()
+  local missing, total, known = {}, 0, 0
+  for _, prof in ipairs(ns.Data.PROFESSIONS) do
+    for _, r in ipairs(Vendor:GetRecipes(prof, true)) do
+      local created, cname, enchant = self:Created(prof, r.name)
+      if not enchant then
+        total = total + 1
+        if created then
+          known = known + 1
+        elseif r.itemID and cname then
+          missing[#missing + 1] = { prof = prof, name = r.name, cname = cname, recipeID = r.itemID }
+        end
+      end
+    end
+  end
+  return missing, known, total
+end
+
+-- Load these item IDs; learn the ones named like a made item we're missing (want[lower name]).
+local function LearnNamed(ids, want, label, done)
+  local found = 0
+  local duration = ns.Items.Spread(ids, 5, function(id)
+    ns.Items:Load(id, function(_, name)
+      local key = type(name) == "string" and not U.IsSecret(name) and name:lower()
+      local cname = key and want[key]
+      if cname then
+        want[key] = nil
+        ns.Items:Learn(cname, id, label)
+        found = found + 1
+      end
+    end)
+  end, label)
+  ns.After(duration + 6, function() if done then done(found, #ids) end end, label .. " done")
+  return #ids
+end
+
+local function Wanted(missing)
+  local want = {}
+  for _, m in ipairs(missing) do want[m.cname:lower()] = m.cname end
+  return want
+end
+
+-- The steps (made item ID - recipe ID) seen in the pairs we know, most common first.
+function RI:Steps()
+  local byProf, all = {}, {}
+  for _, prof in ipairs(ns.Data.PROFESSIONS) do
+    for _, r in ipairs(Vendor:GetRecipes(prof, true)) do
+      local created = r.itemID and self:Created(prof, r.name)
+      local d = created and (created - r.itemID)
+      if d and d ~= 0 and math.abs(d) <= 200 then
+        byProf[prof] = byProf[prof] or {}
+        byProf[prof][d] = (byProf[prof][d] or 0) + 1
+        all[d] = (all[d] or 0) + 1
+      end
+    end
+  end
+  local function Top(t, n)
+    local list = {}
+    for d, c in pairs(t) do list[#list + 1] = { d = d, c = c } end
+    table.sort(list, function(a, b) if a.c ~= b.c then return a.c > b.c end return math.abs(a.d) < math.abs(b.d) end)
+    local out = {}
+    for i = 1, math.min(n, #list) do out[i] = list[i].d end
+    return out
+  end
+  local out = {}
+  for prof, t in pairs(byProf) do out[prof] = Top(t, 2) end
+  return out, Top(all, 3)
+end
+
+function RI:GuessByPattern(done)
+  local missing = self:MissingCreated()
+  local byProf, all = self:Steps()
+  local ids, seen = {}, {}
+  for _, m in ipairs(missing) do
+    local function Try(d)
+      local id = m.recipeID + d
+      if id > 0 and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+    end
+    for _, d in ipairs(byProf[m.prof] or {}) do Try(d) end
+    for _, d in ipairs(all) do Try(d) end
+  end
+  if #ids == 0 then
+    if done then done(0, 0) end
+    return 0
+  end
+  return LearnNamed(ids, Wanted(missing), "made item pattern", done)
+end
+
+function RI:ReadAround(done)
+  local missing = self:MissingCreated()
+  local ids, seen = {}, {}
+  for _, m in ipairs(missing) do
+    for d = -IDENTIFY_SPAN, IDENTIFY_SPAN do
+      local id = m.recipeID + d
+      if d ~= 0 and id > 0 and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+    end
+  end
+  if #ids == 0 then
+    if done then done(0, 0) end
+    return 0
+  end
+  return LearnNamed(ids, Wanted(missing), "made items around recipes", done)
+end
+
+-- All of it, in turn: the recipe tooltips again, the pattern, then the IDs around the rest.
+function RI:Identify(done)
+  if self.identifying then return false end
+  self.identifying = true
+  local _, before, total = self:MissingCreated()
+  local function Finish(byPattern, around, read)
+    self.identifying = false
+    local _, now = self:MissingCreated()
+    ns:Log("I", ("identify: %d made items by the ID pattern, %d by reading %d IDs around the recipes; %d of %d recipes know what they make (was %d)"):format(
+      byPattern, around, read, now, total, before))
+    ns:Print(("%d of %d recipes know what they make%s."):format(now, total,
+      now > before and (" (" .. (now - before) .. " new)") or ""))
+    self:Changed()
+    if done then done(now, total) end
+  end
+  self:ScanRecipeItems()
+  ns.After(12, function()
+    self:GuessByPattern(function(byPattern)
+      self:ReadAround(function(around, read) Finish(byPattern, around, read) end)
+    end)
+  end, "identify")
+  ns:Fire("IDENTIFY_STARTED")
+  return true
+end
+
+ns:AddCommand("identify", "find what every Merchant's Favor recipe makes (loads item data, about a minute)", function()
+  if RI:Identify() then ns:Print("looking up what each recipe makes, about a minute...") else ns:Print("already looking, give it a minute.") end
+end)
 
 -- The profession window (yours, or one linked in chat): exact item IDs for every recipe it lists.
 local tradeQueued
@@ -612,6 +776,9 @@ function Vendor:Scan()
       end
       if isRecipe then
         local got = entry.spellID and RI:FromSpell(v.prof, stripped, entry.spellID, itemID)
+        for _, sid in ipairs(tip.spellIDs or {}) do
+          if not got then got = RI:FromSpell(v.prof, stripped, sid, itemID) end
+        end
         if not got then got = RI:FromTooltip(v.prof, stripped, tip, itemID, "vendor") end
         if got then details = details + 1 end
         if logged < 2 then -- a sample of the raw lines, to check the tooltip format in the log

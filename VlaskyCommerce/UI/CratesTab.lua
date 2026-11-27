@@ -43,10 +43,11 @@ function V.Status(status)
   return "", 1
 end
 
+-- "45 [Favor icon]"; grey when the amount isn't confirmed yet (Artisan crates). No trailing "?",
+-- so the numbers and icons stay lined up.
 function V.Favor(crate)
-  local text = U.Favor(crate.favor)
-  if not crate.favorConfirmed then text = text .. U.Color(U.COLOR.gray, "?") end
-  return text
+  if crate.favorConfirmed then return U.Favor(crate.favor) end
+  return U.Color(U.COLOR.gray, U.Commas(crate.favor)) .. " " .. U.FavorIcon()
 end
 
 local OPTION_COLOR = { full = U.COLOR.green, partial = U.COLOR.yellow, none = U.COLOR.gray }
@@ -261,10 +262,10 @@ local Tab = { id = "crates", title = "Waylaid Crates" }
 local COLUMNS = {
   { key = "status", title = "", width = 34, align = "CENTER", tooltip = "Blue check + number: sealed crates in your bags, ready to hand in. Green: you have a full bundle. Yellow: part of a bundle." },
   { key = "name", title = "Crate", width = 190 },
-  { key = "level", title = "Lvl", width = 32, align = "CENTER" },
-  { key = "favor", title = "Favor", width = 58, align = "RIGHT", tooltip = "Merchant's Favor per sealed crate. ? = not confirmed yet (Artisan)." },
+  { key = "level", title = "Lvl", width = 32, align = "CENTER", number = true },
+  { key = "favor", title = "Favor", width = 58, align = "RIGHT", number = true, tooltip = "Merchant's Favor per sealed crate. Grey: not confirmed yet (Artisan)." },
   { key = "silver", title = "Coin", width = 70, align = "RIGHT", money = true },
-  { key = "carried", title = "Bags", width = 40, align = "CENTER", tooltip = "Unfilled crates of this type in your bags." },
+  { key = "carried", title = "Bags", width = 40, align = "CENTER", number = true, tooltip = "Unfilled crates of this type in your bags." },
   { key = "bundles", title = "Bundles (fill with one)", width = 0 },
   { key = "cost", title = "AH cost", width = 100, align = "RIGHT", money = true, tooltip = "Cheapest way to finish a bundle on the AH, counting what you already have. Grey = old prices." },
 }

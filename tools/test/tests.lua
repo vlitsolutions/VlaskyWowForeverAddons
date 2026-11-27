@@ -423,6 +423,34 @@ check(sgKnown, "a learned recipe is marked known from the profession window")
 check(InLog("profession window Tailoring"), "profession window logged")
 local tracked = ns.AH:TrackedIDs()
 check(tracked[253892] and tracked[253891] and tracked[2320], "recipes, what they make and reagents are priced by the full scan")
+-- what a recipe makes when nothing has said yet: first the ID step seen in the pairs we know
+-- (Silky Boots: recipe 253892, item 253891), then the IDs right around the recipes still missing one
+local pat, near
+for _, r in ipairs(ns.Vendor:GetRecipes("Tailoring")) do
+  if r.itemID and not RI:Created("Tailoring", r.name) and not M.items[r.itemID - 1] then
+    if not pat then pat = r elseif not near then near = r end
+  end
+end
+check(pat and near, "Tailoring recipes that don't know what they make yet")
+M.AddItem(pat.itemID - 1, pat.name, false) -- the usual step, recipe ID - 1
+local nearOff
+for off = 2, 8 do if not nearOff and not M.items[near.itemID + off] then nearOff = off end end
+M.AddItem(near.itemID + nearOff, near.name, false) -- off the pattern
+RI:GuessByPattern()
+M.Advance(120)
+check(RI:Created("Tailoring", pat.name) == pat.itemID - 1, "made item found by the ID step of the known pairs")
+check(not RI:Created("Tailoring", near.name), "the pattern alone misses one off the pattern")
+local _, knownBefore, totalMade = RI:MissingCreated()
+check(RI:Identify(), "identify starts")
+check(not RI:Identify(), "one at a time")
+M.Advance(400)
+check(RI:Created("Tailoring", near.name) == near.itemID + nearOff, "the IDs around the recipe find the rest")
+local _, knownAfter = RI:MissingCreated()
+check(not RI.identifying and knownAfter == knownBefore + 1 and InLog("identify:"), "identify finishes and logs what it found")
+check(totalMade > knownAfter and knownAfter >= 4, "recipes that make an item are counted (" .. knownAfter .. " of " .. totalMade .. ")")
+local spt = RI.ParseTooltip({ { leftText = "Use: Teaches you how to sew Silky Cape.", type = 38, spellID = 777 } }, "Silky Cape")
+check(spt.spellIDs and spt.spellIDs[1] == 777, "a spell ID on a tooltip line is kept")
+check(RI.DescribeLines({ { leftText = "x", type = 38, spellID = 777 } }):find("spellID=777", 1, true), "the log shows a tooltip line's other fields")
 
 ---------------------------------------------------------------------------
 section("UI smoke test")
@@ -440,6 +468,9 @@ M.Advance(0) -- the client lays the new window out on the next frame
 check(writsTable.colX ~= nil, "writs table laid out after the first frame")
 check(Drawn(writsTable) > 10 and not writsTable.empty:IsShown(), "writs table draws rows (" .. Drawn(writsTable) .. ")")
 check(writsTable.flat[1].isHeader and writsTable.flat[1].title:find("to do: +", 1, true), "group header shows the reputation and cost total")
+local statusCell = writsTable.rowFrames[2].cells.status
+local _, _, _, statusX = statusCell:GetPoint(1)
+check(statusCell:GetWidth() >= 16 and statusX >= writsTable.gutter, "the status column keeps room for its icon, beside the row icon (" .. statusCell:GetWidth() .. "px)")
 -- hovering the crafted item's cell shows that item's plain tooltip; the order name shows ours
 local wt1 = ns.UI.Tabs[1]
 wt1.state.search = "Troll's Blood"
@@ -526,8 +557,10 @@ mt:SetGroups({ { key = "g", rows = {
   { cells = { name = "c", price = "none listed" } } } } })
 M.Advance(0)
 local m1, m2, r3 = mt.rowFrames[1].money.price, mt.rowFrames[2].money.price, mt.rowFrames[3]
-check(m1.g:GetText():find("^1|T") and m1.s:GetText():find("^23|T") and m1.c:GetText() == "", "1g 23s: gold and silver in their slots")
-check(m2.g:GetText() == "" and m2.s:GetText():find("^20|T") and m2.c:GetText():find("^50|T") and m2.mark:GetText() == "*", "20s 50c: silver, copper and the mark in theirs")
+check(m1.g:GetText():find("^1|T") and m1.s:GetText():find("^23|T") and m1.c:GetText():find("^45|T"), "1g 23s 45c: every unit in its slot, as Blizzard's AH shows prices")
+check(m2.g:GetText() == "" and m2.s:GetText():find("^20|T") and m2.c:GetText():find("^50|T") and m2.mark:GetText() == "*", "20s 50c: no gold, silver and copper in their slots")
+mt:SetGroups({ { key = "g", rows = { { cells = { name = "d" }, money = { price = 30000 } } } } })
+check(mt.rowFrames[1].money.price.s:GetText():find("^0|T") and mt.rowFrames[1].money.price.c:GetText():find("^0|T"), "zero silver and copper are shown (3g 0s 0c), so every row has the same shape")
 local function Anchor(f) local _, rel, _, x = f:GetPoint(1); return rel, x end
 local ar1, ax1 = Anchor(m1.mark)
 local ar2, ax2 = Anchor(m2.mark)
@@ -546,16 +579,41 @@ rt:Refresh()
 M.Advance(0)
 local rrow
 for _, r in ipairs(rt.table.flat) do if r.recipe and r.recipe.name == "Silky Boots" then rrow = r end end
-check(rrow and rrow.cells.creates:find("Silky Boots", 1, true) and rrow.items.creates == 253891, "Creates column: the made item, with its tooltip on hover")
-check(rrow.children and #rrow.children == 2 and rrow.children[1].item == 2996, "the recipe's reagents, each one hoverable")
+check(rrow and rrow.cells.creates:find("Silky Boots", 1, true) and rrow.items.creates == 253891, "Creates column: the made item")
+check(rrow.item == 253892, "the rest of the row shows the recipe's own tooltip")
+check(rrow.cells.mats == "" and not (rrow.money and rrow.money.mats), "AH prices only inside the accordion, not on the recipe row")
+check(rrow.children and #rrow.children == 5 and rrow.children[1].item == 2996 and rrow.children[2].item == 2320, "the recipe opens to its reagents, each one hoverable")
 check(rrow.children[1].cells.creates:find("need", 1, true) and rrow.children[1].cells.creates:find("have", 1, true), "reagent rows: need and have")
+check(rrow.children[3].cells.name:find("Mats for one craft", 1, true) and rrow.children[4].item == 253892
+  and rrow.children[5].cells.name:find("Sold by", 1, true), "then the mats total, the recipe on the AH and its vendor")
 check(rrow.cells.cost:find(ns.U.FavorIcon(), 1, true), "Favor cost with the Favor icon")
 local before = #rt.table.flat
+local rrf
 for _, rf in ipairs(rt.table.rowFrames) do
-  if rf.row == rrow then M.Click(rf) break end
+  if rf.row == rrow then rrf = rf end
 end
-check(#rt.table.flat == before + 2 and rt.table.flat[3].isChild, "a click opens the reagents under the recipe")
-rt.state.group = "skill"
+local function RecipeCursor(key)
+  for i, col in ipairs(rt.table.columns) do
+    if col.key == key then M.cursorX = rrf:GetLeft() + rt.table.colX[i].x + rt.table.colX[i].w / 2 end
+  end
+end
+RecipeCursor("name")
+M.Script(rrf, "OnEnter")
+check(GameTooltip.lines[1] == "Pattern: Silky Boots", "hovering the recipe shows the recipe (" .. tostring(GameTooltip.lines[1]) .. ")")
+RecipeCursor("creates")
+M.Advance(0.2)
+check(GameTooltip.lines[1] == "Silky Boots", "hovering Creates shows the made item")
+M.Script(rrf, "OnLeave")
+M.Click(rrf)
+check(#rt.table.flat == before + 5 and rt.table.flat[3].isChild, "a click opens the recipe like an accordion")
+M.Click(rrf)
+check(#rt.table.flat == before, "and closes it again")
+rt.state.search = "Silky Sash"
+rt:Refresh()
+local sash
+for _, r in ipairs(rt.table.flat) do if r.recipe and r.recipe.name == "Silky Sash" then sash = r end end
+check(sash and sash.children and #sash.children >= 2 and sash.children[1].cells.name:find("not known yet", 1, true), "a recipe without known reagents opens too")
+rt.state.group, rt.state.search = "skill", "Silky Boots"
 rt:Refresh()
 check(rt.table.flat[1].isHeader and rt.table.flat[1].title:find("Apprentice (1-75)", 1, true), "grouped by skill bracket")
 rt.state.group, rt.state.prof = "slot", nil
@@ -563,6 +621,12 @@ rt:Refresh()
 check(rt.table.flat[1].isHeader and rt.table.flat[1].title:find("Feet", 1, true), "grouped by the made item's slot")
 rt.state.group, rt.state.search = "rep", nil
 rt:Refresh()
+check(rt.identify and rt.identify:GetText() == "Find made items", "the Recipes tab has a Find made items button")
+M.Click(rt.identify)
+check(rt.identify:GetText() == "Looking..." and not rt.identify:IsEnabled(), "the button shows it's looking")
+M.Advance(400)
+check(rt.identify:GetText() == "Find made items" and rt.identify:IsEnabled(), "and is ready again when it's done")
+check(rt.summary:GetText():find("know what they make", 1, true), "the summary counts the recipes that know what they make")
 
 -- minimap tooltip and addon compartment
 ns.UI.MinimapButton:FillTooltip(GameTooltip)
@@ -671,6 +735,9 @@ M.Advance(0.5)
 check(ahf.searched == ns.U.ItemName(srf.row.items.item) and not AT.panels.craftsman:IsShown() and ahf.BrowseResultsFrame:IsShown(),
   "shift-click searches the item in Blizzard's Buy tab (" .. tostring(ahf.searched) .. ")")
 check(AT.defs[2].table and ns.UI.CrateView.Favor(ns.Data.Crates[1]):find(ns.U.FavorIcon(), 1, true), "Waylaid Favor with its icon")
+local unconfirmed = ns.UI.CrateView.Favor({ favor = 45, favorConfirmed = false })
+check(unconfirmed:find("45", 1, true) and unconfirmed:find(ns.U.FavorIcon(), 1, true) and not unconfirmed:find("?", 1, true),
+  "unconfirmed Favor is grey, with no ? to push it out of line")
 
 -- buy dialog --------------------------------------------------------------------
 M.searchResults[264017] = { commodity = false, list = { { 12000, 1 }, { 13000, 1 }, { 64000, 32 } } } -- the stack is cheaper per unit

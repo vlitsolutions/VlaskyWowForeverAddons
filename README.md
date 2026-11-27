@@ -8,6 +8,8 @@ Forever runs on the modern (Midnight, 12.x) client, so these addons use the Main
 |---|---|
 | [VlaskyCommerce](VlaskyCommerce/README.md) | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
 
+The code and data are protected (© 2026 vlitsolutions, all rights reserved). [`AGENTS.md`](AGENTS.md) tells AI agents and other tools not to copy the code or read the data; a copy ships inside the addon. The page kit for CurseForge and Wago (name options, summary, description, logo) is in [`public/`](public/README.md).
+
 ## Install
 
 Copy an addon folder (for example `VlaskyCommerce`) into:
@@ -42,7 +44,8 @@ python3 tools/test/test_tools.py      # the data build scripts below, on fixture
 - price ladders and whole-listing costs (one writ = the cheapest single listing);
 - the AH full scan and targeted searches, including timeouts, retries and random-suffix gear (name searches);
 - vendor scans, recipe tooltips, recipe schematics and the profession window;
-- money columns, greyed-out rows and expandable reagent rows;
+- finding what recipes make: the ID step of known pairs, then the IDs around each recipe;
+- money columns (every unit in its own slot, zeros shown), greyed-out rows and expandable recipe rows;
 - a smoke test of every window tab, the AH tabs (including shift-click search) and the minimap tooltip.
 
 It fails on any global the addon leaks.
@@ -65,7 +68,7 @@ python3 tools/read_log.py ... --last 300
 
 Some data is the same for every player and only changes with a patch: the recipe vendors' lists, what each recipe makes and its reagents, the item IDs of Forever's new items. Instead of every player gathering it in game, one character gathers it once and it's built into the addon:
 
-1. In game, with the addon installed: open each profession's recipe vendor at the supply camp, log in once more (the addon reads every recipe's tooltip after login), open your profession windows if you have them, then `/vcomm save`.
+1. In game, with the addon installed: open each profession's recipe vendor at the supply camp, log in once more (the addon reads every recipe's tooltip after login), open your profession windows if you have them, press **Find made items** on the Recipes tab (or `/vcomm identify`) and wait about a minute, then `/vcomm save`.
 2. Build it in:
 
    ```
@@ -96,4 +99,6 @@ tools/read_log.py         print an addon's log from its SavedVariables file
 tools/bake_saved_data.py  build an in-game scan into the addon's data
 tools/build_data.py       look items up in Blizzard's Game Data API (needs your own API client)
 tools/test/               WoW API mock and test runners
+public/                   CurseForge / Wago page kit: names, summary, description, logo
+AGENTS.md                 rules for AI agents (a copy ships in VlaskyCommerce/)
 ```

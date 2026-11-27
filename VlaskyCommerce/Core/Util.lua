@@ -79,6 +79,15 @@ function U.MoneyParts(copper)
   return nil, nil, c, negative
 end
 
+-- All three parts, as Blizzard's AH shows prices: gold (nil below 1 gold), silver, copper.
+function U.MoneyPartsAll(copper)
+  copper = math.floor((copper or 0) + 0.5)
+  local negative = copper < 0
+  if negative then copper = -copper end
+  local g = math.floor(copper / 10000)
+  return g > 0 and g or nil, math.floor((copper % 10000) / 100), copper % 100, negative
+end
+
 -- Merchant's Favor: the currency's own icon after an amount ("45 [icon]").
 local favorIcon
 function U.FavorIcon(size)

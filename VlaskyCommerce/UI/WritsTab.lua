@@ -284,10 +284,10 @@ local COLUMNS = {
   { key = "prof", title = "Profession", width = 120 },
   { key = "npc", title = "Customer", width = 150 },
   { key = "zone", title = "Zone", width = 130 },
-  { key = "rep", title = "Rep", width = 50, align = "RIGHT", tooltip = "Green: your own average from turn-ins. White: guide value." },
-  { key = "coin", title = "Coin", width = 82, align = "RIGHT", money = true, tooltip = "Average coin pouch money for this tier." },
-  { key = "have", title = "Item", width = 52, align = "CENTER", tooltip = "Crafted item in bags (and bank): have / need." },
-  { key = "bags", title = "Writ", width = 38, align = "CENTER", tooltip = "Copies of this writ in your bags." },
+  { key = "rep", title = "Rep", width = 50, align = "RIGHT", number = true, tooltip = "Green: your own average from turn-ins. White: guide value." },
+  { key = "coin", title = "Coin", width = 92, align = "RIGHT", money = true, tooltip = "Average coin pouch money for this tier. Grey: guide estimate." },
+  { key = "have", title = "Item", width = 56, align = "CENTER", number = true, tooltip = "Crafted item in bags (and bank): have / need." },
+  { key = "bags", title = "Writ", width = 38, align = "CENTER", number = true, tooltip = "Copies of this writ in your bags." },
   { key = "cost", title = "AH cost", width = 0, align = "RIGHT", money = true, tooltip = "What you'd still pay on the AH: the writ (if you don't carry it) and the missing items. Grey = old prices; * = not enough listed; + = something isn't priced." },
 }
 
