@@ -63,13 +63,13 @@ Customers, turn-in zones, coin pouch averages, vendor lists, the recipes you kno
 
 | Command | What it does |
 |---|---|
-| `/hclerk` or `/vcomm` | Open or close the window |
-| `/vcomm writs` | Today's writ summary |
-| `/vcomm rep` | Your supply-faction standing |
-| `/vcomm identify` | Find what every Merchant's Favor recipe makes |
-| `/vcomm prices` | Stored prices and the last full scan |
-| `/vcomm minimap` | Show or hide the minimap button |
-| `/vcomm help` | Every command |
+| `/hclerk` | Open or close the window (`/vcomm` works too) |
+| `/hclerk writs` | Today's writ summary |
+| `/hclerk rep` | Your supply-faction standing |
+| `/hclerk identify` | Find what every Merchant's Favor recipe makes |
+| `/hclerk prices` | Stored prices and the last full scan |
+| `/hclerk minimap` | Show or hide the minimap button |
+| `/hclerk help` | Every command |
 
 ## Good to know
 
