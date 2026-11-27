@@ -42,12 +42,24 @@ local function ApplyLearned(writ)
   end
 end
 
+-- Quest ID from the writ's item ID (see Data/Writs.lua); confirmed by title in VerifyQuestIDs.
+local function DerivedQuestID(itemID)
+  local D = ns.Data
+  if D.WRIT_QUEST_OFFSET and itemID >= D.WRIT_ITEM_FIRST and itemID <= D.WRIT_ITEM_LAST then
+    return itemID - D.WRIT_QUEST_OFFSET
+  end
+end
+
 function Writs:Build()
   wipe(list); wipe(byItem); wipe(byName); wipe(byQuest)
   for _, data in ipairs(ns.Data.Writs) do
     local writ = {}
     for k, v in pairs(data) do writ[k] = v end
     ApplyLearned(writ)
+    if not writ.questID then
+      local questID = DerivedQuestID(writ.itemID)
+      if questID then writ.questID, writ.questDerived = questID, true end
+    end
     list[#list + 1] = writ
     Index(writ)
     ns.Items:TrackWritItem(writ)
@@ -104,11 +116,89 @@ end
 
 function Writs:LearnQuestID(itemID, questID)
   local writ = byItem[itemID]
-  if not writ or not questID or writ.questID == questID then return end
-  writ.questID = questID
+  if not writ or not questID then return end
+  if writ.questID == questID then
+    if writ.questDerived then writ.questDerived, writ.questVerified = nil, true end
+    Learned(itemID).questID = questID
+    return
+  end
+  if writ.questDerived then
+    ns:Log("W", ("writ %s: the bag item says quest %d, not the derived %d"):format(writ.name or itemID, questID, writ.questID))
+    if byQuest[writ.questID] == writ then byQuest[writ.questID] = nil end
+  end
+  writ.questID, writ.questDerived = questID, nil
   byQuest[questID] = writ
   Learned(itemID).questID = questID
 end
+
+---------------------------------------------------------------------------
+-- Check derived quest IDs against the quest titles ("Craftsman's Writ: <item>"). Titles not in
+-- the client's cache are requested from the server a few per frame. English clients only (the
+-- writ names in the data are English); other clients keep the derived IDs.
+---------------------------------------------------------------------------
+local verifyPending = {}
+local verifyStats = { confirmed = 0, wrong = 0, asked = 0 }
+
+local function CheckTitle(writ, title)
+  if type(title) ~= "string" or title == "" or U.IsSecret(title) or not writ.name then return nil end
+  if title == PREFIX .. ": " .. writ.name then return true end
+  return false
+end
+
+local function Verified(writ, title)
+  local result = CheckTitle(writ, title)
+  if result == true then
+    writ.questVerified = true
+    verifyStats.confirmed = verifyStats.confirmed + 1
+  elseif result == false then
+    verifyStats.wrong = verifyStats.wrong + 1
+    ns:Log("W", ("writ %s: quest %d is '%s', not this writ; not using it"):format(writ.name, writ.questID, title))
+    if byQuest[writ.questID] == writ then byQuest[writ.questID] = nil end
+    writ.questID, writ.questDerived = nil, nil
+  end
+  return result
+end
+
+function Writs:VerifyQuestIDs()
+  local QL = C_QuestLog
+  if not (QL and QL.GetTitleForQuestID) then return end
+  local locale = GetLocale and GetLocale() or "enUS"
+  if locale ~= "enUS" and locale ~= "enGB" then return end
+  local ask = {}
+  for _, writ in ipairs(list) do
+    if writ.questDerived and not writ.questVerified and writ.name then
+      if Verified(writ, QL.GetTitleForQuestID(writ.questID)) == nil then ask[#ask + 1] = writ end
+    end
+  end
+  if QL.RequestLoadQuestByID then
+    for i, writ in ipairs(ask) do
+      verifyPending[writ.questID] = writ
+      ns.After(0.05 * i, function()
+        verifyStats.asked = verifyStats.asked + 1
+        QL.RequestLoadQuestByID(writ.questID)
+      end, "writ quest request")
+    end
+  end
+  ns.After(0.05 * #ask + 5, function()
+    local unconfirmed = 0
+    for _ in pairs(verifyPending) do unconfirmed = unconfirmed + 1 end
+    ns:Log("I", ("writ quest IDs: %d confirmed by title, %d wrong and dropped, %d unconfirmed (still used)"):format(
+      verifyStats.confirmed, verifyStats.wrong, unconfirmed))
+    local done = {}
+    for _, writ in ipairs(list) do
+      if Writs:IsDoneToday(writ) then done[#done + 1] = ("%s (%s)"):format(writ.name or "?", tostring(writ.questID)) end
+    end
+    ns:Log("I", ("writs delivered today: %d%s"):format(#done, #done > 0 and (": " .. table.concat(done, ", ")) or ""))
+    ns:Fire("WRITS_UPDATED")
+  end, "writ quest check summary")
+end
+
+ns:On("QUEST_DATA_LOAD_RESULT", function(_, questID, success)
+  local writ = verifyPending[questID]
+  if not writ then return end
+  verifyPending[questID] = nil
+  if success and writ.questDerived then Verified(writ, C_QuestLog.GetTitleForQuestID(questID)) end
+end)
 
 ---------------------------------------------------------------------------
 -- Rewards
@@ -425,7 +515,10 @@ ns:On("LOOT_CLOSED", function()
 end)
 
 ns:Subscribe("DB_READY", function() Writs:Build() end)
-ns:Subscribe("LOGIN", function() Writs:ResolveNames() end)
+ns:Subscribe("LOGIN", function()
+  Writs:ResolveNames()
+  ns.After(3, function() Writs:VerifyQuestIDs() end, "writ quest check")
+end)
 
 ns:AddCommand("writs", "print today's writ summary", function()
   local s = Writs:Summary()
@@ -443,4 +536,12 @@ ns:AddDiagnostic("writs", function()
   ns:Log("I", ("writs: %d known, %d with quest IDs, %d in bags | today %d delivered (+%d rep), %d ready (+%d rep), %d waiting for reset | sealed J/E/A %d/%d/%d | learned item IDs: %d"):format(
     #Writs:All(), withQuest, inBags, s.doneToday, s.repToday, s.ready, s.readyRep, s.blocked or 0,
     s.sealed.J or 0, s.sealed.E or 0, s.sealed.A or 0, U.Count(ns.db.items)))
+  local derived, verified, done = 0, 0, {}
+  for _, w in ipairs(Writs:All()) do
+    if w.questDerived then derived = derived + 1 end
+    if w.questVerified then verified = verified + 1 end
+    if Writs:IsDoneToday(w) then done[#done + 1] = ("%s (%s)"):format(w.name or "?", tostring(w.questID)) end
+  end
+  ns:Log("I", ("writ quest IDs: %d derived from the item ID, %d confirmed by title | delivered today: %s"):format(
+    derived, verified, #done > 0 and table.concat(done, ", ") or "none"))
 end)

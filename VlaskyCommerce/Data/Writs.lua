@@ -201,3 +201,9 @@ W(264157, "A", "Tailoring", nil, "Cenarion Herb Bag", nil, nil)
 W(264158, "A", "Tailoring", 215, "Shadoweave Mask", "Hermit Ortell", "Silithus")
 W(264159, "A", "Tailoring", nil, "Ghostweave Vest", nil, nil)
 W(264160, "A", "Tailoring", nil, "Soul Pouch", nil, "Winterspring")
+
+-- Writ quests are numbered like the writ items: quest ID = item ID - 169800. Checked against
+-- Wowhead (Herbalist's Gloves 264040 -> 94240, Runic Leather Headband 264146 -> 94346) and in
+-- game (Distilled Firewater 264124 -> 94324). Writs.lua still checks each quest title in game.
+ns.Data.WRIT_QUEST_OFFSET = 169800
+ns.Data.WRIT_ITEM_FIRST, ns.Data.WRIT_ITEM_LAST = 264011, 264160

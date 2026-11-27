@@ -3,7 +3,7 @@ local ADDON, ns = ...
 
 ns.name = ADDON
 ns.title = "Vlasky Commerce"
-ns.BUILD = "0.1.1" -- code version; the .toc's Version is only re-read after a client restart
+ns.BUILD = "0.1.2" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
 

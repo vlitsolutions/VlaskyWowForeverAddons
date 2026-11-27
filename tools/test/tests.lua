@@ -17,6 +17,11 @@ local SIDE = M.faction
 local FID = SIDE == "Alliance" and 2586 or 2587
 local FACTION = ns.Data.Factions[SIDE]
 M.factions[FID] = { name = FACTION.name, reaction = 5, currentReactionThreshold = 3000, nextReactionThreshold = 9000, currentStanding = 4250 }
+-- writ quest titles: two as on Wowhead (one has to be loaded from the server), one wrong
+M.questTitles[94240] = "Craftsman's Writ: Herbalist's Gloves"
+M.questTitles[94346] = "Craftsman's Writ: Runic Leather Headband"
+M.questUncached[94346] = true
+M.questTitles[94241] = "Some Other Quest"
 -- 0.1.0 saved prices under an empty realm name ("-Alliance"); 0.1.1 moves them
 VlaskyCommerceDB = { prices = { ["-" .. SIDE] = { [1] = { t = 1, total = 0, src = "old" } } }, lastFullScan = { ["-" .. SIDE] = 1 } }
 -- some items known to the client
@@ -168,6 +173,21 @@ check(sum.doneToday == 2 and sum.repToday == 150, "summary after turn-ins")
 M.Advance(7 * 3600)
 M.resetIn = 23 * 3600
 check(not ns.Writs:IsDoneToday(other), "new day: writ available again")
+
+---------------------------------------------------------------------------
+section("writs delivered before the addon saw them")
+---------------------------------------------------------------------------
+local hg, rlh, wrong = ns.Writs:Get(264040), ns.Writs:Get(264146), ns.Writs:Get(264041)
+check(hg.questID == 94240 and hg.questVerified, "quest ID derived from the item ID and confirmed by title")
+check(rlh.questID == 94346 and rlh.questVerified and M.questRequests >= 1, "uncached quest title requested, then confirmed")
+check(wrong.questID == nil, "a derived quest ID whose title doesn't match is dropped")
+check(ns.Writs:Get(264160).questID == 94360 and ns.Writs:Get(264011).questID == 94211, "every writ gets a quest ID")
+check(not ns.Writs:IsDoneToday(hg), "not delivered yet")
+M.completed[94240] = true -- turned in earlier today, before the addon was installed
+check(ns.Writs:IsDoneToday(hg), "a writ delivered before install shows as delivered today")
+local s2 = ns.Writs:Summary()
+check(s2.doneToday == 1, "counted in today's summary (" .. s2.doneToday .. ")")
+M.completed[94240] = nil
 
 ---------------------------------------------------------------------------
 section("pricing")
@@ -418,6 +438,8 @@ check(LogHas("AH tabs set up on AuctionHouseFrame (right-side tabs)"), "AH setup
 check(LogHas("[AH] full scan:") and LogHas("Full scan done"), "full scan logged")
 check(LogHas("vendor scan: " .. FACTION.vendors.Alchemy), "vendor scan logged")
 check(LogHas("turned in Lesser Troll's Blood Elixir"), "turn-in logged")
+check(LogHas("quest 94241 is 'Some Other Quest'") and LogHas("writ quest IDs: "), "quest ID check logged")
+check(LogHas("writs delivered today:"), "today's writs logged")
 local ran = false
 ns:Subscribe("TEST_MESSAGE", function() error("boom") end)
 ns:Subscribe("TEST_MESSAGE", function() ran = true end)

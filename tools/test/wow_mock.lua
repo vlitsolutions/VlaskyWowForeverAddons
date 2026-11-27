@@ -514,8 +514,19 @@ function C_TooltipInfo.GetMerchantItem(i)
 end
 
 C_QuestLog = {}
+M.questUncached = {} -- titles the client has to ask the server for
 function C_QuestLog.IsQuestFlaggedCompleted(q) return M.completed[q] or false end
-function C_QuestLog.GetTitleForQuestID(q) return M.questTitles[q] end
+function C_QuestLog.GetTitleForQuestID(q)
+  if M.questUncached[q] then return nil end
+  return M.questTitles[q]
+end
+function C_QuestLog.RequestLoadQuestByID(q)
+  M.questRequests = (M.questRequests or 0) + 1
+  C_Timer.After(0.2, function()
+    M.questUncached[q] = nil
+    M.FireEvent("QUEST_DATA_LOAD_RESULT", q, M.questTitles[q] ~= nil)
+  end)
+end
 
 C_Reputation = {}
 function C_Reputation.GetFactionDataByID(id) return M.factions[id] end

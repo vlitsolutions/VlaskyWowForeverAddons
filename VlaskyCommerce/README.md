@@ -56,6 +56,8 @@ All 150 writs: 45 Journeyman (75 rep), 60 Expert (125 rep) and 45 Artisan (200 r
 
 Status icons: ✓ means delivered today, `!` means ready in your bags, and the hourglass means it's in your bags but already delivered today, so it waits for the reset.
 
+"Delivered today" comes from the game's own daily-quest flags, so it also covers writs you turned in before installing the addon, or on a day it wasn't running. Each writ's quest ID follows from its item ID (quest = item − 169,800). The addon checks each one against the quest's name in game and logs any that don't match.
+
 Shift-click a row to link the writ in chat; Ctrl-click links the crafted item.
 
 ### Waylaid Crates
