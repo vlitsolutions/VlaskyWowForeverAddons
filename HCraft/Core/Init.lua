@@ -1,4 +1,4 @@
--- HCraft (folder HCraft): namespace, event dispatch, internal messages, log, saved variables.
+-- HCraft: namespace, event dispatch, internal messages, log, saved variables.
 local ADDON, ns = ...
 
 ns.name = ADDON

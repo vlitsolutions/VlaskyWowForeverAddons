@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Page screenshots for HCraft (HCraft), rendered from the addon's own UI code.
+"""Page screenshots for HCraft, rendered from the addon's own UI code.
 
     pip install lupa pillow
     python3 tools/screens/make_screens.py            # writes public/screenshots/*.png

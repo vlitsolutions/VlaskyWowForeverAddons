@@ -194,7 +194,7 @@ Name matching uses English item names, so other client languages will learn fewe
 
 | Command | What it does |
 |---|---|
-| `/hcraft` or `/hcraft` | Open or close the window (every command below works with either) |
+| `/hcraft` | Open or close the window (the old `/vcomm` works too, with every command below) |
 | `/hcraft writs` | Today's writ summary |
 | `/hcraft rep` | Supply-faction standing and the faction ID found |
 | `/hcraft prices` | Stored prices for this AH and the last full scan time |

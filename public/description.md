@@ -63,7 +63,7 @@ Customers, turn-in zones, coin pouch averages, vendor lists, the recipes you kno
 
 | Command | What it does |
 |---|---|
-| `/hcraft` | Open or close the window (`/hcraft` works too) |
+| `/hcraft` | Open or close the window |
 | `/hcraft writs` | Today's writ summary |
 | `/hcraft rep` | Your supply-faction standing |
 | `/hcraft identify` | Find what every Merchant's Favor recipe makes |
