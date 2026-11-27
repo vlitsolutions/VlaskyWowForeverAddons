@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Build in-game scans into VlaskyCommerce's data, so nobody else has to make them.
+"""Build in-game scans into HCraft's data, so nobody else has to make them.
 
-    python3 tools/bake_saved_data.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/VlaskyCommerce.lua"
+    python3 tools/bake_saved_data.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/HCraft.lua"
 
 Run it once per WoW patch, after one character has:
   - opened each profession's recipe vendor at the supply camp (the recipe lists, costs, gates
     and item IDs),
   - let the addon read the recipes (it does that by itself after login, or open the vendors /
     the profession windows) for what each recipe makes and its reagents,
-  - typed /vcomm save (WoW writes saved data only on reload or logout).
+  - typed /hcraft save (WoW writes saved data only on reload or logout).
 
-It reads VlaskyCommerceDB (sandboxed: the file is evaluated with no functions available) and
+It reads HCraftDB, or VlaskyCommerceDB from a file saved before the rename (sandboxed: the file is
+evaluated with no functions available), and
 rewrites the generated blocks between the BEGIN/END GENERATED markers in
-  VlaskyCommerce/Data/Recipes.lua - RecipeVendorScan, RecipeDetails, RecipeBuild
-  VlaskyCommerce/Data/Items.lua   - BakedItemIDs (every item ID the client confirmed by name)
+  HCraft/Data/Recipes.lua - RecipeVendorScan, RecipeDetails, RecipeBuild
+  HCraft/Data/Items.lua   - BakedItemIDs (every item ID the client confirmed by name)
 What was built in before is kept and merged with the new data (the saved file wins where they
 differ), so bakes from several characters add up. --replace starts from nothing instead.
 Everything else in those files is left alone. In game, a fresh scan still replaces the built-in
@@ -28,7 +29,7 @@ import sys
 from lupa import lua51
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-DATA = ROOT / "VlaskyCommerce" / "Data"
+DATA = ROOT / "HCraft" / "Data"
 PREFIXES = ("Pattern: ", "Plans: ", "Formula: ", "Schematic: ", "Recipe: ")
 BEGIN = "-- BEGIN GENERATED (tools/bake_saved_data.py)"
 END = "-- END GENERATED"
@@ -41,9 +42,9 @@ def load_saved(path):
         "if not fn then error(err) end; setfenv(fn, env); fn(); return env end"
     )
     env = loader(pathlib.Path(path).read_text(encoding="utf-8", errors="replace"))
-    db = env["VlaskyCommerceDB"]
+    db = env["HCraftDB"] or env["VlaskyCommerceDB"]  # VlaskyCommerceDB: saved before the rename to HCraft
     if db is None:
-        sys.exit("no VlaskyCommerceDB in that file")
+        sys.exit("no HCraftDB (or VlaskyCommerceDB) in that file")
     return to_py(db)
 
 
@@ -124,9 +125,9 @@ def replace_block(path, body):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("saved", help="path to SavedVariables/VlaskyCommerce.lua")
+    ap.add_argument("saved", help="path to SavedVariables/HCraft.lua")
     ap.add_argument("--dry-run", action="store_true", help="print what would be written")
-    ap.add_argument("--data", help="the addon's Data folder (default: VlaskyCommerce/Data in this repo)")
+    ap.add_argument("--data", help="the addon's Data folder (default: HCraft/Data in this repo)")
     ap.add_argument("--replace", action="store_true", help="don't keep what was built in before")
     args = ap.parse_args(argv)
     data_dir = pathlib.Path(args.data) if args.data else DATA

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Page screenshots for HClerk (VlaskyCommerce), rendered from the addon's own UI code.
+"""Page screenshots for HCraft (HCraft), rendered from the addon's own UI code.
 
     pip install lupa pillow
     python3 tools/screens/make_screens.py            # writes public/screenshots/*.png
@@ -39,12 +39,12 @@ def py(value):
 class Session:
     def __init__(self):
         self.lua, self.run = loader.load(render.measure)
-        self.run((HERE / "collect.lua").read_text(encoding="utf-8"), "collect.lua", "VlaskyCommerce", None)
-        self.run((HERE / "scene.lua").read_text(encoding="utf-8"), "scene.lua", "VlaskyCommerce", None)
+        self.run((HERE / "collect.lua").read_text(encoding="utf-8"), "collect.lua", "HCraft", None)
+        self.run((HERE / "scene.lua").read_text(encoding="utf-8"), "scene.lua", "HCraft", None)
         self.names = {int(k): v["name"] for k, v in py(self.lua.globals()["__mock"]["items"]).items() if isinstance(v, dict) and v.get("name")}
 
     def lua_do(self, code):
-        return self.run(code, "shot", "VlaskyCommerce", None)
+        return self.run(code, "shot", "HCraft", None)
 
     def collect(self, *frame_names):
         g = self.lua.globals()

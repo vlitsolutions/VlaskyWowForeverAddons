@@ -1,9 +1,9 @@
--- HClerk (folder VlaskyCommerce): namespace, event dispatch, internal messages, log, saved variables.
+-- HCraft (folder HCraft): namespace, event dispatch, internal messages, log, saved variables.
 local ADDON, ns = ...
 
 ns.name = ADDON
-ns.title = "HClerk" -- the public name; the folder and saved variables keep "VlaskyCommerce"
-ns.BUILD = "0.1.7" -- code version; the .toc's Version is only re-read after a client restart
+ns.title = "HCraft"
+ns.BUILD = "0.2.0" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
 
@@ -12,8 +12,8 @@ ns.version = (GetMeta and GetMeta(ADDON, "Version")) or ns.BUILD
 
 ---------------------------------------------------------------------------
 -- Log
--- Kept in VlaskyCommerceDB.log. WoW writes it to disk on /reload, logout or exit:
---   WTF\Account\<account>\SavedVariables\VlaskyCommerce.lua
+-- Kept in HCraftDB.log. WoW writes it to disk on /reload, logout or exit:
+--   WTF\Account\<account>\SavedVariables\HCraft.lua
 -- Levels: I info, W warning, E error, D debug, AH auction house, UI layout.
 ---------------------------------------------------------------------------
 local LOG_MAX = 3000
@@ -180,7 +180,7 @@ end
 ---------------------------------------------------------------------------
 -- Output (everything printed also goes to the log)
 ---------------------------------------------------------------------------
-local PREFIX = "|cff33ff99HClerk|r:"
+local PREFIX = "|cff33ff99HCraft|r:"
 
 function ns:Print(...)
   print(PREFIX, ...)
@@ -248,10 +248,10 @@ local function Initialize()
   if initialized then return end
   initialized = true
 
-  VlaskyCommerceDB = MergeDefaults(type(VlaskyCommerceDB) == "table" and VlaskyCommerceDB or {}, GLOBAL_DEFAULTS)
-  VlaskyCommerceCharDB = MergeDefaults(type(VlaskyCommerceCharDB) == "table" and VlaskyCommerceCharDB or {}, CHAR_DEFAULTS)
-  ns.db = VlaskyCommerceDB
-  ns.char = VlaskyCommerceCharDB
+  HCraftDB = MergeDefaults(type(HCraftDB) == "table" and HCraftDB or {}, GLOBAL_DEFAULTS)
+  HCraftCharDB = MergeDefaults(type(HCraftCharDB) == "table" and HCraftCharDB or {}, CHAR_DEFAULTS)
+  ns.db = HCraftDB
+  ns.char = HCraftCharDB
 
   -- continue the saved log; lines written before loading go after it
   local saved = type(ns.db.log) == "table" and ns.db.log or {}
@@ -279,7 +279,7 @@ local function LoadedAddOns()
   return out
 end
 
--- label: "===== session start" at login (tools/read_log.py starts there), "client" in /vcomm diag
+-- label: "===== session start" at login (tools/read_log.py starts there), "client" in /hcraft diag
 local function LogSession(label)
   local version, build, buildDate, toc
   if GetBuildInfo then version, build, buildDate, toc = GetBuildInfo() end
@@ -302,7 +302,7 @@ end
 
 local diagnostics = {}
 
--- Modules add a section to /vcomm diag: fn() writes lines with ns:Log("I", ...).
+-- Modules add a section to /hcraft diag: fn() writes lines with ns:Log("I", ...).
 function ns:AddDiagnostic(name, fn)
   diagnostics[#diagnostics + 1] = { name = name, fn = fn }
 end
@@ -337,9 +337,8 @@ end)
 ---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
-SLASH_VLASKYCOMMERCE1 = "/vcomm"
-SLASH_VLASKYCOMMERCE2 = "/vlaskycommerce"
-SLASH_VLASKYCOMMERCE3 = "/hclerk"
+SLASH_HCRAFT1 = "/hcraft"
+SLASH_HCRAFT2 = "/vcomm" -- the old command, kept so habits still work
 
 local commands = {}
 ns.commands = commands
@@ -358,39 +357,39 @@ local function RunCommand(msg)
   end
   local entry = commands[cmd]
   if entry then
-    ns:Log("I", "/vcomm " .. msg)
+    ns:Log("I", "/hcraft " .. msg)
     entry.fn(rest)
   else
     ns:Print("commands:")
-    print("  /vcomm - open or close the window")
+    print("  /hcraft - open or close the window")
     local names = {}
     for name in pairs(commands) do names[#names + 1] = name end
     table.sort(names)
     for _, name in ipairs(names) do
-      print(("  /vcomm %s - %s"):format(name, commands[name].help))
+      print(("  /hcraft %s - %s"):format(name, commands[name].help))
     end
   end
 end
 
-SlashCmdList.VLASKYCOMMERCE = function(msg) ns.Call("/vcomm", RunCommand, msg) end
+SlashCmdList.HCRAFT = function(msg) ns.Call("/hcraft", RunCommand, msg) end
 
 ns:AddCommand("debug", "toggle debug messages", function()
   ns.db.settings.debug = not ns.db.settings.debug
   ns:Print("debug", ns.db.settings.debug and "on" or "off")
 end)
 
-ns:AddCommand("log", "how big the log is; '/vcomm log clear' empties it", function(rest)
+ns:AddCommand("log", "how big the log is; '/hcraft log clear' empties it", function(rest)
   if rest == "clear" then
     for i = #logLines, 1, -1 do logLines[i] = nil end
     ns:Print("log cleared")
     return
   end
-  ns:Print(("log: %d lines. /reload or /vcomm save writes it to disk."):format(#logLines))
+  ns:Print(("log: %d lines. /reload or /hcraft save writes it to disk."):format(#logLines))
 end)
 
 ns:AddCommand("diag", "write a diagnostics report to the log", function()
   ns:Diagnostics()
-  ns:Print("diagnostics written to the log. Type /vcomm save to write it to disk.")
+  ns:Print("diagnostics written to the log. Type /hcraft save to write it to disk.")
 end)
 
 ns:AddCommand("save", "write the log and saved data to disk now (reloads the UI)", function()

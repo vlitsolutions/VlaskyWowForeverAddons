@@ -99,7 +99,7 @@ end
 
 function MW:Create()
   if frame then return frame end
-  frame = CreateFrame("Frame", "VlaskyCommerceFrame", UIParent)
+  frame = CreateFrame("Frame", "HCraftFrame", UIParent)
   local pos = ns.db.window
   frame:SetSize(pos.w or 1060, pos.h or 560) -- wide enough for every Writs column
   if pos.point then
@@ -118,7 +118,7 @@ function MW:Create()
   frame:SetScript("OnDragStart", frame.StartMoving)
   frame:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); SavePosition() end)
   W.Skin(frame)
-  tinsert(UISpecialFrames, "VlaskyCommerceFrame")
+  tinsert(UISpecialFrames, "HCraftFrame")
 
   local title = W.Text(frame, "GameFontNormalLarge", ns.title)
   title:SetPoint("TOPLEFT", 12, -10)

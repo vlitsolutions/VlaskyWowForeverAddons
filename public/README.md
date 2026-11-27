@@ -4,7 +4,7 @@ Everything needed for the addon's page on CurseForge and Wago.
 
 | File | Where it goes |
 |---|---|
-| `names.md` | The chosen name (HClerk - Writs, Waylaid & Commerce Authority) and the options that were weighed. |
+| `names.md` | The chosen name (HCraft - Writs, Waylaid & Commerce Authority) and the options that were weighed. |
 | `summary.txt` | CurseForge **Summary** (one line, shown in search results) and Wago's short description. |
 | `description.md` | CurseForge **Description** (switch the editor to Markdown) and Wago's description. Its first line is the name, so change it if you pick another. |
 | `logo-400.png` | CurseForge **avatar**. It needs a square PNG of at least 400 × 400. |
@@ -24,5 +24,5 @@ Re-make them after a UI change with `python3 tools/screens/make_screens.py`.
 
 - **License:** choose "All Rights Reserved" to match `AGENTS.md`.
 - **Screenshots:** upload `screenshots/1-writs.png` … `6-tooltips.png` in order, or real captures of the same views.
-- **File:** zip the `VlaskyCommerce` folder itself, so the zip contains `VlaskyCommerce/VlaskyCommerce.toc`. Keep `AGENTS.md` and `README.md` inside it.
+- **File:** zip the `HCraft` folder itself, so the zip contains `HCraft/HCraft.toc`. Keep `AGENTS.md` and `README.md` inside it.
 - **Game version:** pick WoW: Forever (Interface 16001).

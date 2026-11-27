@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run VlaskyCommerce's Lua code outside the game: Lua 5.1 (via lupa) + a WoW API mock.
+"""Run HCraft's Lua code outside the game: Lua 5.1 (via lupa) + a WoW API mock.
 
     pip install lupa
     python3 tools/test/run_tests.py            # full matrix
@@ -18,13 +18,13 @@ import sys
 from lupa import lua51
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-ADDON = "VlaskyCommerce"
+ADDON = "HCraft"
 ADDON_DIR = ROOT / ADDON
 TEST_DIR = pathlib.Path(__file__).resolve().parent
 
 # globals the addon is allowed to create
 ALLOWED_GLOBALS = re.compile(
-    r"^(VlaskyCommerce\w*|SLASH_VLASKYCOMMERCE\d+)$"
+    r"^(HCraft\w*|SLASH_HCRAFT\d+)$"
 )
 # globals the test scenario itself creates
 TEST_GLOBALS = re.compile(r"^(AuctionHouseFrame\w*|TestAH\w*)$")

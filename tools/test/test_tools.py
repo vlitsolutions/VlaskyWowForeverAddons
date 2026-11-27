@@ -21,7 +21,7 @@ import build_data  # noqa: E402
 from lupa import lua51  # noqa: E402
 
 SAVED = r'''
-VlaskyCommerceDB = {
+HCraftDB = {
   ["itemScan"] = "71139:2",
   ["vendors"] = {
     ["Alliance"] = {
@@ -47,7 +47,7 @@ def load_lua_data(data_dir):
     ns = lua.table()
     ns.Data = lua.table()
     env = lua.eval("{ ipairs = ipairs, pairs = pairs, table = table, string = string, math = math, tostring = tostring, type = type }")
-    run = lua.eval("function(code, ns, env) local fn = assert(loadstring(code)); setfenv(fn, env); return fn('VlaskyCommerce', ns) end")
+    run = lua.eval("function(code, ns, env) local fn = assert(loadstring(code)); setfenv(fn, env); return fn('HCraft', ns) end")
     for name in ("Factions.lua", "Items.lua", "Recipes.lua"):
         run((data_dir / name).read_text(encoding="utf-8"), ns, env)
     return ns.Data
@@ -57,8 +57,8 @@ class BakeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         for name in ("Factions.lua", "Items.lua", "Recipes.lua"):
-            shutil.copy(ROOT / "VlaskyCommerce" / "Data" / name, self.tmp / name)
-        self.saved = self.tmp / "VlaskyCommerce.lua"
+            shutil.copy(ROOT / "HCraft" / "Data" / name, self.tmp / name)
+        self.saved = self.tmp / "HCraft.lua"
         self.saved.write_text(SAVED, encoding="utf-8")
 
     def tearDown(self):
@@ -103,6 +103,12 @@ class BakeTests(unittest.TestCase):
             bake_saved_data.main([str(self.saved), "--data", str(self.tmp), "--replace"])
         data = load_lua_data(self.tmp)
         self.assertIsNone(data.BakedItemIDs["Peacebloom"])  # --replace starts over
+
+    def test_reads_a_file_saved_before_the_rename(self):
+        self.saved.write_text(SAVED.replace("HCraftDB = {", "VlaskyCommerceDB = {"), encoding="utf-8")
+        out = self.bake()
+        self.assertIn("Alchemy 2", out)
+        self.assertEqual(load_lua_data(self.tmp).BakedItemIDs["Peacebloom"], 2447)
 
     def test_rerun_is_stable(self):
         self.bake()
@@ -152,7 +158,7 @@ class BuildDataTests(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         for name in ("Factions.lua", "Items.lua", "Recipes.lua"):
-            shutil.copy(ROOT / "VlaskyCommerce" / "Data" / name, self.tmp / name)
+            shutil.copy(ROOT / "HCraft" / "Data" / name, self.tmp / name)
         self.old_data, self.old_out = build_data.DATA, build_data.OUT
         build_data.DATA, build_data.OUT = self.tmp, self.tmp / "out"
 

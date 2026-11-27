@@ -17,7 +17,7 @@ import sys
 from lupa import lua51
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-ADDON = "VlaskyCommerce"
+ADDON = "HCraft"
 ADDON_DIR = ROOT / ADDON
 
 GETGLOBAL, SETGLOBAL = 5, 7
@@ -57,7 +57,7 @@ GetItemInfoInstant GetItemSpell ChatEdit_GetActiveWindow
 """.split())
 
 # globals the addon owns
-OWN = re.compile(r"^(VlaskyCommerce\w*|SLASH_VLASKYCOMMERCE\d+)$")
+OWN = re.compile(r"^(HCraft\w*|SLASH_HCRAFT\d+)$")
 
 KNOWN_GLOBALS = LUA_GLOBALS | WOW_GLOBALS | OPTIONAL_GLOBALS
 

@@ -1,6 +1,6 @@
 # Name
 
-**Chosen: HClerk - Writs, Waylaid & Commerce Authority** (2026-11-27). In game the addon is listed as **HClerk**, with `/hclerk` (and the old `/vcomm`). The folder stays `VlaskyCommerce`, so saved data carries over.
+**Chosen: HCraft - Writs, Waylaid & Commerce Authority** (2026-11-28). In game the addon is listed as **HCraft**, its folder is `HCraft` and its command `/hcraft` (the old `/vcomm` still works). It was VlaskyCommerce while in development, and briefly HClerk.
 
 ## The options that were proposed
 
@@ -26,5 +26,4 @@ Whichever you pick:
 - Put it in the project name on CurseForge and Wago, and as the first line of `description.md`.
 - The summary (`summary.txt`) already names both factions, writs, Waylaid crates and Merchant's
   Favor, so it works with any of the four.
-- To show the new name in game as well, change `## Title:` in `VlaskyCommerce.toc`. The folder
-  name can stay `VlaskyCommerce`; players never see it.
+- The name in game is the `## Title:` in `HCraft/HCraft.toc`.

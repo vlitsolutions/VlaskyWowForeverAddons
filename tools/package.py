@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Build the uploadable zip for CurseForge / Wago.
 
-    python3 tools/package.py                 # dist/HClerk-<version>.zip
-    python3 tools/package.py --addon VlaskyCommerce --out dist
+    python3 tools/package.py                 # dist/HCraft-<version>.zip
+    python3 tools/package.py --addon HCraft --out dist
 
-The zip holds the addon folder itself (VlaskyCommerce/VlaskyCommerce.toc, ...), as WoW and the
+The zip holds the addon folder itself (HCraft/HCraft.toc, ...), as WoW and the
 CurseForge app expect. Before writing it, every file the .toc lists must exist and compile as
 Lua 5.1, and no Lua file may sit outside the list (the client would never load it).
 """
@@ -80,7 +80,7 @@ def commit_time():
         return time.localtime()[:6]
 
 
-def build(addon="VlaskyCommerce", out_dir=None, name=None):
+def build(addon="HCraft", out_dir=None, name=None):
     addon_dir = ROOT / addon
     toc = addon_dir / f"{addon}.toc"
     meta, toc_files = toc_info(toc)
@@ -106,7 +106,7 @@ def build(addon="VlaskyCommerce", out_dir=None, name=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--addon", default="VlaskyCommerce", help="addon folder (default VlaskyCommerce)")
+    ap.add_argument("--addon", default="HCraft", help="addon folder (default HCraft)")
     ap.add_argument("--out", help="output folder (default dist/)")
     ap.add_argument("--name", help="zip name before the version (default: the .toc Title)")
     args = ap.parse_args(argv)

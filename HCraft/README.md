@@ -1,6 +1,8 @@
-# HClerk - Writs, Waylaid & Commerce Authority
+# HCraft - Writs, Waylaid & Commerce Authority
 
-Published as **HClerk**; the addon folder, the saved variables and `/vcomm` keep the name VlaskyCommerce, so nothing is lost when you update.
+Formerly VlaskyCommerce. Since 0.2.0 the folder, the saved data and the command are all HCraft (`/hcraft`; the old `/vcomm` still works).
+
+**Upgrading from VlaskyCommerce:** delete the old `Interface\AddOns\VlaskyCommerce` folder (two copies would both add their tabs and buttons) and restart WoW, since a new addon folder is only seen after a restart. Everything the old version learned about items and recipes is built into HCraft. Prices come back with one AH full scan; the window size and minimap position start over.
 
 A helper for the WoW: Forever supply factions, **Azeroth Commerce Authority** (Alliance) and **Durotar Supply and Logistics** (Horde). It tracks Craftsman's Writs, Waylaid Supply Crates and Merchant's Favor recipes, and prices them on the Auction House.
 
@@ -8,13 +10,13 @@ The addon picks the right faction from your character. Alliance characters see T
 
 ## Install
 
-Copy the `VlaskyCommerce` folder to:
+Copy the `HCraft` folder to:
 
 ```
-World of Warcraft\_forever_\Interface\AddOns\VlaskyCommerce\VlaskyCommerce.toc
+World of Warcraft\_forever_\Interface\AddOns\HCraft\HCraft.toc
 ```
 
-The `.toc` must sit directly inside `AddOns\VlaskyCommerce\`. The addon targets Interface **16001** (Forever 1.60.1). After a Forever patch the number may change. Until the addon is updated, tick "Load out of date AddOns".
+The `.toc` must sit directly inside `AddOns\HCraft\`. The addon targets Interface **16001** (Forever 1.60.1). After a Forever patch the number may change. Until the addon is updated, tick "Load out of date AddOns".
 
 ## Opening it
 
@@ -24,7 +26,7 @@ The `.toc` must sit directly inside `AddOns\VlaskyCommerce\`. The addon targets 
   - Drag to move the button around the minimap.
   - Hovering shows a summary: standing, Favor, reputation gained today, writs delivered and waiting, writs ready in your bags (with the rep each gives and the turn-in zone), sealed crates and the reset timer.
 - **Addon compartment:** the same entry is in the minimap's addon menu.
-- **Slash command:** `/hclerk` (or `/vcomm`, `/vlaskycommerce`).
+- **Slash command:** `/hcraft` (the old `/vcomm` works too).
 
 The window opens 1060 wide, enough for every Writs column (drag the corner to resize it). Its header shows your standing and progress, Merchant's Favor, reputation gained today and the time until the daily reset. It also has a **Waypoint to camp** button.
 
@@ -90,7 +92,7 @@ Every Merchant's Favor recipe of the seven profession vendors (330 items, 312 re
 - **Columns:** the recipe, what it **creates** (icon and name), profession, skill, the made item's level, Favor cost and the standing it needs.
 - **Hover:** the recipe shows the recipe's own tooltip; the Creates cell shows the made item's.
 - **Every recipe opens like an accordion:** click it and its reagents open under it, each with its icon, what one craft needs, what you have (bags and bank) and its AH price. Then come the mats total for one craft, the recipe's own AH price and the vendor that sells it. Click again to close it; "Open all" opens every recipe. AH prices are only shown here, not on the recipe rows.
-- **Find made items** (top right, or `/vcomm identify`): looks up the item every recipe makes, so Creates shows it and the AH can price it. It reads the recipe tooltips again, tries the ID step seen between recipes and what they make (often the recipe's ID minus 1), then reads the IDs right around each recipe still missing its item. Every hit is checked by name, and it only loads item data (about a minute). The summary line counts how many recipes know what they make.
+- **Find made items** (top right, or `/hcraft identify`): looks up the item every recipe makes, so Creates shows it and the AH can price it. It reads the recipe tooltips again, tries the ID step seen between recipes and what they make (often the recipe's ID minus 1), then reads the IDs right around each recipe still missing its item. Every hit is checked by name, and it only loads item data (about a minute). The summary line counts how many recipes know what they make.
 - **Group by** reputation gate, **skill** (Apprentice 1-75, Journeyman 75-150, Expert 150-225, Artisan 225-300) or **item slot** (Head, Neck, Feet... and Potion, Elixir, Bag... for things you don't wear; enchants on their own). Headers count the recipes, how many you know and the Favor for the rest.
 - Status: known, buyable now, or locked. Filters: "Can buy now" and "Hide known"; search matches the recipe or what it makes.
 
@@ -182,7 +184,7 @@ It starts from guide data (Wowhead, Conquest Capped, method.gg, wow-professions.
 | Login, and **Find made items** | What each recipe makes: the ID step seen in known pairs is tried for the rest, then the IDs around each recipe, each checked by name |
 | A writ quest in your quest log | Its turn-in zone, from the quest's map marker |
 
-Learned data is account-wide (`VlaskyCommerceDB`). Turn-ins and the pouch queue are per character (`VlaskyCommerceCharDB`).
+Learned data is account-wide (`HCraftDB`). Turn-ins and the pouch queue are per character (`HCraftCharDB`).
 
 To get the most from it, run a **Full scan** at the AH. Opening your profession windows once fills in exact reagent IDs for your professions.
 
@@ -192,28 +194,28 @@ Name matching uses English item names, so other client languages will learn fewe
 
 | Command | What it does |
 |---|---|
-| `/hclerk` or `/vcomm` | Open or close the window (every command below works with either) |
-| `/vcomm writs` | Today's writ summary |
-| `/vcomm rep` | Supply-faction standing and the faction ID found |
-| `/vcomm prices` | Stored prices for this AH and the last full scan time |
-| `/vcomm validate` | Check the built-in item IDs against item names |
-| `/vcomm identify` | Find what every Merchant's Favor recipe makes (about a minute) |
-| `/vcomm tip <itemID>` | Write an item's tooltip lines to the log (to check how recipe tooltips read) |
-| `/vcomm minimap` | Show or hide the minimap button |
-| `/vcomm log` | How many lines the log has (`/vcomm log clear` empties it) |
-| `/vcomm diag` | Write a diagnostics report to the log |
-| `/vcomm save` | Reload the UI so WoW writes the log and saved data to disk |
-| `/vcomm debug` | Toggle debug messages |
-| `/vcomm help` | List commands |
+| `/hcraft` or `/hcraft` | Open or close the window (every command below works with either) |
+| `/hcraft writs` | Today's writ summary |
+| `/hcraft rep` | Supply-faction standing and the faction ID found |
+| `/hcraft prices` | Stored prices for this AH and the last full scan time |
+| `/hcraft validate` | Check the built-in item IDs against item names |
+| `/hcraft identify` | Find what every Merchant's Favor recipe makes (about a minute) |
+| `/hcraft tip <itemID>` | Write an item's tooltip lines to the log (to check how recipe tooltips read) |
+| `/hcraft minimap` | Show or hide the minimap button |
+| `/hcraft log` | How many lines the log has (`/hcraft log clear` empties it) |
+| `/hcraft diag` | Write a diagnostics report to the log |
+| `/hcraft save` | Reload the UI so WoW writes the log and saved data to disk |
+| `/hcraft debug` | Toggle debug messages |
+| `/hcraft help` | List commands |
 
 ## Log
 
 The addon keeps a log of the last 3,000 lines: its chat output, Lua errors with a stack trace, AH scans and searches, vendor scans, writ turn-ins, coin pouches and the AH tab layout. Each login starts with a session header (client build, character, addons loaded).
 
-WoW only writes saved data to disk on `/reload`, logout or exit, so to share the log, run `/vcomm diag`, then `/vcomm save`. The log is in:
+WoW only writes saved data to disk on `/reload`, logout or exit, so to share the log, run `/hcraft diag`, then `/hcraft save`. The log is in:
 
 ```
-World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\VlaskyCommerce.lua
+World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\HCraft.lua
 ```
 
 `tools/read_log.py` in the repository prints it.
@@ -223,10 +225,10 @@ World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\VlaskyCommerce.
 - **Faction IDs:**
   - The faction IDs are first guessed as 2586 (ACA) and 2587 (DSL), then checked by name.
   - If the guess is wrong, the addon searches the reputation list and the ID range.
-  - `/vcomm rep` shows what it found.
+  - `/hcraft rep` shows what it found.
 - **Artisan crates:** their Favor is not confirmed yet and is shown in grey.
 - **Reputation gates at the vendor:** the first vendor scan found no reputation line in the recipe tooltips, so the gates come from the guide for now. The addon logs two recipes' raw tooltip lines per vendor visit, now with every field each line carries (a spell ID, for one), to check the wording.
-- **Recipe tooltips:** the reagents line is read in the classic "Requires A (2), B" form (and a "Reagents:" list). If Forever words it differently, the profession window and the recipe spells still give exact data; `/vcomm tip <itemID>` shows a tooltip's lines.
+- **Recipe tooltips:** the reagents line is read in the classic "Requires A (2), B" form (and a "Reagents:" list). If Forever words it differently, the profession window and the recipe spells still give exact data; `/hcraft tip <itemID>` shows a tooltip's lines.
 - **Phoenix Pants:** the guide puts it in Alterac Mountains. A real turn-in updates the zone if that's wrong.
 - **Realm name:** Forever reports an empty realm name, so prices are stored per faction under "Forever-Alliance" / "Forever-Horde". Characters on different rulesets share those prices.
 - **Testing:** the offline tests (see the repository README) cover the logic, and the layout model behind the empty-table fix in 0.1.1. The UI still needs checking in game.

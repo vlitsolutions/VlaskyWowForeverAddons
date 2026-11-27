@@ -92,7 +92,7 @@ end
 
 function MB:Create()
   if button or not Minimap then return end
-  button = CreateFrame("Button", "VlaskyCommerceMinimapButton", Minimap)
+  button = CreateFrame("Button", "HCraftMinimapButton", Minimap)
   button:SetSize(31, 31)
   button:SetFrameStrata("MEDIUM")
   button:SetFrameLevel(8)
@@ -107,7 +107,7 @@ function MB:Create()
   background:SetSize(20, 20)
   background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
   background:SetPoint("TOPLEFT", 7, -5)
-  -- the icon: the game's own Waylaid crate with an "H" (HClerk) on it
+  -- the icon: the game's own Waylaid crate with an "H" (HCraft) on it
   local icon = button:CreateTexture(nil, "ARTWORK")
   icon:SetSize(18, 18)
   icon:SetPoint("TOPLEFT", 7, -5)
@@ -164,16 +164,16 @@ ns:AddCommand("minimap", "show or hide the minimap button", function()
 end)
 
 -- Addon compartment (the minimap's addon list) - names are set in the .toc
-VlaskyCommerce_OnAddonCompartmentClick = ns.Safe("compartment click", function(_, mouse)
+HCraft_OnAddonCompartmentClick = ns.Safe("compartment click", function(_, mouse)
   if mouse == "RightButton" then ns.UI.MainWindow:Toggle("crates") else ns.UI.MainWindow:Toggle() end
 end)
 
-VlaskyCommerce_OnAddonCompartmentEnter = ns.Safe("compartment tooltip", function(_, owner)
+HCraft_OnAddonCompartmentEnter = ns.Safe("compartment tooltip", function(_, owner)
   GameTooltip:SetOwner(owner or UIParent, "ANCHOR_LEFT")
   MB:FillTooltip(GameTooltip)
   GameTooltip:Show()
 end)
 
-function VlaskyCommerce_OnAddonCompartmentLeave()
+function HCraft_OnAddonCompartmentLeave()
   GameTooltip:Hide()
 end

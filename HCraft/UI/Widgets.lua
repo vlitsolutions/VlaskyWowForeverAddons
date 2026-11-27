@@ -8,7 +8,7 @@ ns.UI.W = W
 ns.UI.Tabs = ns.UI.Tabs or {}
 
 W.ROW_HEIGHT = 18
-W.tables = {} -- every table, for /vcomm diag
+W.tables = {} -- every table, for /hcraft diag
 W.WHITE = "Interface\\Buttons\\WHITE8x8"
 
 local function HasTemplate(name)
@@ -163,7 +163,7 @@ W.ClosePopup = ClosePopup
 
 local function EnsurePopup()
   if popup then return popup end
-  popup = CreateFrame("Frame", "VlaskyCommercePopup", UIParent)
+  popup = CreateFrame("Frame", "HCraftPopup", UIParent)
   popup:SetFrameStrata("FULLSCREEN_DIALOG")
   popup:SetClampedToScreen(true)
   popup:EnableMouse(true)
@@ -857,7 +857,7 @@ function W.DoubleLine(tt, left, right, lr, lg, lb)
 end
 
 ---------------------------------------------------------------------------
--- /vcomm diag: every table's size and what it drew
+-- /hcraft diag: every table's size and what it drew
 ---------------------------------------------------------------------------
 ns:AddDiagnostic("tables", function()
   for _, t in ipairs(W.tables) do

@@ -1,11 +1,11 @@
-"""Load VlaskyCommerce into the test mock with the screenshot instrumentation (pre.lua)."""
+"""Load HCraft into the test mock with the screenshot instrumentation (pre.lua)."""
 import pathlib
 import re
 
 from lupa import lua51
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-ADDON = "VlaskyCommerce"
+ADDON = "HCraft"
 TEST_DIR = ROOT / "tools" / "test"
 HERE = pathlib.Path(__file__).resolve().parent
 

@@ -546,7 +546,7 @@ end
 --             the steps seen in the pairs we know are tried for the rest;
 --   around  - the IDs right next to each recipe still missing its item;
 --   by name - the made item's name, once the client has it cached.
--- Every hit is checked by name. /vcomm identify, or "Find made items" on the Recipes tab.
+-- Every hit is checked by name. /hcraft identify, or "Find made items" on the Recipes tab.
 local IDENTIFY_SPAN = 8
 
 function RI:MissingCreated()
@@ -995,15 +995,15 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and
   end)
 end
 
-ns:AddCommand("tip", "write an item's tooltip lines to the log: /vcomm tip <itemID>", function(rest)
+ns:AddCommand("tip", "write an item's tooltip lines to the log: /hcraft tip <itemID>", function(rest)
   local id = tonumber(rest)
-  if not id then ns:Print("usage: /vcomm tip <itemID>"); return end
+  if not id then ns:Print("usage: /hcraft tip <itemID>"); return end
   ns.Items:Load(id, function()
     local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
     if ok and data then
       loggedLines = 0
       LogLines("item " .. id, data.lines)
-      ns:Print("tooltip lines written to the log (/vcomm save writes it to disk).")
+      ns:Print("tooltip lines written to the log (/hcraft save writes it to disk).")
     end
   end)
 end)

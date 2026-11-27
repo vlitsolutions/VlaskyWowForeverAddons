@@ -163,7 +163,7 @@ def header(page, title, subtitle):
     logo.putalpha(mask)
     page.alpha_composite(logo, (W - 72 - 92 - 2, 44))
     f = heading_font(22, 700)
-    name = "HClerk"
+    name = "HCraft"
     d.text((W - 72 - 92 - 18 - f.getlength(name), 62), name, font=f, fill=GOLD)
     f2 = heading_font(16, 500)
     sub = "Writs, Waylaid & Commerce Authority"
@@ -173,7 +173,7 @@ def header(page, title, subtitle):
 def footer(page):
     d = ImageDraw.Draw(page)
     f = heading_font(16, 500)
-    text = "Illustration rendered from HClerk's interface  ·  WoW: Forever"
+    text = "Illustration rendered from HCraft's interface  ·  WoW: Forever"
     d.text((W - 72 - f.getlength(text), H - 38), text, font=f, fill=(110, 130, 136))
 
 
@@ -257,7 +257,7 @@ def writs(session):
       M.Advance(0.2)
       __writsTable = ns.UI.Tabs[1].table
     ''')
-    shot = UIShot(session, ["VlaskyCommerceFrame"])
+    shot = UIShot(session, ["HCraftFrame"])
     page = page_with(shot, "Every Craftsman's Writ in one list",
                      "All 150 writs, grouped by zone, with the reputation, the coin and what's left to buy.",
                      ui_box=UI_RIGHT)
@@ -287,7 +287,7 @@ def crates(session):
       M.Advance(0.2)
       __cratesTable = ns.UI.Tabs[2].table
     ''')
-    shot = UIShot(session, ["VlaskyCommerceFrame"])
+    shot = UIShot(session, ["HCraftFrame"])
     page = page_with(shot, "Waylaid Crates: Favor for less gold",
                      "Every crate's Merchant's Favor and coin, what you carry, and the cheapest way to fill it.",
                      ui_box=UI_RIGHT)
@@ -324,7 +324,7 @@ def recipes(session):
       end
       M.Advance(0.2)
     ''')
-    shot = UIShot(session, ["VlaskyCommerceFrame"])
+    shot = UIShot(session, ["HCraftFrame"])
     page = page_with(shot, "Every Merchant's Favor recipe, no vendor trip",
                      "What each recipe makes, the standing it needs, and its reagents at auction house prices.",
                      ui_box=UI_RIGHT)
@@ -357,7 +357,7 @@ def ah(session):
       M.FireEvent("AUCTION_HOUSE_SHOW")
       __scene.ahf:Show()
       M.Advance(0.2)
-      M.Click(_G.VlaskyCommerceAHTab1)
+      M.Click(_G.HCraftAHTab1)
       M.Advance(0.5)
       __ahTable = ns.UI.AuctionTabs.defs[1].table
     ''')
@@ -392,12 +392,12 @@ def buy(session):
       ns.UI.AuctionTabs.BuyDialog:Open("writ", writ)
       M.Advance(8)
     ''')
-    shot = UIShot(session, ["AuctionHouseFrame", "VlaskyCommerceBuyDialog"], pad=30,
+    shot = UIShot(session, ["AuctionHouseFrame", "HCraftBuyDialog"], pad=30,
                   extra=lambda l, b, w, h: (l, b - 30, w + 130, h + 30))
     page = page_with(shot, "Buys only what's missing",
                      "Prices are searched again first. Then one click per item, as WoW requires.",
                      ui_box=UI_LEFT)
-    dlg = session.rect("VlaskyCommerceBuyDialog")
+    dlg = session.rect("HCraftBuyDialog")
     dlg_box = shot.box({"l": dlg[0], "b": dlg[1], "w": dlg[2], "h": dlg[3]}, pad=6)
     ImageDraw.Draw(page)  # the dialog itself stands out: no frame around it
     writ_row = shot.text_box(shot.find("Craftsman's Writ: Moonsight Rifle"), pad=4)
@@ -461,7 +461,7 @@ def tooltip_image(rich, scale=1.5, min_width=0):
 def minimap(session):
     session.lua_do('''
       local M, ns = __mock, __ns
-      if _G.VlaskyCommerceBuyDialog then _G.VlaskyCommerceBuyDialog:Hide() end
+      if _G.HCraftBuyDialog then _G.HCraftBuyDialog:Hide() end
       M.FireEvent("AUCTION_HOUSE_CLOSED")
       __scene.ahf:Hide()
       M.Advance(0.5)
@@ -481,7 +481,7 @@ def minimap(session):
            "The crate button sums up your day. Every writ's tooltip shows the cost to finish and rep per gold.")
     # the minimap: a plain map disc, with the button where the addon puts it
     mm = session.rect("Minimap")
-    btn = session.rect("VlaskyCommerceMinimapButton")
+    btn = session.rect("HCraftMinimapButton")
     k = 2.2
     cx, cy, r = 280, 420, int(mm[2] / 2 * k)
     disc = Image.new("RGBA", page.size, (0, 0, 0, 0))
@@ -496,7 +496,7 @@ def minimap(session):
     page.alpha_composite(disc)
     # the button, drawn from the addon's own frame, bigger than life
     bk = 4.0
-    ops = session.collect("VlaskyCommerceMinimapButton")
+    ops = session.collect("HCraftMinimapButton")
     canvas = render.Canvas(btn[0] - 4, btn[1] + btn[3] + 4, btn[2] + 8, btn[3] + 8, bk, session.names)
     btn_img = canvas.draw(ops)
     mmcx, mmcy = mm[0] + mm[2] / 2, mm[1] + mm[3] / 2
@@ -521,7 +521,7 @@ def minimap(session):
     last = next((i for i, t in enumerate(rows) if "per gold" in t.lower() or "rep/g" in t.lower()), len(rows) - 1)
     cost = (wx - 4, wy + 9 * 1.6 + line_h * first - 4, wx + writ_tip.width + 2, wy + 9 * 1.6 + line_h * (last + 1) + 6)
     highlight(page, cost)
-    bubble(page, (70, py_ + br + 60), "The crate button", "Left-click opens HClerk, right-click the crates. Drag it around the minimap.", target=btn_box, side="up", width=440)
+    bubble(page, (70, py_ + br + 60), "The crate button", "Left-click opens HCraft, right-click the crates. Drag it around the minimap.", target=btn_box, side="up", width=440)
     bubble(page, (mx, my + mm_tip.height + 40), "Your day at a glance", "Standing, Favor, rep today, writs ready and sealed crates.", target=(mx, my, mx + mm_tip.width, my + mm_tip.height), side="up", width=mm_tip.width)
     bubble(page, (wx, wy + writ_tip.height + 40), "Every writ's tooltip", "The reward, who takes it, the cost to finish with each part, and rep per gold.", target=cost, side="up", width=writ_tip.width)
     footer(page)

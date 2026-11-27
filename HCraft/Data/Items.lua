@@ -1,5 +1,5 @@
 -- Static item IDs. Classic materials keep their Classic Era IDs in Forever; the addon checks
--- them against item names at runtime (/vcomm validate) and learns anything missing in game.
+-- them against item names at runtime (/hcraft validate) and learns anything missing in game.
 local _, ns = ...
 
 ns.Data.ItemIDs = {

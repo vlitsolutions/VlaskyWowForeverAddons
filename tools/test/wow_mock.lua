@@ -471,9 +471,9 @@ function GetNumLootItems() return #M.loot end
 function GetLootSourceInfo(slot) return M.loot[slot] end
 
 C_AddOns = {
-  GetAddOnMetadata = function(name, key) if key == "Version" then return name == "VlaskyCommerce" and "0.1.1-test" or "1.0" end end,
+  GetAddOnMetadata = function(name, key) if key == "Version" then return name == "HCraft" and "0.1.1-test" or "1.0" end end,
   GetNumAddOns = function() return 2 end,
-  GetAddOnInfo = function(i) return ({ "VlaskyCommerce", "Auctionator" })[i] end,
+  GetAddOnInfo = function(i) return ({ "HCraft", "Auctionator" })[i] end,
   IsAddOnLoaded = function() return true end,
 }
 C_DateAndTime = { GetSecondsUntilDailyReset = function() return M.resetIn end }

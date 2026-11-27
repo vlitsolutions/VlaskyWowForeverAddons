@@ -1,4 +1,4 @@
-# HClerk - Writs, Waylaid & Commerce Authority
+# HCraft - Writs, Waylaid & Commerce Authority
 
 **Azeroth Commerce Authority (Alliance) and Durotar Supply and Logistics (Horde) reputation for the least gold in WoW: Forever.**
 
@@ -57,19 +57,19 @@ Customers, turn-in zones, coin pouch averages, vendor lists, the recipes you kno
 
 1. Install the addon, log in and open the auction house.
 2. Open the **Craftsman** or **Waylaid** tab and press **Full scan**.
-3. Open the window from the minimap button (the crate with an **H**), the addon compartment or `/hclerk`.
+3. Open the window from the minimap button (the crate with an **H**), the addon compartment or `/hcraft`.
 
 ## Slash commands
 
 | Command | What it does |
 |---|---|
-| `/hclerk` | Open or close the window (`/vcomm` works too) |
-| `/hclerk writs` | Today's writ summary |
-| `/hclerk rep` | Your supply-faction standing |
-| `/hclerk identify` | Find what every Merchant's Favor recipe makes |
-| `/hclerk prices` | Stored prices and the last full scan |
-| `/hclerk minimap` | Show or hide the minimap button |
-| `/hclerk help` | Every command |
+| `/hcraft` | Open or close the window (`/hcraft` works too) |
+| `/hcraft writs` | Today's writ summary |
+| `/hcraft rep` | Your supply-faction standing |
+| `/hcraft identify` | Find what every Merchant's Favor recipe makes |
+| `/hcraft prices` | Stored prices and the last full scan |
+| `/hcraft minimap` | Show or hide the minimap button |
+| `/hcraft help` | Every command |
 
 ## Good to know
 

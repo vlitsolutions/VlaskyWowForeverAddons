@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Look up the items VlaskyCommerce needs in Blizzard's Game Data API, once per WoW patch.
+"""Look up the items HCraft needs in Blizzard's Game Data API, once per WoW patch.
 
 You need a (free) API client from https://develop.battle.net/access/clients. Keep its
 credentials out of the repo and out of chats: set them in your shell for the run.
@@ -33,7 +33,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-DATA = ROOT / "VlaskyCommerce" / "Data"
+DATA = ROOT / "HCraft" / "Data"
 OUT = ROOT / "tools" / "out"
 BEGIN = "-- BEGIN GENERATED (tools/build_data.py)"
 END = "-- END GENERATED (tools/build_data.py)"
@@ -101,7 +101,7 @@ def load_addon_data():
     ns = lua.table()
     ns.Data = lua.table()
     env = lua.eval("{ ipairs = ipairs, pairs = pairs, table = table, string = string, math = math, tostring = tostring, type = type }")
-    run = lua.eval("function(code, ns, env) local fn = assert(loadstring(code)); setfenv(fn, env); return fn('VlaskyCommerce', ns) end")
+    run = lua.eval("function(code, ns, env) local fn = assert(loadstring(code)); setfenv(fn, env); return fn('HCraft', ns) end")
     for name in ("Factions.lua", "Items.lua", "Recipes.lua"):
         run((DATA / name).read_text(encoding="utf-8"), ns, env)
     scans = {}

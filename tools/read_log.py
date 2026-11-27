@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Print Vlasky Commerce's log from a SavedVariables file.
+"""Print HCraft's log from a SavedVariables file.
 
-    python3 tools/read_log.py <path>/VlaskyCommerce.lua            # latest session
-    python3 tools/read_log.py <path>/VlaskyCommerce.lua --all      # everything kept
-    python3 tools/read_log.py <path>/VlaskyCommerce.lua --last 200 # last 200 lines
-    python3 tools/read_log.py <path>/VlaskyCommerce.lua --errors   # errors and warnings only
+    python3 tools/read_log.py <path>/HCraft.lua            # latest session
+    python3 tools/read_log.py <path>/HCraft.lua --all      # everything kept
+    python3 tools/read_log.py <path>/HCraft.lua --last 200 # last 200 lines
+    python3 tools/read_log.py <path>/HCraft.lua --errors   # errors and warnings only
 
-The file is WTF\\Account\\<account>\\SavedVariables\\VlaskyCommerce.lua; WoW writes it on
-/reload, logout or exit (/vcomm save does a reload). It is loaded with Lua 5.1 in an empty
+The file is WTF\\Account\\<account>\\SavedVariables\\HCraft.lua; WoW writes it on
+/reload, logout or exit (/hcraft save does a reload). It is loaded with Lua 5.1 in an empty
 environment, so it can only define data.
 """
 import argparse
@@ -26,7 +26,7 @@ def load_log(path):
         "local env = {} "
         "setfenv(f, env) "
         "f() "
-        "local db = env.VlaskyCommerceDB "
+        "local db = env.HCraftDB or env.VlaskyCommerceDB "
         "if type(db) ~= 'table' or type(db.log) ~= 'table' then return nil end "
         "local out = {} "
         "for i = 1, #db.log do out[i] = tostring(db.log[i]) end "
@@ -48,7 +48,7 @@ def main():
 
     lines = load_log(args.path)
     if lines is None:
-        print("No log in this file (Vlasky Commerce 0.1.1 or later writes one).")
+        print("No log in this file (HCraft 0.1.1 or later writes one).")
         return 1
     if args.last:
         lines = lines[-args.last:]

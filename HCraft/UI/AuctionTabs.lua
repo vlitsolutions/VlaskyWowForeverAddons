@@ -12,7 +12,7 @@ ns.UI.AuctionTabs = AT
 local host, integrated, container
 local defs, tabs, panels = {}, {}, {}
 local activeID
-AT.tabs, AT.panels = tabs, panels -- read by /vcomm diag and the tests
+AT.tabs, AT.panels = tabs, panels -- read by /hcraft diag and the tests
 
 ---------------------------------------------------------------------------
 -- Shared top bar: Full scan / Refresh shown / Stop + status
@@ -585,7 +585,7 @@ function AT:Setup()
   local parent = host
   if not integrated then
     -- docked window beside the AH
-    container = CreateFrame("Frame", "VlaskyCommerceAHDock", host)
+    container = CreateFrame("Frame", "HCraftAHDock", host)
     container:SetSize(860, 520)
     container:SetPoint("TOPLEFT", host, "TOPRIGHT", 6, 0)
     W.Skin(container)
@@ -618,9 +618,9 @@ function AT:Setup()
     end
     local tab
     if integrated then
-      tab = SideTab(host, "VlaskyCommerceAHTab" .. i, def, Click)
+      tab = SideTab(host, "HCraftAHTab" .. i, def, Click)
     else
-      tab = W.TabButton(container, def.title, Click, "VlaskyCommerceAHTab" .. i)
+      tab = W.TabButton(container, def.title, Click, "HCraftAHTab" .. i)
       tab:SetPoint("TOPLEFT", container, "TOPLEFT", 10 + (i - 1) * 130, -30)
     end
     ours[tab] = true
@@ -769,7 +769,7 @@ local function Button(parent, text, w, fn)
 end
 
 local function CreateDialog()
-  dlg = CreateFrame("Frame", "VlaskyCommerceBuyDialog", UIParent)
+  dlg = CreateFrame("Frame", "HCraftBuyDialog", UIParent)
   dlg:SetSize(470, 250)
   dlg:SetFrameStrata("DIALOG")
   dlg:SetToplevel(true)
@@ -780,7 +780,7 @@ local function CreateDialog()
   dlg:SetScript("OnDragStart", dlg.StartMoving)
   dlg:SetScript("OnDragStop", dlg.StopMovingOrSizing)
   W.Skin(dlg, { 0.04, 0.04, 0.05, 0.98 }, { 0.6, 0.5, 0.2, 1 })
-  tinsert(UISpecialFrames, "VlaskyCommerceBuyDialog")
+  tinsert(UISpecialFrames, "HCraftBuyDialog")
   dlg.icon = dlg:CreateTexture(nil, "ARTWORK")
   dlg.icon:SetSize(28, 28)
   dlg.icon:SetPoint("TOPLEFT", 10, -10)

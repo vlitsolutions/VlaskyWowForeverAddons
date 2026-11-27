@@ -6,24 +6,24 @@ Forever runs on the modern (Midnight, 12.x) client, so these addons use the Main
 
 | Addon | What it does |
 |---|---|
-| [VlaskyCommerce](VlaskyCommerce/README.md), published as **HClerk - Writs, Waylaid & Commerce Authority** | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
+| [HCraft](HCraft/README.md) - Writs, Waylaid & Commerce Authority (formerly VlaskyCommerce) | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
 
 The code and data are protected (© 2026 vlitsolutions, all rights reserved). [`AGENTS.md`](AGENTS.md) tells AI agents and other tools not to copy the code or read the data; a copy ships inside the addon. The page kit for CurseForge and Wago (name, summary, description, logo, screenshots) is in [`public/`](public/README.md).
 
 ## Install
 
-Copy an addon folder (for example `VlaskyCommerce`) into:
+Copy an addon folder (for example `HCraft`) into:
 
 ```
 World of Warcraft\_forever_\Interface\AddOns\
 ```
 
-so that the path is `AddOns\VlaskyCommerce\VlaskyCommerce.toc`. Only the addon folders go there, not `tools/`.
+so that the path is `AddOns\HCraft\HCraft.toc`. Only the addon folders go there, not `tools/`.
 
 For development, link the folder instead of copying it (cmd, no admin needed):
 
 ```
-mklink /J "D:\Games\World of Warcraft\_forever_\Interface\AddOns\VlaskyCommerce" "<repo>\VlaskyCommerce"
+mklink /J "D:\Games\World of Warcraft\_forever_\Interface\AddOns\HCraft" "<repo>\HCraft"
 ```
 
 ## Tests
@@ -57,10 +57,10 @@ The mock lays frames out lazily, the way the client does: a frame sized only by 
 ## Packaging for CurseForge / Wago
 
 ```
-python3 tools/package.py        # dist/HClerk-<version>.zip
+python3 tools/package.py        # dist/HCraft-<version>.zip
 ```
 
-The zip holds the `VlaskyCommerce` folder itself, as WoW and the CurseForge app expect. It's only written if every file the .toc lists exists and compiles, and no Lua file sits outside the list. Upload it on the project's Files page and pick the WoW: Forever game version.
+The zip holds the `HCraft` folder itself, as WoW and the CurseForge app expect. It's only written if every file the .toc lists exists and compiles, and no Lua file sits outside the list. Upload it on the project's Files page and pick the WoW: Forever game version.
 
 ## Page screenshots
 
@@ -77,7 +77,7 @@ python3 tools/screens/make_screens.py --raw    # also the bare UI renders, in to
 The addons keep a log in their saved data, which WoW writes on `/reload`, logout or exit:
 
 ```
-python3 tools/read_log.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/VlaskyCommerce.lua"           # latest session
+python3 tools/read_log.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/HCraft.lua"           # latest session
 python3 tools/read_log.py ... --errors   # only errors and warnings
 python3 tools/read_log.py ... --last 300
 ```
@@ -86,14 +86,14 @@ python3 tools/read_log.py ... --last 300
 
 Some data is the same for every player and only changes with a patch: the recipe vendors' lists, what each recipe makes and its reagents, the item IDs of Forever's new items. Instead of every player gathering it in game, one character gathers it once and it's built into the addon:
 
-1. In game, with the addon installed: open each profession's recipe vendor at the supply camp, log in once more (the addon reads every recipe's tooltip after login), open your profession windows if you have them, press **Find made items** on the Recipes tab (or `/hclerk identify`) and wait about a minute, then `/hclerk save`.
+1. In game, with the addon installed: open each profession's recipe vendor at the supply camp, log in once more (the addon reads every recipe's tooltip after login), open your profession windows if you have them, press **Find made items** on the Recipes tab (or `/hcraft identify`) and wait about a minute, then `/hcraft save`.
 2. Build it in:
 
    ```
-   python3 tools/bake_saved_data.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/VlaskyCommerce.lua"
+   python3 tools/bake_saved_data.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/HCraft.lua"
    ```
 
-   It rewrites only the generated blocks (between `BEGIN GENERATED` / `END GENERATED`) in `VlaskyCommerce/Data/Recipes.lua` and `Data/Items.lua`. Every item ID the character learned goes in (the addon only learns the names it tracks), merged with what was built in before, so bakes from several characters add up; the saved file wins where they differ and the script lists those. `--replace` starts from nothing.
+   It rewrites only the generated blocks (between `BEGIN GENERATED` / `END GENERATED`) in `HCraft/Data/Recipes.lua` and `Data/Items.lua`. Every item ID the character learned goes in (the addon only learns the names it tracks), merged with what was built in before, so bakes from several characters add up; the saved file wins where they differ and the script lists those. `--replace` starts from nothing.
 3. Check it: `python3 tools/test/run_tests.py`, then package (below).
 
 **Blizzard's Game Data API** (`tools/build_data.py`) is the other way to build data, if WoW: Forever's items are in it. It needs your own free API client (develop.battle.net) in `BLIZZARD_CLIENT_ID` / `BLIZZARD_CLIENT_SECRET`:
@@ -108,8 +108,8 @@ It sends one request per recipe and one name search per made item, at most 10 a 
 ## Layout
 
 ```
-VlaskyCommerce/
-  VlaskyCommerce.toc
+HCraft/
+  HCraft.toc
   Core/      namespace, events, saved variables, helpers
   Data/      seed data: factions, items, writs, crates, recipes
   Modules/   inventory, reputation, writs, crates, vendor scan, pricing, AH scanner
@@ -121,5 +121,5 @@ tools/test/               WoW API mock and test runners
 tools/screens/            page screenshots rendered from the addon's UI
 tools/package.py          builds the uploadable zip (dist/)
 public/                   CurseForge / Wago page kit: name, summary, description, logo, screenshots
-AGENTS.md                 rules for AI agents (a copy ships in VlaskyCommerce/)
+AGENTS.md                 rules for AI agents (a copy ships in HCraft/)
 ```

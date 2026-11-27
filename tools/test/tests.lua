@@ -1,4 +1,4 @@
--- Scenario tests for VlaskyCommerce, run by run_tests.py against wow_mock.lua.
+-- Scenario tests for HCraft, run by run_tests.py against wow_mock.lua.
 local M, ns = __mock, __ns
 local passed = 0
 
@@ -30,7 +30,7 @@ M.AddItem(9224, "Elixir of Demonslaying", false) -- Forever's writ wants "Potion
 M.AddItem(248712, "Waylaid Crate: Artisan Ingots", false)
 M.items[248712].quality = 2
 -- 0.1.0 saved prices under an empty realm name ("-Alliance"); 0.1.1 moves them
-VlaskyCommerceDB = { prices = { ["-" .. SIDE] = { [1] = { t = 1, total = 0, src = "old" } } }, lastFullScan = { ["-" .. SIDE] = 1 } }
+HCraftDB = { prices = { ["-" .. SIDE] = { [1] = { t = 1, total = 0, src = "old" } } }, lastFullScan = { ["-" .. SIDE] = 1 } }
 -- some items known to the client
 M.AddItem(264017, "Craftsman's Writ: Lesser Troll's Blood Elixir")
 M.AddItem(264118, "Craftsman's Writ: Greater Fire Protection Potion", false) -- needs loading
@@ -43,7 +43,7 @@ M.AddItem(248549, "Waylaid Crate")
 M.AddItem(262888, "Sealed Journeyman's Writ")
 M.AddItem(284584, "Coin Pouch")
 
-M.FireEvent("ADDON_LOADED", "VlaskyCommerce")
+M.FireEvent("ADDON_LOADED", "HCraft")
 M.FireEvent("PLAYER_LOGIN")
 M.Advance(3)
 check(ns.db ~= nil and ns.char ~= nil, "saved variables initialised")
@@ -693,15 +693,15 @@ check(rt.identify:GetText() == "Find made items" and rt.identify:IsEnabled(), "a
 check(rt.summary:GetText():find("know what they make", 1, true), "the summary counts the recipes that know what they make")
 
 -- minimap tooltip and addon compartment
-local mmb = _G.VlaskyCommerceMinimapButton
+local mmb = _G.HCraftMinimapButton
 check(mmb and mmb.letter and mmb.letter:GetText() == "H" and mmb.icon, "minimap button: a crate with an H on it")
-check(ns.title == "HClerk" and SlashCmdList.VLASKYCOMMERCE and SLASH_VLASKYCOMMERCE3 == "/hclerk", "named HClerk, with /hclerk")
+check(ns.title == "HCraft" and SlashCmdList.HCRAFT and SLASH_HCRAFT1 == "/hcraft" and SLASH_HCRAFT2 == "/vcomm", "named HCraft: /hcraft, and the old /vcomm")
 ns.UI.MinimapButton:FillTooltip(GameTooltip)
 local hasRep = false
 for _, line in ipairs(GameTooltip.lines) do if line:find("rep", 1, true) then hasRep = true end end
 check(hasRep, "minimap tooltip shows reputation")
-VlaskyCommerce_OnAddonCompartmentEnter(nil, UIParent)
-VlaskyCommerce_OnAddonCompartmentClick(nil, "LeftButton")
+HCraft_OnAddonCompartmentEnter(nil, UIParent)
+HCraft_OnAddonCompartmentClick(nil, "LeftButton")
 
 -- auction house tabs: a column on the right of a Blizzard-like AH window that already has
 -- Blizzard's three tabs plus another addon's four tabs along the bottom
@@ -754,7 +754,7 @@ otherView:SetFrameLevel(500)
 
 M.FireEvent("AUCTION_HOUSE_SHOW")
 M.Advance(1)
-local side1, side2 = _G.VlaskyCommerceAHTab1, _G.VlaskyCommerceAHTab2
+local side1, side2 = _G.HCraftAHTab1, _G.HCraftAHTab2
 check(side1 ~= nil and side2 ~= nil, "AH side tabs created")
 check(side1:GetLeft() >= ahf:GetRight() - 2, "our tabs sit on the AH window's right side")
 check(side2:GetTop() <= side1:GetBottom(), "second tab under the first")
@@ -817,7 +817,7 @@ M.Advance(1)
 local BD = AT.BuyDialog
 local D
 BD:Open("writ", ns.Writs:Get(264017))
-D = _G.VlaskyCommerceBuyDialog
+D = _G.HCraftBuyDialog
 M.Advance(6)
 check(BD:IsShown() and BD.parts.writ and BD.parts.item and not BD.parts.recipe, "dialog lists the writ and the item (recipe known)")
 check(BD:Quote(BD.parts.writ) == 12000 and BD:Quote(BD.parts.item) == 2100, "prices searched again for the dialog")
@@ -866,11 +866,11 @@ local function LogHas(text)
   for _, line in ipairs(ns.db.log) do if line:find(text, 1, true) then return true end end
   return false
 end
-check(LogHas("other tab TestAHOther1 'Shopping'") and LogHas("our tab VlaskyCommerceAHTab1"), "AH layout written to the log")
+check(LogHas("other tab TestAHOther1 'Shopping'") and LogHas("our tab HCraftAHTab1"), "AH layout written to the log")
 
 -- slash commands
-for _, cmd in ipairs({ "writs", "rep", "prices", "help", "minimap", "minimap" }) do SlashCmdList.VLASKYCOMMERCE(cmd) end
-SlashCmdList.VLASKYCOMMERCE("validate")
+for _, cmd in ipairs({ "writs", "rep", "prices", "help", "minimap", "minimap" }) do SlashCmdList.HCRAFT(cmd) end
+SlashCmdList.HCRAFT("validate")
 M.Advance(12)
 
 ---------------------------------------------------------------------------
@@ -903,7 +903,7 @@ check(not Hover(765):find(ns.title, 1, true), "other items' tooltips untouched")
 ---------------------------------------------------------------------------
 section("log")
 ---------------------------------------------------------------------------
-check(LogHas("===== session start: " .. ns.title) and LogHas("character Vlasky Horezu") and LogHas("addons loaded: VlaskyCommerce"), "session header")
+check(LogHas("===== session start: " .. ns.title) and LogHas("character Vlasky Horezu") and LogHas("addons loaded: HCraft"), "session header")
 check(LogHas("AH tabs set up on AuctionHouseFrame (right-side tabs)"), "AH setup logged")
 check(LogHas("[AH] full scan:") and LogHas("Full scan done"), "full scan logged")
 check(LogHas("vendor scan: " .. FACTION.vendors.Alchemy), "vendor scan logged")
@@ -918,14 +918,14 @@ ns:Fire("TEST_MESSAGE")
 check(ran, "a failing handler doesn't stop the next one")
 check(LogHas("[E] TEST_MESSAGE:") and LogHas("boom"), "error written to the log")
 check(#M.errors == errorsBefore + 1, "error still passed on to the error handler (BugSack)")
-M.Script(_G.VlaskyCommerceMinimapButton, "OnClick", "LeftButton") -- errors in UI scripts are caught too
+M.Script(_G.HCraftMinimapButton, "OnClick", "LeftButton") -- errors in UI scripts are caught too
 ns:Print("|cff40ff40green|r text")
 check(LogHas("[I] green text"), "chat output logged without colour codes")
-SlashCmdList.VLASKYCOMMERCE("diag")
+SlashCmdList.HCRAFT("diag")
 check(LogHas("----- diagnostics -----") and LogHas("table 'writs': visible=") and LogHas("supply faction: " .. SIDE), "diagnostics written")
 check(LogHas("AH window AuctionHouseFrame"), "diagnostics include the AH layout")
-SlashCmdList.VLASKYCOMMERCE("save")
-check(M.reloads == 1, "/vcomm save reloads the UI so WoW writes the log")
+SlashCmdList.HCRAFT("save")
+check(M.reloads == 1, "/hcraft save reloads the UI so WoW writes the log")
 for i = 1, 3500 do ns:Log("D", "filler", i) end
 check(#ns.db.log <= 3200 and LogHas("filler 3500") and not LogHas("filler 1 "), "log stays bounded, newest kept")
 

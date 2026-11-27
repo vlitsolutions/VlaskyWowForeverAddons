@@ -186,7 +186,7 @@ function Items:TrackWritItem(writ)
 end
 
 ---------------------------------------------------------------------------
--- /vcomm validate: compare static IDs with the item names the client reports
+-- /hcraft validate: compare static IDs with the item names the client reports
 ---------------------------------------------------------------------------
 ns:AddCommand("validate", "check built-in item IDs against item names (English client)", function()
   local total, done, bad = 0, 0, {}

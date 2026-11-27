@@ -37,7 +37,7 @@ local function Add(id, name, quality)
   if IsGear(name) then M.items[id].gear, M.items[id].classID = true, 4 end
 end
 
-M.FireEvent("ADDON_LOADED", "VlaskyCommerce")
+M.FireEvent("ADDON_LOADED", "HCraft")
 M.FireEvent("PLAYER_LOGIN")
 M.Advance(45)
 
