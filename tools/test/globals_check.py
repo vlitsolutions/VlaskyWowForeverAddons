@@ -47,11 +47,13 @@ FACTION_STANDING_LABEL1 FACTION_STANDING_LABEL2 FACTION_STANDING_LABEL3 FACTION_
 FACTION_STANDING_LABEL5 FACTION_STANDING_LABEL6 FACTION_STANDING_LABEL7 FACTION_STANDING_LABEL8
 GetCoinTextureString GetMoneyString UiMapPoint C_SuperTrack ChatFrameUtil
 TooltipDataProcessor ItemRefTooltip C_UI ReloadUI WOW_PROJECT_ID GetLocale debugstack geterrorhandler AuctionHouseFrameDisplayMode PanelTemplates_SetTab
+C_TradeSkillUI ITEM_REQ_SKILL ITEM_MIN_LEVEL ITEM_SPELL_TRIGGER_ONUSE SPELL_REAGENTS RETRIEVING_ITEM_INFO SELL_PRICE
 """.split())
 
 # legacy or optional names: only ever read as a guarded fallback (`X and X()` / `A or X`)
 OPTIONAL_GLOBALS = set("""
 GetAddOnMetadata GetQuestResetTime GetItemInfo GetItemIcon GetItemCount GetFactionInfoByID GetMinimapShape debug
+GetItemInfoInstant GetItemSpell ChatEdit_GetActiveWindow
 """.split())
 
 # globals the addon owns

@@ -263,12 +263,38 @@ end
 
 ---------------------------------------------------------------------------
 -- Table: grouped, sortable, scrolling rows
---   columns = { { key, title, width (0 = fill), align, sortable } }
+--   columns = { { key, title, width (0 = fill), align, sortable, money, expander } }
 --   groups  = { { key, title (nil = no header), rows = { row, ... } } }
---   row     = { cells = { [key] = text }, sort = { [key] = value }, icon = texture, iconKey = key,
---               onEnter = fn(frame, row), onLeave = fn, onClick = fn(frame, row, button) }
+--   row     = {
+--     cells = { [key] = text }, sort = { [key] = value }, icon = texture,
+--     money = { [key] = copper or { copper, color = hex, mark = "*" } }: money columns draw gold,
+--       silver and copper in fixed slots so the units line up from row to row; cells[key] is
+--       then drawn on the left of the cell (an item icon, say),
+--     items = { [key] = itemID }: that cell shows the item's own tooltip; item = itemID: the whole row,
+--     dim = true: greyed out (delivered today, ...),
+--     children = { row, ... } + expandKey: a click shows / hides them under the row (the
+--       expander column shows + / -),
+--     onEnter = fn(frame, row), onLeave = fn, onClick = fn(frame, row, button, itemID under the cursor) }
 ---------------------------------------------------------------------------
 local TableMixin = {}
+local MARK_WIDTH = 8
+local COIN = { -- smaller coins than U.Money's, so a money column stays narrow
+  g = "|TInterface\\MoneyFrame\\UI-GoldIcon:10:10:1:0|t",
+  s = "|TInterface\\MoneyFrame\\UI-SilverIcon:10:10:1:0|t",
+  c = "|TInterface\\MoneyFrame\\UI-CopperIcon:10:10:1:0|t",
+}
+local PLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:12:12:0:0|t"
+local MINUS = "|TInterface\\Buttons\\UI-MinusButton-Up:12:12:0:0|t"
+local DIM = { 0.55, 0.55, 0.55 }
+
+local function StripColors(text)
+  return (tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+local function HexRGB(hex)
+  if type(hex) ~= "string" or #hex < 6 then return 1, 1, 1 end
+  return (tonumber(hex:sub(1, 2), 16) or 255) / 255, (tonumber(hex:sub(3, 4), 16) or 255) / 255, (tonumber(hex:sub(5, 6), 16) or 255) / 255
+end
 
 function W.Table(parent, columns, opts)
   opts = opts or {}
@@ -281,6 +307,8 @@ function W.Table(parent, columns, opts)
   t.groups = {}
   t.offset = 0
   t.collapsed = opts.collapsed or {}
+  t.expanded = opts.expanded or {}
+  t.expandAll = false
   t.sortKey = opts.sortKey
   t.sortAsc = opts.sortAsc ~= false
   t.name = opts.name or ("table " .. (#W.tables + 1))
@@ -409,6 +437,14 @@ function TableMixin:Layout()
     return
   end
   self.retries = 0
+  if not self.slotWidth then
+    -- one coin slot: two digits and the coin icon, measured in the font the cells use
+    local fs = self.header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetText("00")
+    local w = fs:GetStringWidth()
+    fs:Hide()
+    self.slotWidth = math.ceil(((w and w > 0) and w or 11) + 12)
+  end
   local fixed, fills = 0, 0
   for _, col in ipairs(self.columns) do
     if (col.width or 0) > 0 then fixed = fixed + col.width else fills = fills + 1 end
@@ -431,6 +467,7 @@ end
 
 function TableMixin:LayoutRow(rf)
   if not self.colX then return end
+  local slot = self.slotWidth or 26
   for i, col in ipairs(self.columns) do
     local cell = rf.cells[col.key]
     local cx = self.colX[i]
@@ -438,10 +475,28 @@ function TableMixin:LayoutRow(rf)
     local left = cx.x + 4
     if i == 1 then left = left + 18 end -- room for the icon
     cell:SetPoint("LEFT", rf, "LEFT", left, 0)
-    cell:SetWidth(math.max(10, cx.w - (left - cx.x) - 4))
+    local w = math.max(10, cx.w - (left - cx.x) - 4)
+    cell:SetWidth(w)
+    local m = rf.money[col.key]
+    if m then -- right to left: mark, copper, silver, gold (gold sizes to its text, so it's never cut)
+      m.mark:ClearAllPoints()
+      m.mark:SetPoint("RIGHT", rf, "LEFT", cx.x + cx.w - 3, 0)
+      m.mark:SetWidth(MARK_WIDTH)
+      m.c:ClearAllPoints(); m.c:SetPoint("RIGHT", m.mark, "LEFT", 0, 0); m.c:SetWidth(slot)
+      m.s:ClearAllPoints(); m.s:SetPoint("RIGHT", m.c, "LEFT", 0, 0); m.s:SetWidth(slot)
+      m.g:ClearAllPoints(); m.g:SetPoint("RIGHT", m.s, "LEFT", 0, 0); m.g:SetWidth(0)
+    end
   end
   rf.icon:ClearAllPoints()
   rf.icon:SetPoint("LEFT", rf, "LEFT", 3, 0)
+end
+
+function TableMixin:IsExpanded(row)
+  local key = row and row.expandKey
+  if not key then return false end
+  local v = self.expanded[key]
+  if v == nil then return self.expandAll and true or false end
+  return v
 end
 
 function TableMixin:VisibleRows()
@@ -477,7 +532,7 @@ function TableMixin:UpdateHover(frame)
   local row = frame.row
   if not row or row.isHeader then return end
   local col = self:ColumnAt(frame)
-  local itemID = col and row.items and row.items[col.key]
+  local itemID = (col and row.items and row.items[col.key]) or row.item
   local key = itemID and ("item:" .. itemID) or "row"
   if frame.hoverKey == key then return end
   frame.hoverKey = key
@@ -503,12 +558,22 @@ function TableMixin:GetRowFrame(i)
   hl:SetColorTexture(1, 0.82, 0, 0.08)
   rf.icon = rf:CreateTexture(nil, "ARTWORK")
   rf.icon:SetSize(self.rowHeight - 3, self.rowHeight - 3)
-  rf.cells = {}
+  rf.cells, rf.money = {}, {}
   for _, col in ipairs(self.columns) do
     local fs = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     fs:SetJustifyH(col.align or "LEFT")
     fs:SetWordWrap(false)
     rf.cells[col.key] = fs
+    if col.money then
+      local m = {}
+      for _, part in ipairs({ "g", "s", "c", "mark" }) do
+        local f = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f:SetJustifyH(part == "mark" and "LEFT" or "RIGHT")
+        f:SetWordWrap(false)
+        m[part] = f
+      end
+      rf.money[col.key] = m
+    end
   end
   rf.headerText = rf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   rf.headerText:SetPoint("LEFT", 6, 0)
@@ -533,8 +598,16 @@ function TableMixin:GetRowFrame(i)
     if row.isHeader then
       self.collapsed[row.key] = not self.collapsed[row.key]
       self:Rebuild()
+      return
+    end
+    local col = self:ColumnAt(frame)
+    local itemID = (col and row.items and row.items[col.key]) or row.item
+    local modified = (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
+    if row.children and #row.children > 0 and row.expandKey and button ~= "RightButton" and not modified then
+      self.expanded[row.expandKey] = not self:IsExpanded(row)
+      self:Rebuild()
     elseif row.onClick then
-      row.onClick(frame, row, button)
+      row.onClick(frame, row, button, itemID)
     end
   end))
   self.rowFrames[i] = rf
@@ -572,7 +645,15 @@ function TableMixin:Rebuild()
       flat[#flat + 1] = { isHeader = true, key = g.key, title = g.title, count = #rows }
     end
     if not (g.title and self.collapsed[g.key]) then
-      for _, r in ipairs(rows) do flat[#flat + 1] = r end
+      for _, r in ipairs(rows) do
+        flat[#flat + 1] = r
+        if r.children and #r.children > 0 and self:IsExpanded(r) then
+          for _, child in ipairs(r.children) do
+            child.isChild = true
+            flat[#flat + 1] = child
+          end
+        end
+      end
     end
   end
   self.flat = flat
@@ -609,6 +690,7 @@ function TableMixin:Render()
     if row then
       if row.isHeader then
         for _, fs in pairs(rf.cells) do fs:SetText("") end
+        for _, m in pairs(rf.money) do for _, f in pairs(m) do f:Hide() end end
         rf.icon:Hide()
         local sign = self.collapsed[row.key] and "+ " or "- "
         rf.headerText:SetText(U.Color(U.COLOR.dim, sign) .. row.title)
@@ -616,17 +698,21 @@ function TableMixin:Render()
         rf.bg:SetColorTexture(0.16, 0.13, 0.05, 0.9)
       else
         rf.headerText:Hide()
-        for _, col in ipairs(self.columns) do
-          rf.cells[col.key]:SetText(row.cells[col.key] or "")
-        end
+        self:RenderCells(rf, row)
         if row.icon then
           rf.icon:SetTexture(row.icon)
+          if rf.icon.SetDesaturated then rf.icon:SetDesaturated(row.dim and true or false) end
+          rf.icon:SetAlpha(row.dim and 0.6 or 1)
           rf.icon:Show()
         else
           rf.icon:Hide()
         end
-        local shade = ((i + self.offset) % 2 == 0) and 0.04 or 0
-        rf.bg:SetColorTexture(1, 1, 1, shade)
+        if row.isChild then
+          rf.bg:SetColorTexture(0.9, 0.75, 0.3, 0.06)
+        else
+          local shade = ((i + self.offset) % 2 == 0) and 0.04 or 0
+          rf.bg:SetColorTexture(1, 1, 1, shade)
+        end
       end
       rf:Show()
     else
@@ -635,6 +721,48 @@ function TableMixin:Render()
   end
   for i = visible + 1, #self.rowFrames do self.rowFrames[i]:Hide() end
   self.empty:SetShown(#self.flat == 0)
+end
+
+function TableMixin:RenderCells(rf, row)
+  local dim = row.dim
+  for _, col in ipairs(self.columns) do
+    local fs = rf.cells[col.key]
+    local text = row.cells[col.key] or ""
+    if col.expander and row.children and #row.children > 0 then
+      text = (self:IsExpanded(row) and MINUS or PLUS) .. " " .. text
+    end
+    if dim then text = StripColors(text) end
+    local m = rf.money[col.key]
+    local value = row.money and row.money[col.key]
+    if m then
+      if value ~= nil then
+        local copper, color, mark = value, nil, nil
+        if type(value) == "table" then copper, color, mark = value[1] or value.copper, value.color, value.mark end
+        local g, s, c, negative = U.MoneyParts(copper)
+        local minus = negative and "-" or ""
+        m.g:SetText(g and (minus .. U.Commas(g) .. COIN.g) or "")
+        m.s:SetText(s and ((g and "" or minus) .. s .. COIN.s) or "")
+        m.c:SetText(c and (((g or s) and "" or minus) .. c .. COIN.c) or "")
+        m.mark:SetText(mark or "")
+        local r, gr, b = HexRGB(color or "ffffff")
+        if dim then r, gr, b = DIM[1], DIM[2], DIM[3] end
+        for _, part in ipairs({ m.g, m.s, m.c }) do
+          part:SetTextColor(r, gr, b)
+          part:SetAlpha(dim and 0.75 or 1)
+          part:Show()
+        end
+        m.mark:SetTextColor(1, 0.35, 0.35)
+        m.mark:Show()
+        fs:SetJustifyH("LEFT")
+      else
+        for _, f in pairs(m) do f:Hide() end
+        fs:SetJustifyH(col.align or "LEFT")
+      end
+    end
+    fs:SetText(text)
+    if dim then fs:SetTextColor(DIM[1], DIM[2], DIM[3]) else fs:SetTextColor(1, 1, 1) end
+    fs:SetAlpha(dim and 0.75 or 1)
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -693,6 +821,24 @@ function W.LinkInChat(itemID)
   if not link then return false end
   local insert = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink
   return insert and insert(link)
+end
+
+-- Shift-click on an item, as in your bags: into the chat line you're typing, or with the auction
+-- house open into its search (Blizzard's Buy view, searched by the item's name), else a chat link.
+function W.ShiftClickItem(itemID)
+  if not itemID then return false end
+  local active = ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow()
+  if not active and ChatEdit_GetActiveWindow then active = ChatEdit_GetActiveWindow() end
+  if not active and ns.AH and ns.AH:IsOpen() and ns.UI.AuctionTabs and ns.UI.AuctionTabs.SearchFor then
+    local name = U.ItemName(itemID)
+    if name then
+      if ns.UI.AuctionTabs:SearchFor(name) then return true end
+    else -- name not loaded yet: search once it arrives
+      ns.Items:Load(itemID, function(_, loaded) ns.UI.AuctionTabs:SearchFor(loaded) end)
+      return true
+    end
+  end
+  return W.LinkInChat(itemID)
 end
 
 function W.DoubleLine(tt, left, right, lr, lg, lb)

@@ -46,10 +46,48 @@ function Items:Learn(name, itemID, source)
   return true
 end
 
+-- "Wild Leather Helmet of the Monkey" -> "Wild Leather Helmet": random-suffix gear keeps the
+-- base item's ID, so a suffixed name (AH, chat links) identifies the base item. Returns the base
+-- name if it's one we track.
+function Items:BaseName(name)
+  if type(name) ~= "string" then return nil end
+  local pos, last = 1, nil
+  while true do
+    local s = name:find(" of ", pos, true)
+    if not s then break end
+    last, pos = s, s + 1
+  end
+  local first = name:find(" of ", 1, true)
+  for _, cut in ipairs({ last, first }) do
+    local base = cut and name:sub(1, cut - 1)
+    if base and base ~= "" and trackedNames[base] then return base end
+  end
+  return nil
+end
+
+-- Only weapons and armour come with random suffixes.
+local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local function IsGear(itemID)
+  if not GetInstant then return true end
+  local ok, _, _, _, _, _, classID = pcall(GetInstant, itemID)
+  return not ok or classID == nil or classID == 2 or classID == 4
+end
+
 -- Offer any (name, itemID) pair seen in game; it's kept only if we track that name.
 function Items:Offer(name, itemID, source)
-  if name and itemID and trackedNames[name] and not staticIDs[name] then
+  if not name or not itemID then return false end
+  if trackedNames[name] then
+    if staticIDs[name] then return false end
     return self:Learn(name, itemID, source)
+  end
+  local base = self:BaseName(name)
+  if base and (staticIDs[base] == nil or staticIDs[base] == itemID) and IsGear(itemID) then
+    if ns.db and ns.db.suffixItems and not ns.db.suffixItems[itemID] then
+      ns.db.suffixItems[itemID] = true
+      ns:Log("I", ("%s has random suffixes (seen as %s): the AH is searched by name for it"):format(base, name))
+    end
+    if staticIDs[base] then return false end
+    return self:Learn(base, itemID, source)
   end
   return false
 end
@@ -100,11 +138,17 @@ end
 
 function Items:Build()
   for name, id in pairs(ns.Data.ItemIDs) do AddStatic(name, id) end
+  for name, id in pairs(ns.Data.BakedItemIDs or {}) do -- confirmed by the client in an earlier scan
+    if not staticIDs[name] then AddStatic(name, id) end
+  end
 
-  -- Writ items are known by ID; their required items and recipes are learned by name.
+  -- Writ items are known by ID, and so are the items they ask for (Data/Writs.lua).
+  local wanted = ns.Data.WritItemIDs or {}
   for _, writ in ipairs(ns.Data.Writs) do
     if writ.name then
       AddStatic(ns.Data.WRIT_PREFIX .. writ.name, writ.itemID)
+      local id = wanted[writ.itemID]
+      if id and not staticIDs[writ.name] then AddStatic(writ.name, id) end
     else
       nameByID[writ.itemID] = nil
     end
@@ -115,8 +159,19 @@ function Items:Build()
     for _, opt in ipairs(crate.options) do self:Track(opt.name) end
   end
 
-  for _, recipe in ipairs(ns.Data.Recipes) do
-    self:Track(ns.Data.RECIPE_PREFIX[recipe.prof] .. recipe.name)
+  -- Merchant's Favor recipes and what they make (enchants make no item)
+  local function Recipe(prof, name, fullName)
+    self:Track(fullName or (ns.Data.RECIPE_PREFIX[prof] .. name))
+    if not (prof == "Enchanting" and name:find("^Enchant ")) then self:Track(name) end
+  end
+  for _, recipe in ipairs(ns.Data.Recipes) do Recipe(recipe.prof, recipe.name) end
+  for prof, scan in pairs(ns.Data.RecipeVendorScan or {}) do
+    for _, it in ipairs(scan.items or {}) do
+      if it.name and it.fullName and it.name ~= it.fullName then Recipe(prof, it.name, it.fullName) end
+    end
+  end
+  for _, info in pairs(ns.Data.RecipeDetails or {}) do
+    if info.createdName then self:Track(info.createdName) end
   end
 end
 
@@ -177,10 +232,12 @@ end
 
 function Items:VerifyCandidates()
   local list = {}
-  for name, ids in pairs(ns.Data.ItemCandidates or {}) do
-    if not self:GetID(name) then
-      if type(ids) == "number" then ids = { ids } end
-      for _, id in ipairs(ids) do list[#list + 1] = { name = name, id = id } end
+  for _, source in ipairs({ ns.Data.ItemCandidates or {}, ns.Data.ApiItemCandidates or {} }) do
+    for name, ids in pairs(source) do
+      if not self:GetID(name) then
+        if type(ids) == "number" then ids = { ids } end
+        for _, id in ipairs(ids) do list[#list + 1] = { name = name, id = id } end
+      end
     end
   end
   if #list == 0 then return end
@@ -207,11 +264,25 @@ function Items:DiscoverRanges(force)
   local _, build = GetBuildInfo()
   local key = tostring(build) .. ":" .. tostring(ns.Data.ITEM_SCAN_VERSION or 1)
   if ns.db.itemScan == key and not force then return end
-  local ids = {}
-  for _, r in ipairs(ns.Data.ItemScanRanges or {}) do
-    for id = r[1], r[2] do
-      if not nameByID[id] then ids[#ids + 1] = id end
+  local ids, seen = {}, {}
+  local function Add(id)
+    if id and id > 0 and not seen[id] and not nameByID[id] then
+      seen[id] = true
+      ids[#ids + 1] = id
     end
+  end
+  for _, r in ipairs(ns.Data.ItemScanRanges or {}) do
+    for id = r[1], r[2] do Add(id) end
+  end
+  -- what a Merchant's Favor recipe makes sits right next to the recipe item
+  local function Near(scan)
+    for _, it in ipairs(scan and scan.items or {}) do
+      if it.itemID then for d = -4, 4 do Add(it.itemID + d) end end
+    end
+  end
+  for _, scan in pairs(ns.Data.RecipeVendorScan or {}) do Near(scan) end
+  for _, profs in pairs(ns.db.vendors or {}) do
+    for _, scan in pairs(profs) do Near(scan) end
   end
   local learned = 0
   local duration = Spread(ids, 5, function(id)

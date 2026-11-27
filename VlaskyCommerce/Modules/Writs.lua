@@ -45,6 +45,7 @@ end
 -- Quest ID from the writ's item ID (see Data/Writs.lua); confirmed by title in VerifyQuestIDs.
 local function DerivedQuestID(itemID)
   local D = ns.Data
+  if D.WRIT_QUEST_IDS and D.WRIT_QUEST_IDS[itemID] then return D.WRIT_QUEST_IDS[itemID] end
   if D.WRIT_QUEST_OFFSET and itemID >= D.WRIT_ITEM_FIRST and itemID <= D.WRIT_ITEM_LAST then
     return itemID - D.WRIT_QUEST_OFFSET
   end

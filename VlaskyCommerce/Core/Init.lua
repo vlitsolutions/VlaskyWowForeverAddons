@@ -3,7 +3,7 @@ local ADDON, ns = ...
 
 ns.name = ADDON
 ns.title = "Vlasky Commerce"
-ns.BUILD = "0.1.3" -- code version; the .toc's Version is only re-read after a client restart
+ns.BUILD = "0.1.4" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
 
@@ -205,7 +205,6 @@ local GLOBAL_DEFAULTS = {
   window = {},
   settings = {
     includeBank = true,        -- count bank items for crate materials
-    includeRecipeCost = true,  -- add the recipe price to writ costs when the recipe isn't known
     includeWritCost = true,    -- add the writ price to writ costs when you don't own the writ
     debug = false,
   },
@@ -218,7 +217,10 @@ local GLOBAL_DEFAULTS = {
   prices = {},       -- [houseKey][itemID] = price record (see Pricing.lua)
   lastFullScan = {}, -- [houseKey] = time()
   factionIDs = {},   -- [side] = factionID found on this client
-  recipeKnown = {},  -- [characterKey][recipeItemID] = true (from tooltips)
+  recipeKnown = {},  -- [characterKey][recipeItemID or "Profession:Recipe"] = true
+  recipeInfo = {},   -- ["Profession:Recipe"] = { created, createdName, count, reagents = { {id, name, n} }, src, t }
+  suffixItems = {},  -- [itemID] = true: gear with random "of the ..." suffixes (searched by name)
+  itemKind = {},     -- [itemID] = "item" (bought per auction) | "commodity" (bought per unit), from AH searches
 }
 
 local CHAR_DEFAULTS = {

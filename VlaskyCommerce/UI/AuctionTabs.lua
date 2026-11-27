@@ -90,7 +90,7 @@ local function AgeText(t)
   return U.Color(color, U.Ago(t))
 end
 
-local NOTE = "Click a row to buy what it needs (prices are searched again first). Prices are a snapshot: red = older than a day, * = fewer listed than you need."
+local NOTE = "Click a row to buy what it needs (prices are searched again first). Shift-click an item to search it in Blizzard's Buy tab. Red = prices older than a day, * = fewer listed than you need."
 
 ---------------------------------------------------------------------------
 -- Craftsman panel
@@ -99,14 +99,13 @@ local Craftsman = { id = "craftsman", title = "Craftsman" }
 
 local CRAFTSMAN_COLUMNS = {
   { key = "status", title = "", width = 24, align = "CENTER" },
-  { key = "name", title = "Order", width = 190 },
-  { key = "zone", title = "Turn-in zone", width = 120 },
-  { key = "rep", title = "Rep", width = 42, align = "RIGHT" },
-  { key = "writ", title = "Writ", width = 70, align = "RIGHT", tooltip = "Cheapest listing of the writ itself (blank if you carry one)." },
-  { key = "item", title = "Item", width = 78, align = "RIGHT", tooltip = "Cheapest way to buy the crafted item(s) you're missing." },
-  { key = "recipe", title = "Recipe", width = 70, align = "RIGHT", tooltip = "Cheapest recipe listing, or 'known'." },
-  { key = "total", title = "You pay", width = 78, align = "RIGHT", tooltip = "Writ (if not carried) + missing items + recipe (if not known)." },
-  { key = "rpg", title = "Rep/g", width = 46, align = "RIGHT", tooltip = "Reputation per gold spent." },
+  { key = "name", title = "Order", width = 172 },
+  { key = "zone", title = "Turn-in zone", width = 110 },
+  { key = "rep", title = "Rep", width = 38, align = "RIGHT" },
+  { key = "writ", title = "Writ", width = 100, align = "RIGHT", money = true, tooltip = "Cheapest single listing of the writ (blank if you carry one)." },
+  { key = "item", title = "Item", width = 100, align = "RIGHT", money = true, tooltip = "Cheapest way to buy the crafted item(s) you're missing. Gear with random suffixes (of the Bear...) counts the cheapest suffix." },
+  { key = "total", title = "You pay", width = 86, align = "RIGHT", money = true, tooltip = "Writ (if not carried) + missing items." },
+  { key = "rpg", title = "Rep/g", width = 42, align = "RIGHT", tooltip = "Reputation per gold spent." },
   { key = "age", title = "Prices", width = 0, align = "RIGHT" },
 }
 
@@ -149,7 +148,6 @@ function Craftsman:RefreshIDs()
     local c = ns.Pricing:WritCost(writ)
     if not c.carried then Add(writ.itemID) end
     if c.missingQty > 0 then Add(c.itemID) end
-    if c.recipeID and not c.recipeKnown then Add(c.recipeID) end
     if #ids >= 120 then break end
   end
   return ids
@@ -161,35 +159,53 @@ local function CraftsmanRow(writ)
   local c = P:WritCost(writ)
   local status, statusSort = V.Status(writ)
   local rep, repValue = V.Rep(writ)
-  local writText = U.IconText(writ.itemID, 14) .. " " .. (c.carried and U.Color(U.COLOR.green, "in bags") or P:Format(c.writPrice, c.writAge))
-  local itemText
-  if not c.itemID then itemText = U.Color(U.COLOR.dim, "ID not found yet")
-  elseif c.missingQty == 0 then itemText = U.IconText(c.itemID, 14) .. " " .. U.Color(U.COLOR.green, "have it")
-  else itemText = U.IconText(c.itemID, 14) .. " " .. P:Format(c.itemMissing, c.itemAge, c.itemEnough) end
-  local recipeText = ""
-  if c.recipeID then
-    recipeText = U.IconText(c.recipeID, 14) .. " " .. (c.recipeKnown and U.Color(U.COLOR.green, "known") or P:Format(c.recipePrice, c.recipeAge))
+  local money = {}
+  -- each price cell: the item's icon on the left, the money in aligned gold/silver/copper slots
+  local writText = U.IconText(writ.itemID, 14)
+  if c.carried then
+    writText = writText .. " " .. U.Color(U.COLOR.green, "in bags")
+  elseif c.writPrice then
+    money.writ = P:Cell(c.writPrice, c.writAge, c.writEnough)
+  else
+    writText = writText .. " " .. P:Format(nil, c.writAge)
   end
-  local totalText = c.complete and U.Money(c.total) or (c.total > 0 and (U.Money(c.total) .. U.Color(U.COLOR.gray, "+?")) or U.Color(U.COLOR.dim, "?"))
+  local itemText
+  if not c.itemID then
+    itemText = U.Color(U.COLOR.dim, "ID not found yet")
+  elseif c.missingQty == 0 then
+    itemText = U.IconText(c.itemID, 14) .. " " .. U.Color(U.COLOR.green, "have it")
+  else
+    itemText = U.IconText(c.itemID, 14)
+    if c.itemMissing then money.item = P:Cell(c.itemMissing, c.itemAge, c.itemEnough) else itemText = itemText .. " " .. P:Format(nil, c.itemAge) end
+  end
+  local totalText = ""
+  if c.total > 0 then
+    money.total = P:Cell(c.total, c.oldest, nil, (not c.complete) and "+" or nil)
+  elseif c.complete then
+    totalText = U.Color(U.COLOR.green, "nothing")
+  else
+    totalText = U.Color(U.COLOR.dim, "?")
+  end
   return {
     icon = U.ItemIcon(writ.itemID),
+    dim = ns.Writs:IsDoneToday(writ), -- delivered today: greyed out until the daily reset
+    money = money,
     cells = {
       status = status, name = V.Name(writ), zone = writ.zone or U.Color(U.COLOR.dim, "?"), rep = rep,
-      writ = writText, item = itemText, recipe = recipeText, total = totalText,
+      writ = writText, item = itemText, total = totalText,
       rpg = c.repPerGold and ("%.0f"):format(c.repPerGold) or "", age = AgeText(c.oldest),
     },
     sort = {
       status = statusSort, name = writ.name or "~", zone = writ.zone or "~", rep = repValue,
       writ = c.carried and 0 or (c.writPrice or math.huge), item = c.missingQty == 0 and 0 or (c.itemMissing or math.huge),
-      recipe = c.recipeKnown and 0 or (c.recipePrice or math.huge), total = c.complete and c.total or math.huge,
-      rpg = c.complete and c.repPerGold or -1, age = c.oldest or 0,
+      total = c.complete and c.total or math.huge, rpg = c.complete and c.repPerGold or -1, age = c.oldest or 0,
     },
     tiebreak = writ.name or tostring(writ.itemID),
-    items = { writ = writ.itemID, item = c.itemID, recipe = c.recipeID },
+    items = { name = writ.itemID, writ = writ.itemID, item = c.itemID },
     onEnter = function(frame) V.Tooltip(frame, writ) end,
     onLeave = function() GameTooltip:Hide() end,
-    onClick = function(frame)
-      if IsShiftKeyDown() or IsControlKeyDown() then V.Click(frame, writ) else AT.BuyDialog:Open("writ", writ) end
+    onClick = function(frame, _, _, itemID)
+      if IsShiftKeyDown() or IsControlKeyDown() then V.Click(frame, writ, itemID) else AT.BuyDialog:Open("writ", writ) end
     end,
   }
 end
@@ -219,15 +235,15 @@ end
 local Waylaid = { id = "waylaid", title = "Waylaid" }
 
 local WAYLAID_COLUMNS = {
-  { key = "status", title = "", width = 34, align = "CENTER" },
-  { key = "name", title = "Crate", width = 160 },
-  { key = "favor", title = "Favor", width = 42, align = "RIGHT" },
-  { key = "coin", title = "Coin", width = 48, align = "RIGHT" },
-  { key = "crate", title = "Crate", width = 68, align = "RIGHT", tooltip = "Cheapest listing of this crate type (blank if you carry one)." },
-  { key = "bundle", title = "Cheapest bundle", width = 150, tooltip = "The bundle that costs least to finish, counting what you have." },
-  { key = "bundleCost", title = "Bundle", width = 70, align = "RIGHT" },
-  { key = "total", title = "Total", width = 72, align = "RIGHT", tooltip = "Crate (if not carried) + cheapest bundle." },
-  { key = "perFavor", title = "Per Favor", width = 62, align = "RIGHT" },
+  { key = "status", title = "", width = 28, align = "CENTER" },
+  { key = "name", title = "Crate", width = 132 },
+  { key = "favor", title = "Favor", width = 46, align = "RIGHT", tooltip = "Merchant's Favor for the sealed crate." },
+  { key = "coin", title = "Coin", width = 70, align = "RIGHT", money = true },
+  { key = "crate", title = "Crate", width = 98, align = "RIGHT", money = true, tooltip = "Cheapest listing of this crate type (blank if you carry one)." },
+  { key = "bundle", title = "Cheapest bundle", width = 110, tooltip = "The bundle that costs least to finish, counting what you have." },
+  { key = "bundleCost", title = "Bundle", width = 82, align = "RIGHT", money = true },
+  { key = "total", title = "Total", width = 84, align = "RIGHT", money = true, tooltip = "Crate (if not carried) + cheapest bundle." },
+  { key = "perFavor", title = "Per Favor", width = 80, align = "RIGHT", money = true, tooltip = "Total divided by the crate's Merchant's Favor." },
   { key = "age", title = "Prices", width = 0, align = "RIGHT" },
 }
 
@@ -270,7 +286,15 @@ local function WaylaidRow(crate, st)
   local cost = ns.Crates:Cost(crate, st)
   local status, statusSort = CV.Status(st)
   local carried = st.unfilled > 0 or st.sealed > 0
-  local crateText = (cost.crateID and (U.IconText(cost.crateID, 14) .. " ") or "") .. (carried and U.Color(U.COLOR.green, "in bags") or P:Format(cost.cratePrice, cost.age))
+  local money = { coin = { crate.silver } }
+  local crateText = cost.crateID and U.IconText(cost.crateID, 14) or ""
+  if carried then
+    crateText = crateText .. " " .. U.Color(U.COLOR.green, "in bags")
+  elseif cost.cratePrice then
+    money.crate = P:Cell(cost.cratePrice, cost.age)
+  else
+    crateText = crateText .. " " .. P:Format(nil, cost.age)
+  end
   local i = cost.cheapestMissingIndex
   local bundleText, bundleCost, oldest = U.Color(U.COLOR.dim, "scan the AH"), nil, nil
   if st.state == "full" or st.state == "sealed" then
@@ -293,14 +317,24 @@ local function WaylaidRow(crate, st)
   end
   local rec = cost.crateID and P:Get(cost.crateID)
   if not carried and rec and rec.t and (not oldest or rec.t < oldest) then oldest = rec.t end
+  local bundleCostText = ""
+  if bundleCost == 0 then
+    bundleCostText = U.Color(U.COLOR.green, "have it")
+  elseif bundleCost then
+    money.bundleCost = P:Cell(bundleCost, oldest, i and cost.options[i].enough)
+  end
+  if total and total > 0 then
+    money.total = P:Cell(total, oldest)
+    money.perFavor = P:Cell(total / crate.favor, oldest)
+  end
   return {
     icon = CV.Icon(crate),
+    money = money,
     cells = {
-      status = status, name = CV.Name(crate), favor = CV.Favor(crate), coin = U.Money(crate.silver),
-      crate = crateText, bundle = bundleText,
-      bundleCost = bundleCost and (bundleCost == 0 and U.Color(U.COLOR.green, "0") or P:Format(bundleCost, oldest, i and cost.options[i].enough)) or "",
-      total = total and U.Money(total) or U.Color(U.COLOR.dim, "?"),
-      perFavor = total and U.Money(total / crate.favor) or "",
+      status = status, name = CV.Name(crate), favor = CV.Favor(crate), coin = "",
+      crate = crateText, bundle = bundleText, bundleCost = bundleCostText,
+      total = total and (total == 0 and U.Color(U.COLOR.green, "nothing") or "") or U.Color(U.COLOR.dim, "?"),
+      perFavor = "",
       age = AgeText(oldest),
     },
     sort = {
@@ -313,10 +347,10 @@ local function WaylaidRow(crate, st)
     items = { name = cost.crateID, crate = cost.crateID, bundle = i and st.options[i].itemID or (st.bestIndex and st.options[st.bestIndex].itemID) },
     onEnter = function(frame) CV.Tooltip(frame, crate) end,
     onLeave = function() GameTooltip:Hide() end,
-    onClick = function()
-      local id = ns.Items:GetID(crate.name)
+    onClick = function(_, _, _, itemID)
       if IsShiftKeyDown() then
-        if id then W.LinkInChat(id) end
+        local id = itemID or ns.Items:GetID(crate.name)
+        if id then W.ShiftClickItem(id) end
       else
         AT.BuyDialog:Open("crate", crate)
       end
@@ -463,6 +497,34 @@ local function BlizzardViews(show)
     if not ok then ns:Log("W", "couldn't hide the AH view: " .. tostring(err)) end
     if PanelTemplates_SetTab then pcall(PanelTemplates_SetTab, host, 0) end -- no Blizzard tab looks selected
   end
+end
+
+-- Shift-click on an item in our tabs: back to Blizzard's Buy view, searching that name (as a
+-- shift-click on an item in your bags does).
+function AT:SearchFor(name)
+  if not (name and integrated and host == AuctionHouseFrame and host:IsShown() and host.SetSearchText) then return false end
+  local buyMode = AuctionHouseFrameDisplayMode and AuctionHouseFrameDisplayMode.Buy
+  local mode = host.GetDisplayMode and host:GetDisplayMode()
+  local inBuy = mode == buyMode or (AuctionHouseFrameDisplayMode and (mode == AuctionHouseFrameDisplayMode.ItemBuy or mode == AuctionHouseFrameDisplayMode.CommoditiesBuy))
+  if activeID or not inBuy then
+    local buyTab = host.BuyTab or _G.AuctionHouseFrameBuyTab
+    if buyTab and buyTab.Click then
+      buyTab:Click() -- Blizzard's own tab switch; our tab hook hides our panel
+    else
+      AT:Show(nil, true)
+      if buyMode then pcall(host.SetDisplayMode, host, buyMode) end
+    end
+  end
+  if activeID then AT:Show(nil) end
+  if not host:SetSearchText(name) then return false end
+  local bar = host.SearchBar
+  if bar and bar.SearchButton and bar.SearchButton.Click then
+    bar.SearchButton:Click()
+  elseif bar and bar.StartSearch then
+    bar:StartSearch()
+  end
+  ns:Log("AH", "searching the AH for " .. name)
+  return true
 end
 
 -- id = nil closes our panel. restore = put Blizzard's previous view back (our tab clicked again).
@@ -622,7 +684,7 @@ local BD = { parts = {} }
 AT.BuyDialog = BD
 local dlg
 
-local PART_LABEL = { writ = "Writ", item = "Item", recipe = "Recipe", crate = "Crate", bundle = "Bundle" }
+local PART_LABEL = { writ = "Writ", item = "Item", crate = "Crate", bundle = "Bundle" }
 
 local function Fresh(itemID)
   local rec = ns.Pricing:Get(itemID)
@@ -644,9 +706,6 @@ function BD:BuildParts()
       else
         note = "The crafted item's ID isn't known yet, so it can't be bought here."
       end
-    end
-    if c.recipeID and not c.recipeKnown then
-      parts[#parts + 1] = { key = "recipe", itemID = c.recipeID, qty = 1, name = U.ItemName(c.recipeID) or "Recipe" }
     end
   else
     local crate = self.obj
@@ -683,7 +742,7 @@ function BD:SearchAll()
   local ids = {}
   if self.kind == "writ" then
     local c = ns.Pricing:WritCost(self.obj)
-    ids = { self.obj.itemID, c.itemID, c.recipeID }
+    ids = { self.obj.itemID, c.missingQty > 0 and c.itemID or nil }
   else
     -- the crate first, then bundles cheapest-first (by the last known prices), so the ones that
     -- decide the price are fresh first even if another item is slow to answer

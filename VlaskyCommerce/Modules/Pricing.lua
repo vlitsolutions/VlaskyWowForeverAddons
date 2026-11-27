@@ -1,5 +1,7 @@
--- Price memory per auction house. A record keeps the cheapest listings as a price ladder so the
--- cost of N units can be worked out the way the AH sells commodities (cheapest units first).
+-- Price memory per auction house. A record keeps the cheapest listings two ways:
+--   ladder   - unit prices, for commodities, which the AH sells per unit (cheapest units first)
+--   auctions - whole listings { buyout, qty }, for items, which the AH sells per auction: one
+--              writ costs the cheapest single listing, not 1/32 of a stack of 32.
 -- Prices are a snapshot: listings sell or change, so every value carries its scan time.
 local _, ns = ...
 local U = ns.U
@@ -10,6 +12,7 @@ ns.Pricing = Pricing
 local MAX_LADDER_UNITS = 2000 -- enough for any bundle or writ (e.g. 200 Crafted Solid Shot)
 local STALE_AFTER = 2 * 3600
 local OLD_AFTER = 24 * 3600
+local MAX_AUCTIONS = 12 -- whole listings kept per item, cheapest first
 
 local function House()
   local key = U.HouseKey()
@@ -21,7 +24,8 @@ local function House()
   return prices, key
 end
 
--- listings: array of { unit = copper per item, qty = n }. Bid-only listings must be filtered out.
+-- listings: array of { unit = copper per item, qty = n, buyout = copper for the whole listing }.
+-- Bid-only listings must be filtered out.
 function Pricing:Store(itemID, listings, source)
   if not itemID then return end
   table.sort(listings, function(a, b) return a.unit < b.unit end)
@@ -39,17 +43,79 @@ function Pricing:Store(itemID, listings, source)
       units = units + l.qty
     end
   end
+  -- the cheapest whole listings, for items bought per auction
+  local whole = {}
+  for _, l in ipairs(listings) do
+    whole[#whole + 1] = { l.buyout or math.floor(l.unit * l.qty + 0.5), l.qty }
+  end
+  table.sort(whole, function(a, b)
+    if a[1] ~= b[1] then return a[1] < b[1] end
+    return a[2] > b[2]
+  end)
+  for i = #whole, MAX_AUCTIONS + 1, -1 do whole[i] = nil end
   local prices = House()
   if #ladder == 0 then
     prices[itemID] = { t = U.Now(), src = source, total = 0 } -- seen as "none listed"
   else
-    prices[itemID] = { t = U.Now(), src = source, total = total, min = ladder[1], ladder = ladder }
+    prices[itemID] = { t = U.Now(), src = source, total = total, min = ladder[1], ladder = ladder, auctions = whole }
   end
 end
 
 function Pricing:Get(itemID)
   if not itemID or not ns.db then return nil end
   return (House())[itemID]
+end
+
+-- "item" (sold per auction) or "commodity" (sold per unit). Learned from AH searches; writs and
+-- gear are items; anything else counts as a commodity until a search says otherwise.
+local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+function Pricing:Kind(itemID)
+  if not itemID then return nil end
+  local known = ns.db and ns.db.itemKind[itemID]
+  if known then return known end
+  local D = ns.Data
+  if D.WRIT_ITEM_FIRST and itemID >= D.WRIT_ITEM_FIRST and itemID <= D.WRIT_ITEM_LAST then return "item" end
+  if GetInstant then
+    local ok, _, _, _, _, _, classID = pcall(GetInstant, itemID)
+    if ok and (classID == 2 or classID == 4) then return "item" end -- weapons, armor
+  end
+  return "commodity"
+end
+
+function Pricing:SetKind(itemID, kind)
+  if itemID and ns.db and ns.db.itemKind[itemID] ~= kind then ns.db.itemKind[itemID] = kind end
+end
+
+-- Cheapest set of whole listings with at least `need` units (each listing bought once).
+-- list: array of { buyout, qty } (or { buyout = , qty = }). Returns cost, enough, picks (indexes).
+function Pricing:CheapestCover(list, need)
+  need = math.max(1, need or 1)
+  local n = #list
+  if n == 0 then return nil, false, {} end
+  local function B(a) return a.buyout or a[1] end
+  local function Q(a) return a.qty or a[2] or 1 end
+  local INF = math.huge
+  local cost, pick = { [0] = 0 }, { [0] = {} }
+  for q = 1, need do cost[q] = INF end
+  for i = 1, n do
+    local a = list[i]
+    for q = need, 1, -1 do -- 0/1 knapsack, "at least q units"
+      local from = math.max(0, q - Q(a))
+      if cost[from] ~= INF and cost[from] + B(a) < cost[q] then
+        cost[q] = cost[from] + B(a)
+        local p = {}
+        for k, v in ipairs(pick[from]) do p[k] = v end
+        p[#p + 1] = i
+        pick[q] = p
+      end
+    end
+  end
+  if cost[need] == INF then -- fewer units listed than needed: everything there is
+    local all, picks = 0, {}
+    for i = 1, n do all = all + B(list[i]); picks[i] = i end
+    return all, false, picks
+  end
+  return cost[need], true, pick[need]
 end
 
 -- Cost to buy qty units: copper, enough (false if fewer were listed), scan time.
@@ -59,6 +125,17 @@ function Pricing:Cost(itemID, qty)
   if not rec then return nil end
   qty = qty or 1
   if not rec.ladder then return nil, false, rec.t end
+  if rec.auctions and #rec.auctions > 0 and self:Kind(itemID) == "item" then
+    local cost, enough = self:CheapestCover(rec.auctions, qty)
+    if not enough and rec.total and rec.total >= qty then
+      -- more were listed than we kept: the rest at the dearest unit price we know
+      local last = rec.auctions[#rec.auctions]
+      local have = 0
+      for _, a in ipairs(rec.auctions) do have = have + (a[2] or 1) end
+      return cost + math.max(0, qty - have) * math.ceil(last[1] / math.max(1, last[2] or 1)), true, rec.t
+    end
+    return cost, enough, rec.t
+  end
   local left, cost, i = qty, 0, 1
   local ladder = rec.ladder
   while left > 0 and i < #ladder do
@@ -87,6 +164,14 @@ function Pricing:Freshness(t)
   return "fresh"
 end
 
+-- A money table cell (see W.Table): coloured by the price's age; * = fewer listed than needed.
+function Pricing:Cell(copper, t, enough, mark)
+  if copper == nil then return nil end
+  local fresh = self:Freshness(t)
+  local color = fresh == "old" and U.COLOR.red or (fresh == "stale" and U.COLOR.gray or U.COLOR.white)
+  return { copper, color = color, mark = (enough == false) and "*" or mark }
+end
+
 -- Money text coloured by age; "?" if unknown, "none" if not listed.
 function Pricing:Format(copper, t, enough)
   if copper == nil then
@@ -104,7 +189,7 @@ end
 -- What a writ still costs you on the AH:
 --   writ   - the writ itself, if you don't carry one (setting: includeWritCost)
 --   item   - the crafted item(s) you're missing
---   recipe - the recipe, if this character doesn't know it (setting: includeRecipeCost)
+-- The recipe is shown for information only (known / its AH price); it isn't part of the cost.
 function Pricing:WritCost(writ)
   local settings = ns.db.settings
   local out = {}
@@ -136,10 +221,6 @@ function Pricing:WritCost(writ)
   end
   if out.missingQty > 0 then
     if out.itemMissing then total = total + out.itemMissing; Use(out.itemAge) else complete = false end
-  end
-  if settings.includeRecipeCost and recipeID and not out.recipeKnown and out.recipePrice then
-    total = total + out.recipePrice
-    Use(out.recipeAge)
   end
   out.total, out.complete = total, complete
   local rep = ns.Writs:GetRep(writ)

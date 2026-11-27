@@ -64,6 +64,37 @@ function U.Money(copper, plain)
   return negative and ("-" .. text) or text
 end
 
+U.MONEY_ICON = { g = GOLD_ICON, s = SILVER_ICON, c = COPPER_ICON }
+
+-- The parts U.Money shows: gold, silver, copper (nil = not shown), negative.
+function U.MoneyParts(copper)
+  copper = math.floor((copper or 0) + 0.5)
+  local negative = copper < 0
+  if negative then copper = -copper end
+  local g = math.floor(copper / 10000)
+  local s = math.floor((copper % 10000) / 100)
+  local c = copper % 100
+  if g > 0 then return g, (s > 0 and s or nil), nil, negative end
+  if s > 0 then return nil, s, (c > 0 and c or nil), negative end
+  return nil, nil, c, negative
+end
+
+-- Merchant's Favor: the currency's own icon after an amount ("45 [icon]").
+local favorIcon
+function U.FavorIcon(size)
+  if not favorIcon and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
+    local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, ns.Data.MERCHANTS_FAVOR_CURRENCY or 3402)
+    if ok and info and info.iconFileID and not U.IsSecret(info.iconFileID) then favorIcon = info.iconFileID end
+  end
+  size = size or 12
+  return ("|T%s:%d:%d:0:0|t"):format(tostring(favorIcon or "Interface\\Icons\\INV_Misc_Coin_02"), size, size)
+end
+
+function U.Favor(amount, size)
+  if amount == nil then return "" end
+  return U.Commas(amount) .. " " .. U.FavorIcon(size)
+end
+
 ---------------------------------------------------------------------------
 -- Numbers & strings
 ---------------------------------------------------------------------------

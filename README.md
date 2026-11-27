@@ -32,16 +32,18 @@ The addon code runs outside the game in real Lua 5.1 (through `lupa`), against a
 pip install lupa
 python3 tools/test/run_tests.py       # scenario tests: Alliance and Horde, with and without Blizzard templates
 python3 tools/test/globals_check.py   # every global read or written, taken from Lua 5.1 bytecode
+python3 tools/test/test_tools.py      # the data build scripts below, on fixtures (no WoW, no network)
 ```
 
 **`run_tests.py`** loads the files in `.toc` order, like the client does. It covers:
 - data counts, filters and grouping;
 - bag scanning and crate states;
 - turn-in, reputation and coin-pouch learning;
-- price ladders;
-- the AH full scan and targeted searches, including timeouts and retries;
-- vendor scans;
-- a smoke test of every window tab, the AH tabs and the minimap tooltip.
+- price ladders and whole-listing costs (one writ = the cheapest single listing);
+- the AH full scan and targeted searches, including timeouts, retries and random-suffix gear (name searches);
+- vendor scans, recipe tooltips, recipe schematics and the profession window;
+- money columns, greyed-out rows and expandable reagent rows;
+- a smoke test of every window tab, the AH tabs (including shift-click search) and the minimap tooltip.
 
 It fails on any global the addon leaks.
 
@@ -59,6 +61,28 @@ python3 tools/read_log.py ... --errors   # only errors and warnings
 python3 tools/read_log.py ... --last 300
 ```
 
+## Building data in, once per WoW patch
+
+Some data is the same for every player and only changes with a patch: the recipe vendors' lists, what each recipe makes and its reagents, the item IDs of Forever's new items. Instead of every player gathering it in game, one character gathers it once and it's built into the addon:
+
+1. In game, with the addon installed: open each profession's recipe vendor at the supply camp, log in once more (the addon reads every recipe's tooltip after login), open your profession windows if you have them, then `/vcomm save`.
+2. Build it in:
+
+   ```
+   python3 tools/bake_saved_data.py "<WoW>/_forever_/WTF/Account/<account>/SavedVariables/VlaskyCommerce.lua"
+   ```
+
+   It rewrites only the generated blocks (between `BEGIN GENERATED` / `END GENERATED`) in `VlaskyCommerce/Data/Recipes.lua` and `Data/Items.lua`.
+
+**Blizzard's Game Data API** (`tools/build_data.py`) is the other way to build data, if WoW: Forever's items are in it. It needs your own free API client (develop.battle.net) in `BLIZZARD_CLIENT_ID` / `BLIZZARD_CLIENT_SECRET`:
+
+```
+python3 tools/build_data.py --probe                       # which namespace, if any, has Forever's items
+python3 tools/build_data.py --namespace <ns> --write      # recipes, what they make, reagents -> Data/Recipes.lua
+```
+
+It sends one request per recipe and one name search per made item, at most 10 a second. It never crawls ID ranges: the item search stops at 1,000 results, and the forum workaround for that isn't something Blizzard has said is fine. In game, item IDs from either script are still checked against the client's item names.
+
 ## Layout
 
 ```
@@ -68,6 +92,8 @@ VlaskyCommerce/
   Data/      seed data: factions, items, writs, crates, recipes
   Modules/   inventory, reputation, writs, crates, vendor scan, pricing, AH scanner
   UI/        widgets, main window and tabs, minimap button, AH tabs
-tools/read_log.py   print an addon's log from its SavedVariables file
-tools/test/         WoW API mock and test runners
+tools/read_log.py         print an addon's log from its SavedVariables file
+tools/bake_saved_data.py  build an in-game scan into the addon's data
+tools/build_data.py       look items up in Blizzard's Game Data API (needs your own API client)
+tools/test/               WoW API mock and test runners
 ```

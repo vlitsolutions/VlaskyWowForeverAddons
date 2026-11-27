@@ -54,20 +54,22 @@ All 150 writs: 45 Journeyman (75 rep), 60 Expert (125 rep) and 45 Artisan (200 r
 - writs in bags;
 - what's left to buy on the AH.
 
-Status icons: ✓ means delivered today, `!` means ready in your bags, and the hourglass means it's in your bags but already delivered today, so it waits for the reset.
+Status icons: ✓ means delivered today, `!` means ready in your bags, and the hourglass means it's in your bags but already delivered today, so it waits for the reset. **Writs delivered today are greyed out** (here and in the AH Craftsman tab) until the daily reset; they keep their place in the list.
 
 "Delivered today" comes from the game's own daily-quest flags, so it also covers writs you turned in before installing the addon, or on a day it wasn't running. Each writ's quest ID follows from its item ID (quest = item − 169,800). The addon checks each one against the quest's name in game and logs any that don't match.
 
-Shift-click a row to link the writ in chat; Ctrl-click links the crafted item.
+**Shift-click** works like shift-clicking an item in your bags: the item under the cursor (or the writ) goes into the chat line you're typing, or, with the auction house open, into its search: Blizzard's Buy tab opens and searches that name. Ctrl-click links the crafted item.
 
-Hovering an **item cell** (the crafted item, a recipe, a writ or crate price, a bundle) shows that item's own game tooltip. Hovering anywhere else in the row shows the addon's summary. Prices use gold, silver and copper coin icons.
+Hovering an **item cell** (the crafted item, a writ or crate price, a bundle, what a recipe makes, a reagent) shows that item's own game tooltip. Hovering anywhere else in the row shows the addon's summary.
+
+**Money columns line up:** gold, silver and copper each have their own slot, so "1g 20s", "45s 10c" and "3s" sit unit under unit. Grey = old prices, red = older than a day, `*` = fewer listed than you need, `+` = part of it isn't priced.
 
 ### Waylaid Crates
 
 All 30 crate types, grouped by tier, with filters for tier, goods, "Only crates I carry" and "Only bundles I can fill". Crate names show their **item quality colour** (white crates pay less than green ones), and sorting on the Crate column orders by quality, then Favor. Each tier header totals the Favor and what filling every crate would cost.
 
 **Columns:**
-- Favor and coin per crate;
+- Favor (with the Merchant's Favor icon) and coin per crate;
 - unfilled crates in your bags;
 - each bundle option with its item icon, coloured by what you own;
 - the cheapest way to finish a bundle on the AH.
@@ -81,13 +83,20 @@ Partly filled crates count the progress already inside them.
 
 ### Recipes
 
-Every Merchant's Favor recipe by profession, grouped by the reputation it needs.
+Every Merchant's Favor recipe of the seven profession vendors (330 items, 312 recipes).
 
-- Columns: skill, the crafted item's required level, Favor cost, required standing.
-- Status: known, buyable now, or locked.
-- Filters: "Only what I can buy now" and "Hide known".
+- **Columns:** the recipe, what it **creates** (icon and name; hover for the item's tooltip), profession, skill, the made item's level, Favor cost, the standing it needs, and **Mats**: the reagents for one craft at AH prices.
+- **Reagents:** click a recipe and its reagents open under it: each with its icon, what one craft needs and what you have (bags and bank), and its AH price. Hover a reagent for its tooltip; "Show all reagents" opens them all.
+- **Group by** reputation gate, **skill** (Apprentice 1-75, Journeyman 75-150, Expert 150-225, Artisan 225-300) or **item slot** (Head, Neck, Feet... and Potion, Elixir, Bag... for things you don't wear; enchants on their own). Headers count the recipes, how many you know and the Favor for the rest.
+- Status: known, buyable now, or locked. Filters: "Can buy now" and "Hide known"; search matches the recipe or what it makes.
 
-The list starts from guide data. When you open a profession vendor at the camp, its real list (costs, gates, already-known recipes) replaces the guide data for that profession.
+**Where the data comes from** (no vendor visit needed):
+- **The recipe lists** are built in from a scan of all seven vendors (costs, skill, item IDs). Opening a vendor yourself replaces them with your own scan.
+- **What each recipe makes and its reagents**, best first:
+  - your **profession window**: exact item IDs for every recipe it lists, and which ones you know;
+  - the **recipe's spell**, read without opening anything, when the client gives it out;
+  - the **recipe's tooltip**, read by item ID after login (and whenever a recipe shows up in a tooltip): the made item's name and its "Requires A (2), B" line.
+- Reputation gates come from the vendor's tooltip where it shows one, else from the guide (shown in a softer colour in the "Needs" column).
 
 ## Auction House tabs
 
@@ -99,15 +108,16 @@ When the AH opens, two tabs appear in a column on the **right side** of the AH w
 - **Stop**: clears the search queue.
 
 **Craftsman** (same filters and grouping as the writs tab), per order:
-- the writ (if you don't carry one);
+- the writ (if you don't carry one): its cheapest **single** listing;
 - the missing crafted items;
-- the recipe (if you don't know it);
-- the total you'd pay;
+- the total you'd pay (the writ and the items; recipes aren't counted or bought);
 - **reputation per gold**, sorted best first;
 - the price age.
 
+Writs delivered today are greyed out.
+
 **Waylaid**, per crate:
-- Favor and coin;
+- Favor (with its icon) and coin;
 - the crate (if you don't carry one);
 - the cheapest bundle to finish, and its cost;
 - the total, and cost per Favor.
@@ -119,28 +129,32 @@ When the AH opens, two tabs appear in a column on the **right side** of the AH w
 - **Buy writ** / **Buy crate**;
 - **Buy item** / **Buy cheapest bundle**.
 
+The dialog never buys recipes.
+
 Each purchase works the way Blizzard's own buy frames do, one AH call per click:
 - **Stackable goods:** the AH quotes the current price, and **Confirm** buys at that price. If the quote is more than 50% above what the search showed, it's refused and cancelled. A smaller rise is shown before you confirm.
-- **Single listings** (gear, recipes): Confirm buys the cheapest listing by its auction ID.
+- **Listings sold whole** (writs, gear): Confirm buys the cheapest listing that covers what you need, by its auction ID. One writ means the cheapest single writ, not a stack of 32 that is cheaper per writ.
 
 "Buy all" then moves on part by part. Each one needs its own click ("Buy next"), because WoW requires a click for every AH purchase. Bought items arrive in your mailbox.
 
 **How prices are handled:**
 - **Prices are snapshots.** Every price shows its age. Prices older than 2 hours are marked stale and older than 24 hours old. Listings can sell before you get to them, so check before buying.
-- **Costs are listing ladders, not just the lowest price.** Buying 20 Silverleaf counts the cheapest 20 units listed. Rows say when not enough is listed.
+- **Costs follow how the AH sells.** Stackable goods sell per unit, so 20 Silverleaf costs the cheapest 20 units listed. Writs and gear sell per listing, so their cost is the cheapest set of whole listings that covers what you need. Rows say when not enough is listed.
+- **Gear with random suffixes** ("Wild Leather Helmet of the Monkey") has one AH entry per suffix. It's searched by name, the way Blizzard's search box does, and priced at its cheapest suffix. The full scan already counts every suffix.
 - **Items with no listings** show "none listed", and are not treated as free.
 - **Searches:**
   - They go one at a time, at most one every 0.7 s, and wait for the client's throttle.
   - A search that doesn't answer within 8 s is retried twice, then skipped.
   - The queue pauses while you're on Blizzard's tabs and is cleared when the AH closes.
 - **Manual mode:** if the client ever blocks automated searches, the addon switches to it and each **Refresh shown** click sends the next search.
+- A refresh ends with one log line (searches sent, waits for the AH throttle, retries), not a line per wait.
 
 ## Item tooltips
 
 Hovering a **Craftsman's Writ** anywhere (bags, the AH, chat links) adds:
 - rewards: reputation and average coin (your own average once you've turned some in);
 - the customer and zone, and whether it's delivered today, ready, or still needs the item;
-- the **cost to finish** from the last AH scan, with how long ago it was ("AH 3h ago"), then each part: the writ (if you don't carry it), the missing crafted items with the price each, and the recipe or "known";
+- the **cost to finish** from the last AH scan, with how long ago it was ("AH 3h ago"), then each part: the writ (if you don't carry it) and the missing crafted items with the price each. The recipe is shown as "known" or its AH price, marked "not counted";
 - reputation per gold.
 
 Hovering a **Waylaid Crate** adds its Favor and coin, then every bundle with what you have, the AH cost of the missing part and the price each, the cheapest way to finish and its cost per Favor. Sealed crates say who to hand them to; unread crates remind you to read the label.
@@ -154,17 +168,18 @@ It starts from guide data (Wowhead, Conquest Capped, method.gg, wow-professions.
 | A writ in your bags | Its quest ID (for "done today") |
 | Turning in a writ | Reputation gained, customer, zone, coin pouch |
 | Opening a coin pouch | Money from it, averaged per tier |
-| A profession vendor at the camp | Recipe list, Favor costs, reputation gates, known recipes |
+| A profession vendor at the camp | Recipe list, Favor costs, reputation gates, known recipes, what recipes make and need |
+| A profession window (yours or a linked one) | What each Merchant's Favor recipe makes and its reagents, by item ID; the recipes you know |
+| Login | Every recipe's tooltip, read by item ID: what it makes, its reagents, whether you know it |
 | An AH full scan, bags, vendors | Item IDs, matched by name |
 | Login | Candidate IDs for the crafted items and classic recipes (from the classic item database), each used only once the game reports the same name for it |
-| First login on a client build | Forever's new item-ID ranges are read once to find the typed and sealed crates |
+| First login on a client build | Forever's new item-ID ranges, and the IDs next to each recipe item, are read once to find crates and what recipes make |
+| A suffixed name ("... of the Owl") | That the item has random suffixes, so the AH is searched by name for it |
 | A writ quest in your quest log | Its turn-in zone, from the quest's map marker |
 
 Learned data is account-wide (`VlaskyCommerceDB`). Turn-ins and the pouch queue are per character (`VlaskyCommerceCharDB`).
 
-To get the most from it:
-1. Open each profession vendor at your camp once.
-2. Run a **Full scan** at the AH.
+To get the most from it, run a **Full scan** at the AH. Opening your profession windows once fills in exact reagent IDs for your professions.
 
 Name matching uses English item names, so other client languages will learn fewer item IDs.
 
@@ -177,6 +192,7 @@ Name matching uses English item names, so other client languages will learn fewe
 | `/vcomm rep` | Supply-faction standing and the faction ID found |
 | `/vcomm prices` | Stored prices for this AH and the last full scan time |
 | `/vcomm validate` | Check the built-in item IDs against item names |
+| `/vcomm tip <itemID>` | Write an item's tooltip lines to the log (to check how recipe tooltips read) |
 | `/vcomm minimap` | Show or hide the minimap button |
 | `/vcomm log` | How many lines the log has (`/vcomm log clear` empties it) |
 | `/vcomm diag` | Write a diagnostics report to the log |
@@ -203,7 +219,8 @@ World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\VlaskyCommerce.
   - If the guess is wrong, the addon searches the reputation list and the ID range.
   - `/vcomm rep` shows what it found.
 - **Artisan crates:** their Favor is not confirmed and shows `?`.
-- **Missing recipes:** a few are missing from the guide list (for example two 270-Favor Engineering recipes). They appear after you open the vendor.
+- **Reputation gates at the vendor:** the first vendor scan found no reputation line in the recipe tooltips, so the gates come from the guide for now. 0.1.4 logs two recipes' raw tooltip lines per vendor visit to check the wording.
+- **Recipe tooltips:** the reagents line is read in the classic "Requires A (2), B" form (and a "Reagents:" list). If Forever words it differently, the profession window and the recipe spells still give exact data; `/vcomm tip <itemID>` shows a tooltip's lines.
 - **Phoenix Pants:** the guide puts it in Alterac Mountains. A real turn-in updates the zone if that's wrong.
 - **Realm name:** Forever reports an empty realm name, so prices are stored per faction under "Forever-Alliance" / "Forever-Horde". Characters on different rulesets share those prices.
 - **Testing:** the offline tests (see the repository README) cover the logic, and the layout model behind the empty-table fix in 0.1.1. The UI still needs checking in game.

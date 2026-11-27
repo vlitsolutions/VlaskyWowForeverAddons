@@ -286,6 +286,11 @@ function Methods:GetScale() return 1 end
 
 -- text, visibility, scripts ------------------------------------------------------
 function Methods:SetText(t) self.__text = t == nil and "" or tostring(t) end
+function Methods:SetTextColor(r, g, b) self.__color = { r, g, b } end
+function Methods:GetTextColor() local c = self.__color or { 1, 1, 1 }; return c[1], c[2], c[3] end
+function Methods:SetAlpha(a) self.__alpha = a end
+function Methods:GetAlpha() return self.__alpha or 1 end
+function Methods:SetDesaturated(v) self.__desaturated = v and true or false end
 function Methods:GetText() return self.__text end
 function Methods:GetStringWidth() return #(self.__text or "") * 6 end
 function Methods:SetFontString(fs) self.__fs = fs end
@@ -350,6 +355,7 @@ function M.Click(frame, button)
   if s then s(frame, button or "LeftButton") end
   for _, h in ipairs(frame.__hooks.OnClick or {}) do h(frame, button or "LeftButton") end
 end
+function Methods:Click(button) M.Click(self, button) end -- Button:Click() runs its OnClick, as in the client
 function M.Script(frame, name, ...)
   local s = frame.__scripts[name]
   if s then s(frame, ...) end
@@ -466,7 +472,23 @@ function C_Item.GetItemNameByID(id)
 end
 function C_Item.GetItemInfo(id)
   local it = M.items[id]
-  if it and it.cached then return it.name, "|Hitem:" .. id .. "|h[" .. it.name .. "]|h", 1 end
+  if it and it.cached then return it.name, "|Hitem:" .. id .. "|h[" .. it.name .. "]|h", it.quality or 1, 1, it.minLevel or 0 end
+end
+-- instant info from the client's item database: id, type, subtype, equip slot, icon, class, subclass
+-- (by ID always; by name only for items the client has cached)
+function C_Item.GetItemInfoInstant(key)
+  local id = key
+  if type(key) == "string" then
+    id = nil
+    for iid, it in pairs(M.items) do if it.cached and it.name == key then id = iid break end end
+  end
+  local it = id and M.items[id]
+  if not it then return nil end
+  return id, it.itemType or "Miscellaneous", it.subType or "Junk", it.equipLoc or "", 134400 + (id % 10), it.classID or 15, it.subClassID or 0
+end
+function C_Item.GetItemSpell(id)
+  local it = M.items[id]
+  if it and it.spellID then return it.spellName or "Learning", it.spellID end
 end
 function C_Item.GetItemIconByID(id) return 134400 + (id % 10) end
 function C_Item.GetItemQualityByID(id) local it = M.items[id]; return it and it.quality or 1 end
@@ -511,15 +533,54 @@ function C_TooltipInfo.GetBagItem(bag, slot)
   for _, l in ipairs((s and s.tooltip) or {}) do lines[#lines + 1] = { leftText = l } end
   return { lines = lines }
 end
-function C_TooltipInfo.GetItemByID(id)
+local function Lines(list)
   local lines = {}
-  if M.knownRecipes and M.knownRecipes[id] then lines[1] = { leftText = "Already known" } end
-  return { lines = lines }
+  for _, l in ipairs(list or {}) do
+    if type(l) == "table" then lines[#lines + 1] = l else lines[#lines + 1] = { leftText = l } end
+  end
+  return lines
+end
+function C_TooltipInfo.GetItemByID(id)
+  local it = M.items[id]
+  local lines = Lines(it and it.tooltip)
+  if M.knownRecipes and M.knownRecipes[id] then table.insert(lines, 1, { leftText = "Already known" }) end
+  M.tooltipReads = (M.tooltipReads or 0) + 1
+  return { lines = lines, id = id }
 end
 function C_TooltipInfo.GetMerchantItem(i)
-  local lines = {}
-  for _, l in ipairs(M.merchant[i] and M.merchant[i].tooltip or {}) do lines[#lines + 1] = { leftText = l } end
-  return { lines = lines }
+  return { lines = Lines(M.merchant[i] and M.merchant[i].tooltip) }
+end
+
+-- profession window: M.tradeRecipes[recipeID] = { name, learned }, M.schematics[spellID] =
+-- { name, outputItemID, quantityMin, reagents = { {itemID, n} }, recipeType }
+M.tradeRecipes = {}
+M.schematics = {}
+M.tradeProfession = nil
+C_TradeSkillUI = {}
+function C_TradeSkillUI.IsTradeSkillReady() return true end
+function C_TradeSkillUI.IsTradeSkillLinked() return M.tradeLinked or false end
+function C_TradeSkillUI.IsTradeSkillGuild() return false end
+function C_TradeSkillUI.IsNPCCrafting() return false end
+function C_TradeSkillUI.GetBaseProfessionInfo() return { professionName = M.tradeProfession or "" } end
+function C_TradeSkillUI.GetAllRecipeIDs()
+  local ids = {}
+  for id in pairs(M.tradeRecipes) do ids[#ids + 1] = id end
+  table.sort(ids)
+  return ids
+end
+function C_TradeSkillUI.GetRecipeInfo(id)
+  local r = M.tradeRecipes[id]
+  return r and { recipeID = id, name = r.name, learned = r.learned or false }
+end
+function C_TradeSkillUI.GetRecipeSchematic(spellID, isRecraft)
+  local s = M.schematics[spellID]
+  if not s then return { recipeID = spellID, name = "", reagentSlotSchematics = {}, quantityMin = 1, quantityMax = 1 } end
+  local slots = {}
+  for i, r in ipairs(s.reagents or {}) do
+    slots[i] = { reagents = { { itemID = r[1] } }, reagentType = 1, quantityRequired = r[2], required = true }
+  end
+  return { recipeID = spellID, name = s.name, outputItemID = s.outputItemID, quantityMin = s.quantityMin or 1,
+           quantityMax = s.quantityMin or 1, reagentSlotSchematics = slots, recipeType = s.recipeType or 1 }
 end
 
 C_QuestLog = {}
@@ -561,7 +622,7 @@ function GetMerchantNumItems() return #M.merchant end
 C_MerchantFrame = {}
 function C_MerchantFrame.GetItemInfo(i)
   local m = M.merchant[i]
-  return m and { name = m.name, isPurchasable = true }
+  return m and { name = m.name, isPurchasable = true, isUsable = m.usable ~= false, spellID = m.spellID }
 end
 function GetMerchantItemLink(i) local m = M.merchant[i]; return m and ("|Hitem:" .. m.itemID .. "|h[" .. m.name .. "]|h") end
 function GetMerchantItemCostInfo(i) return M.merchant[i] and 1 or 0 end
@@ -580,21 +641,44 @@ function C_AuctionHouse.GetReplicateItemInfo(i)
   local name = a.hasAll ~= false and a.name or nil
   return name, nil, a.count, 1, true, 1, 0, 0, 0, a.buyout, 0, false, nil, nil, nil, 0, a.itemID, a.hasAll ~= false
 end
-function C_AuctionHouse.MakeItemKey(id) return { itemID = id } end
+function C_AuctionHouse.MakeItemKey(id, level, suffix) return { itemID = id, itemLevel = level or 0, itemSuffix = suffix or 0 } end
+-- results for one suffix of random-suffix gear: M.searchResults["<itemID>:<suffix>"]
+local function Results(key)
+  local sfx = key.itemSuffix or 0
+  if sfx ~= 0 then return M.searchResults[key.itemID .. ":" .. sfx] end
+  return M.searchResults[key.itemID]
+end
+-- name searches: M.browse[searchString] = { { itemID, suffix, minPrice, totalQuantity }, ... }
+M.browse = {}
+M.sentBrowses = {}
+M.browseResults = {}
+function C_AuctionHouse.SendBrowseQuery(query)
+  M.sentBrowses[#M.sentBrowses + 1] = query.searchString
+  C_Timer.After(0.3, function()
+    M.browseResults = {}
+    for _, r in ipairs(M.browse[query.searchString] or {}) do
+      M.browseResults[#M.browseResults + 1] = { itemKey = { itemID = r[1], itemLevel = 0, itemSuffix = r[2] or 0 }, minPrice = r[3], totalQuantity = r[4] or 1, containsOwnerItem = false }
+    end
+    M.FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  end)
+end
+function C_AuctionHouse.GetBrowseResults() return M.browseResults end
+function C_AuctionHouse.HasFullBrowseResults() return true end
+function C_AuctionHouse.RequestMoreBrowseResults() end
 function C_AuctionHouse.IsThrottledMessageSystemReady() return true end
 function C_AuctionHouse.SendSearchQuery(key)
   M.sentSearches[#M.sentSearches + 1] = key.itemID
-  local r = M.searchResults[key.itemID]
+  local r = Results(key)
   if r == false then return end -- no answer at all: the addon must time out and retry
   if r == nil then -- nothing listed: the AH answers with no results
-    r = { commodity = true, list = {} }
-    M.searchResults[key.itemID] = r
+    r = { commodity = not (M.items[key.itemID] and M.items[key.itemID].gear), list = {} }
+    if (key.itemSuffix or 0) == 0 then M.searchResults[key.itemID] = r end
   end
   C_Timer.After(0.3, function()
     if r.commodity then
       M.FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", key.itemID)
     else
-      M.FireEvent("ITEM_SEARCH_RESULTS_UPDATED", { itemID = key.itemID })
+      M.FireEvent("ITEM_SEARCH_RESULTS_UPDATED", { itemID = key.itemID, itemLevel = 0, itemSuffix = key.itemSuffix or 0 })
     end
   end)
 end
@@ -609,10 +693,10 @@ function C_AuctionHouse.GetCommoditySearchResultsQuantity(id)
   for _, e in ipairs(M.searchResults[id].list) do n = n + e[2] end
   return n
 end
-function C_AuctionHouse.GetNumItemSearchResults(key) local r = M.searchResults[key.itemID]; return r and #r.list or 0 end
+function C_AuctionHouse.GetNumItemSearchResults(key) local r = Results(key); return r and #r.list or 0 end
 function C_AuctionHouse.GetItemSearchResultInfo(key, i)
-  local e = M.searchResults[key.itemID].list[i]
-  return { buyoutAmount = e[1], quantity = e[2], auctionID = key.itemID * 10 + i }
+  local e = Results(key).list[i]
+  return { buyoutAmount = e[1], quantity = e[2], auctionID = key.itemID * 10 + i + (key.itemSuffix or 0) * 1000 }
 end
 
 -- purchases: every call is recorded; the AH answers a moment later

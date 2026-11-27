@@ -44,7 +44,7 @@ function V.Status(status)
 end
 
 function V.Favor(crate)
-  local text = tostring(crate.favor)
+  local text = U.Favor(crate.favor)
   if not crate.favorConfirmed then text = text .. U.Color(U.COLOR.gray, "?") end
   return text
 end
@@ -228,7 +228,7 @@ function V.Groups(crates, makeRow)
     else
       costText = U.Color(U.COLOR.green, "nothing to buy")
     end
-    parts[#parts + 1] = U.Color(U.COLOR.green, ("+%d Favor"):format(g.favor or 0)) .. "  " .. costText
+    parts[#parts + 1] = U.Color(U.COLOR.green, "+") .. U.Favor(g.favor or 0) .. "  " .. costText
     if g.sealed > 0 then parts[#parts + 1] = U.Color(U.COLOR.blue, g.sealed .. " sealed, ready to hand in") end
     g.title = table.concat(parts, U.Color(U.COLOR.dim, "  -  "))
   end
@@ -262,11 +262,11 @@ local COLUMNS = {
   { key = "status", title = "", width = 34, align = "CENTER", tooltip = "Blue check + number: sealed crates in your bags, ready to hand in. Green: you have a full bundle. Yellow: part of a bundle." },
   { key = "name", title = "Crate", width = 190 },
   { key = "level", title = "Lvl", width = 32, align = "CENTER" },
-  { key = "favor", title = "Favor", width = 46, align = "RIGHT", tooltip = "Merchant's Favor per sealed crate. ? = not confirmed yet (Artisan)." },
-  { key = "silver", title = "Coin", width = 52, align = "RIGHT" },
+  { key = "favor", title = "Favor", width = 58, align = "RIGHT", tooltip = "Merchant's Favor per sealed crate. ? = not confirmed yet (Artisan)." },
+  { key = "silver", title = "Coin", width = 70, align = "RIGHT", money = true },
   { key = "carried", title = "Bags", width = 40, align = "CENTER", tooltip = "Unfilled crates of this type in your bags." },
   { key = "bundles", title = "Bundles (fill with one)", width = 0 },
-  { key = "cost", title = "AH cost", width = 96, align = "RIGHT", tooltip = "Cheapest way to finish a bundle on the AH, counting what you already have. Grey = old prices." },
+  { key = "cost", title = "AH cost", width = 100, align = "RIGHT", money = true, tooltip = "Cheapest way to finish a bundle on the AH, counting what you already have. Grey = old prices." },
 }
 
 function Tab:Create(parent)
@@ -288,18 +288,19 @@ end
 local function Row(crate, st)
   local cost = ns.Crates:Cost(crate, st)
   local status, statusSort = V.Status(st)
-  local costText = U.Color(U.COLOR.dim, "scan the AH")
+  local costText, costCell = U.Color(U.COLOR.dim, "scan the AH"), nil
   if st.state == "full" or st.state == "sealed" then
     costText = U.Color(U.COLOR.green, "have it")
   elseif cost.cheapestMissing then
     local i = cost.cheapestMissingIndex
-    costText = ns.Pricing:Format(cost.cheapestMissing, cost.options[i].age, cost.options[i].enough)
+    costText, costCell = "", ns.Pricing:Cell(cost.cheapestMissing, cost.options[i].age, cost.options[i].enough)
   end
   return {
     icon = V.Icon(crate),
+    money = { silver = { crate.silver }, cost = costCell },
     cells = {
       status = status, name = V.Name(crate), level = tostring(crate.level), favor = V.Favor(crate),
-      silver = U.Money(crate.silver), carried = st.unfilled > 0 and ("x" .. st.unfilled) or "",
+      silver = "", carried = st.unfilled > 0 and ("x" .. st.unfilled) or "",
       bundles = V.Bundles(crate, st), cost = costText,
     },
     sort = {
@@ -311,9 +312,9 @@ local function Row(crate, st)
     items = { name = ns.Items:GetID(crate.name) },
     onEnter = function(frame) V.Tooltip(frame, crate) end,
     onLeave = function() GameTooltip:Hide() end,
-    onClick = function()
-      local id = ns.Items:GetID(crate.name)
-      if IsShiftKeyDown() and id then W.LinkInChat(id) end
+    onClick = function(_, _, _, itemID)
+      local id = itemID or ns.Items:GetID(crate.name)
+      if IsShiftKeyDown() and id then W.ShiftClickItem(id) end
     end,
   }
 end

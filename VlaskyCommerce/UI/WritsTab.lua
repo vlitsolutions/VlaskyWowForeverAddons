@@ -35,7 +35,7 @@ end
 function V.Coin(writ)
   local coin, observed = ns.Writs:GetCoin(writ.tier)
   if not coin then return U.Color(U.COLOR.dim, "?"), 0 end
-  return U.Color(observed and U.COLOR.white or U.COLOR.gray, U.Money(coin)), coin
+  return U.Color(observed and U.COLOR.white or U.COLOR.gray, U.Money(coin)), coin, { coin, color = observed and U.COLOR.white or U.COLOR.gray }
 end
 
 function V.Have(writ)
@@ -110,8 +110,8 @@ function V.AddDetails(tt, writ)
   else
     W.DoubleLine(tt, ("  %s x%d"):format(itemName, c.missingQty), P:Format(nil, c.itemAge))
   end
-  if c.recipeID then
-    W.DoubleLine(tt, "  Recipe", c.recipeKnown and U.Color(U.COLOR.green, "known") or P:Format(c.recipePrice, c.recipeAge, c.recipeEnough))
+  if c.recipeID then -- for information: not part of the cost
+    W.DoubleLine(tt, "Recipe", c.recipeKnown and U.Color(U.COLOR.green, "known") or (P:Format(c.recipePrice, c.recipeAge, c.recipeEnough) .. U.Color(U.COLOR.gray, " (not counted)")))
   end
   if c.repPerGold then W.DoubleLine(tt, "Rep per gold", ("%.1f"):format(c.repPerGold)) end
 end
@@ -122,7 +122,7 @@ function V.Tooltip(owner, writ)
       writ.skill and (" " .. writ.skill) or ""), 1, 0.82, 0)
     V.AddDetails(tt, writ)
     if writ.questID then tt:AddLine("Quest ID " .. writ.questID, 0.5, 0.5, 0.5) end
-    tt:AddLine("Shift-click: link writ   Ctrl-click: link item", 0.5, 0.5, 0.5)
+    tt:AddLine("Shift-click: link or search the AH   Ctrl-click: link the item", 0.5, 0.5, 0.5)
   end)
 end
 
@@ -135,9 +135,10 @@ W.OnItemTooltip(function(tt, itemID)
   V.AddDetails(tt, writ)
 end)
 
-function V.Click(_, writ)
+-- Shift-click: the item under the cursor (or the writ) into chat, or into the open AH's search.
+function V.Click(_, writ, itemID)
   if IsShiftKeyDown() then
-    W.LinkInChat(writ.itemID)
+    W.ShiftClickItem(itemID or writ.itemID)
   elseif IsControlKeyDown() then
     local id = writ.name and ns.Items:GetID(writ.name)
     if id then W.LinkInChat(id) end
@@ -284,10 +285,10 @@ local COLUMNS = {
   { key = "npc", title = "Customer", width = 150 },
   { key = "zone", title = "Zone", width = 130 },
   { key = "rep", title = "Rep", width = 50, align = "RIGHT", tooltip = "Green: your own average from turn-ins. White: guide value." },
-  { key = "coin", title = "Coin", width = 62, align = "RIGHT", tooltip = "Average coin pouch money for this tier." },
+  { key = "coin", title = "Coin", width = 82, align = "RIGHT", money = true, tooltip = "Average coin pouch money for this tier." },
   { key = "have", title = "Item", width = 52, align = "CENTER", tooltip = "Crafted item in bags (and bank): have / need." },
   { key = "bags", title = "Writ", width = 38, align = "CENTER", tooltip = "Copies of this writ in your bags." },
-  { key = "cost", title = "AH cost", width = 0, align = "RIGHT", tooltip = "What you'd still pay on the AH: the writ (if you don't carry it), missing items, and the recipe if you don't know it. Grey = old prices; * = not enough listed." },
+  { key = "cost", title = "AH cost", width = 0, align = "RIGHT", money = true, tooltip = "What you'd still pay on the AH: the writ (if you don't carry it) and the missing items. Grey = old prices; * = not enough listed; + = something isn't priced." },
 }
 
 function Tab:Create(parent)
@@ -317,27 +318,30 @@ end
 local function Row(writ)
   local status, statusSort = V.Status(writ)
   local rep, repValue = V.Rep(writ)
-  local coin, coinValue = V.Coin(writ)
+  local coin, coinValue, coinCell = V.Coin(writ)
   local have, haveValue = V.Have(writ)
   local c = ns.Pricing:WritCost(writ)
   local carried = ns.Inventory:GetWritCount(writ.itemID)
-  local cost
-  if c.total > 0 or c.complete then
-    cost = ns.Pricing:Format(c.total, c.oldest)
-    if not c.complete then cost = cost .. U.Color(U.COLOR.gray, " +?") end
+  local cost, costCell = "", nil
+  if c.total == 0 and c.complete then
+    cost = U.Color(U.COLOR.green, "nothing to buy")
+  elseif c.total > 0 then
+    costCell = ns.Pricing:Cell(c.total, c.oldest, nil, (not c.complete) and "+" or nil)
   else
     cost = U.Color(U.COLOR.dim, "scan the AH")
   end
   return {
     writ = writ,
+    dim = ns.Writs:IsDoneToday(writ), -- delivered today: greyed out until the daily reset
     icon = U.ItemIcon(writ.itemID),
+    money = { coin = coinCell, cost = costCell },
     cells = {
       status = status,
       name = V.Name(writ),
       prof = V.Profession(writ),
       npc = writ.npc or U.Color(U.COLOR.dim, "?"),
       zone = writ.zone or U.Color(U.COLOR.dim, "?"),
-      rep = rep, coin = coin, have = have,
+      rep = rep, coin = coinCell and "" or coin, have = have,
       bags = carried > 0 and tostring(carried) or "",
       cost = cost,
     },
@@ -350,7 +354,7 @@ local function Row(writ)
     items = { have = c.itemID },
     onEnter = function(frame) V.Tooltip(frame, writ) end,
     onLeave = function() GameTooltip:Hide() end,
-    onClick = function(frame) V.Click(frame, writ) end,
+    onClick = function(frame, _, _, itemID) V.Click(frame, writ, itemID) end,
   }
 end
 

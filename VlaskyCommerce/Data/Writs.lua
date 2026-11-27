@@ -114,7 +114,7 @@ W(264072, "E", "Blacksmithing", 220, "Blue Glittering Axe", "Scout Raroul", "Fer
 W(264073, "E", "Blacksmithing", 180, "Moonsteel Broadsword", "Meliri", "Moonglade")
 W(264074, "E", "Blacksmithing", 190, "Golden Scale Coif", "Spek", "Riverglades")
 W(264075, "E", "Blacksmithing", 175, "Solid Sharpening Stone", "Master Smith Burninate", "Searing Gorge")
-W(264076, "E", "Blacksmithing", nil, "Wicked Mithril Blade", nil, nil)
+W(264076, "E", "Blacksmithing", nil, "Wicked Mithril Blade", nil, "Swamp of Sorrows") -- zone from ForeverCourier's data
 W(264077, "E", "Blacksmithing", 180, "Truesilver Rod", "Spigot Operator Luglunket", "Tanaris")
 W(264078, "E", "Blacksmithing", nil, "Golden Scale Gauntlets", "Gilveradin Sunchaser", "The Hinterlands")
 W(264079, "E", "Blacksmithing", 210, "Heavy Mithril Axe", "Torwa Pathfinder", "Un'Goro Crater")
@@ -129,7 +129,7 @@ W(264087, "E", "Engineering", 225, "Fire Goggles", "Durganon", "Searing Gorge")
 W(264088, "E", "Engineering", 215, "Mithril Frag Bomb", "Bullets Bigblast", "Swamp of Sorrows")
 W(264089, "E", "Engineering", 175, "Gyromatic Micro-Adjuster", "Jhordy Lapforge", "Tanaris")
 W(264090, "E", "Engineering", 200, "Mechanical Repair Kit", "Rhapsody Shindigger", "The Hinterlands")
-W(264091, "E", "Engineering", nil, "Dark Iron Bomb", nil, nil)
+W(264091, "E", "Engineering", nil, "Dark Iron Bomb", nil, "Un'Goro Crater") -- zone from ForeverCourier's data
 W(264092, "E", "Leatherworking", 195, "Comfortable Leather Hat", "Garek", "Badlands")
 W(264093, "E", "Leatherworking", 180, "Guardian Cloak", "Azore Aldamort", "Desolace")
 W(264094, "E", "Leatherworking", 180, "Dusky Bracers", "The Ravenous", "Dustwallow Marsh")
@@ -158,16 +158,16 @@ W(264115, "E", "Tailoring", 180, "Earthen Silk Belt", "Petra Grossen", "Un'Goro 
 -- Artisan (200 reputation)
 W(264116, "A", "Alchemy", 265, "Potion of Demonslaying", "Archmage Xylem", "Azshara")
 W(264117, "A", "Alchemy", 245, "Dreamless Sleep Potion", "Kum'isha the Collector", "Blasted Lands")
-W(264118, "A", "Alchemy", nil, "Greater Fire Protection Potion", nil, nil)
+W(264118, "A", "Alchemy", nil, "Greater Fire Protection Potion", nil, "Burning Steppes") -- zone from ForeverCourier's data
 W(264119, "A", "Alchemy", 265, "Draught of Detect Demon", "Hastings", "Deadwind Pass")
 W(264120, "A", "Alchemy", 255, "Gift of Arthas", "Adon", "Eastern Plaguelands")
 W(264121, "A", "Alchemy", nil, "Flask of Chromatic Resistance", nil, nil)
-W(264122, "A", "Alchemy", nil, "Limited Invulnerability Potion", nil, nil)
-W(264123, "A", "Alchemy", nil, "Major Rejuvenation Potion", nil, nil)
+W(264122, "A", "Alchemy", nil, "Limited Invulnerability Potion", nil, "Silithus") -- zone from ForeverCourier's data
+W(264123, "A", "Alchemy", nil, "Major Rejuvenation Potion", nil, "Western Plaguelands") -- zone from ForeverCourier's data
 W(264124, "A", "Alchemy", nil, "Distilled Firewater", "Bor'dorc", "Winterspring")
 W(264125, "A", "Blacksmithing", nil, "Radiant Circlet", nil, "Azshara")
 W(264126, "A", "Blacksmithing", 255, "Radiant Belt", "Kum'isha the Collector", "Blasted Lands")
-W(264127, "A", "Blacksmithing", nil, "Orcish War Leggings", nil, nil)
+W(264127, "A", "Blacksmithing", nil, "Orcish War Leggings", nil, "Burning Steppes") -- zone from ForeverCourier's data
 W(264128, "A", "Blacksmithing", nil, "Mithril Spurs", "Calliard", "Deadwind Pass")
 W(264129, "A", "Blacksmithing", nil, "Imperial Plate Chest", nil, nil)
 W(264130, "A", "Blacksmithing", nil, "Darkrune Gauntlets", nil, nil)
@@ -175,7 +175,7 @@ W(264131, "A", "Blacksmithing", nil, "Huge Thorium Battleaxe", nil, nil)
 W(264132, "A", "Blacksmithing", nil, "Arcanite Skeleton Key", nil, nil)
 W(264133, "A", "Blacksmithing", nil, "Ebon Shiv", "Xizzer Fizzbolt", "Winterspring")
 W(264134, "A", "Engineering", nil, "Masterwork Target Dummy", "Rayan Dawnrisen", "Azshara")
-W(264135, "A", "Engineering", nil, "Green Lens", nil, nil)
+W(264135, "A", "Engineering", nil, "Green Lens", nil, "Blasted Lands") -- zone from ForeverCourier's data
 W(264136, "A", "Engineering", nil, "Lifelike Mechanical Toad", nil, nil)
 W(264137, "A", "Engineering", nil, "Gnomish Alarm-O-Bot", "Hastings", "Deadwind Pass")
 W(264138, "A", "Engineering", nil, "Goblin Jumper Cables XL", nil, nil)
@@ -191,7 +191,7 @@ W(264147, "A", "Leatherworking", 260, "Wicked Leather Bracers", "Quartermaster M
 W(264148, "A", "Leatherworking", nil, "Chimeric Vest", "Earthcaller Franzahl", "Winterspring")
 W(264149, "A", "Leatherworking", nil, "Heavy Scorpid Helm", nil, nil)
 W(264150, "A", "Leatherworking", 270, "Runic Leather Bracers", "Fallen Adventurer", "Western Plaguelands")
-W(264151, "A", "Leatherworking", nil, "Frostsaber Boots", nil, nil)
+W(264151, "A", "Leatherworking", nil, "Frostsaber Boots", nil, "Winterspring") -- zone from ForeverCourier's data
 W(264152, "A", "Tailoring", nil, "Wizardweave Turban", nil, nil)
 W(264153, "A", "Tailoring", 230, "Runecloth Bag", "Kum'isha the Collector", "Blasted Lands")
 W(264154, "A", "Tailoring", 250, "Runecloth Boots", "Gorzeeki Wildeyes", "Burning Steppes")
@@ -207,3 +207,42 @@ W(264160, "A", "Tailoring", nil, "Soul Pouch", nil, "Winterspring")
 -- game (Distilled Firewater 264124 -> 94324). Writs.lua still checks each quest title in game.
 ns.Data.WRIT_QUEST_OFFSET = 169800
 ns.Data.WRIT_ITEM_FIRST, ns.Data.WRIT_ITEM_LAST = 264011, 264160
+
+-- The item each writ asks for, by writ item ID: from the built-in IDs, the classic item
+-- database and IDs learned in game, cross-checked against ForeverCourier 1.10.2's writ data
+-- (all 150 agree, 2026-11-27). Items.lua registers them by the writ's item name.
+ns.Data.WritItemIDs = {
+  [264011] = 3391, [264012] = 3383, [264013] = 3385, [264014] = 6048, [264015] = 5634,
+  [264016] = 3390, [264017] = 3388, [264018] = 8951, [264019] = 5996, [264020] = 5540,
+  [264021] = 11128, [264022] = 5541, [264023] = 15869, [264024] = 3491, [264025] = 2865,
+  [264026] = 3485, [264027] = 3848, [264028] = 3484, [264029] = 5507, [264030] = 4384,
+  [264031] = 4383, [264032] = 4381, [264033] = 6712, [264034] = 4373, [264035] = 7506,
+  [264036] = 4380, [264037] = 8069, [264038] = 18662, [264039] = 5958, [264040] = 7349,
+  [264041] = 2317, [264042] = 7358, [264043] = 7371, [264044] = 4252, [264045] = 4254,
+  [264046] = 7284, [264047] = 5766, [264048] = 6263, [264049] = 7048, [264050] = 4245,
+  [264051] = 4317, [264052] = 4313, [264053] = 10048, [264054] = 6264, [264055] = 4321,
+  [264056] = 6050, [264057] = 3823, [264058] = 4623, [264059] = 6052, [264060] = 10592,
+  [264061] = 5633, [264062] = 3827, [264063] = 6049, [264064] = 3824, [264065] = 9061,
+  [264066] = 8949, [264067] = 9144, [264068] = 7922, [264069] = 9060, [264070] = 6041,
+  [264071] = 7928, [264072] = 7942, [264073] = 3853, [264074] = 3837, [264075] = 7964,
+  [264076] = 7943, [264077] = 11144, [264078] = 9366, [264079] = 7941, [264080] = 4396,
+  [264081] = 4392, [264082] = 4393, [264083] = 4395, [264084] = 10501, [264085] = 10560,
+  [264086] = 4852, [264087] = 10500, [264088] = 10514, [264089] = 10498, [264090] = 11590,
+  [264091] = 16005, [264092] = 8174, [264093] = 5965, [264094] = 7378, [264095] = 8214,
+  [264096] = 8210, [264097] = 8217, [264098] = 7391, [264099] = 8192, [264100] = 8201,
+  [264101] = 8200, [264102] = 8189, [264103] = 8218, [264104] = 10050, [264105] = 10023,
+  [264106] = 7063, [264107] = 10004, [264108] = 22246, [264109] = 4329, [264110] = 9998,
+  [264111] = 10009, [264112] = 10052, [264113] = 10008, [264114] = 10042, [264115] = 7061,
+  [264116] = 9224, [264117] = 12190, [264118] = 13457, [264119] = 9233, [264120] = 9088,
+  [264121] = 13513, [264122] = 3387, [264123] = 18253, [264124] = 246948, [264125] = 12417,
+  [264126] = 12416, [264127] = 7929, [264128] = 7969, [264129] = 12422, [264130] = 20549,
+  [264131] = 12775, [264132] = 15872, [264133] = 7947, [264134] = 16023, [264135] = 10504,
+  [264136] = 15996, [264137] = 18645, [264138] = 18587, [264139] = 18232, [264140] = 18631,
+  [264141] = 10548, [264142] = 21277, [264143] = 15087, [264144] = 18258, [264145] = 15053,
+  [264146] = 15094, [264147] = 15084, [264148] = 15075, [264149] = 15080, [264150] = 15092,
+  [264151] = 15071, [264152] = 14130, [264153] = 14046, [264154] = 13864, [264155] = 10036,
+  [264156] = 14108, [264157] = 22251, [264158] = 10025, [264159] = 14141, [264160] = 21340,
+}
+
+-- Writs whose quest ID doesn't follow the offset (ForeverCourier 1.10.2's data).
+ns.Data.WRIT_QUEST_IDS = { [264011] = 94004 }

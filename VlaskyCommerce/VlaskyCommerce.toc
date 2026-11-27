@@ -2,7 +2,7 @@
 ## Title: Vlasky Commerce
 ## Notes: Azeroth Commerce Authority / Durotar Supply and Logistics helper for WoW: Forever. Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes and Auction House costs.
 ## Author: Vlasky (vlitsolutions)
-## Version: 0.1.3
+## Version: 0.1.4
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## SavedVariables: VlaskyCommerceDB
 ## SavedVariablesPerCharacter: VlaskyCommerceCharDB

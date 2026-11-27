@@ -5,3 +5,4 @@ Thumbs.db
 *.zip
 .vscode/
 .idea/
+tools/out/

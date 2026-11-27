@@ -36,8 +36,8 @@ M.AddItem(264017, "Craftsman's Writ: Lesser Troll's Blood Elixir")
 M.AddItem(264118, "Craftsman's Writ: Greater Fire Protection Potion", false) -- needs loading
 M.AddItem(765, "Silverleaf")
 M.AddItem(2447, "Peacebloom")
-M.AddItem(90001, "Lesser Troll's Blood Elixir")
-M.AddItem(248680, "Waylaid Crate: Apprentice Herbs")
+M.AddItem(3388, "Lesser Troll's Blood Elixir") -- Forever's name for the classic Strong Troll's Blood Potion
+M.AddItem(248682, "Waylaid Crate: Apprentice Herbs")
 M.AddItem(248700, "Sealed Waylaid Crate: Expert Fabrics")
 M.AddItem(248549, "Waylaid Crate")
 M.AddItem(262888, "Sealed Journeyman's Writ")
@@ -77,7 +77,7 @@ check(byTitle["Stranglethorn Vale"] and #byTitle["Stranglethorn Vale"].writs == 
 check(byTitle["Stranglethorn Vale"].rep == 75, "STV is a 75-rep zone")
 check(byTitle["Stranglethorn Vale"].continent == "Eastern Kingdoms", "STV is in the Eastern Kingdoms")
 check(byTitle["Moonglade"] and byTitle["Moonglade"].rep == 125 and #byTitle["Moonglade"].writs == 5, "Moonglade 125 x5")
-check(byTitle["Winterspring"] and byTitle["Winterspring"].rep == 200 and #byTitle["Winterspring"].writs == 4, "Winterspring 200 x4")
+check(byTitle["Winterspring"] and byTitle["Winterspring"].rep == 200 and #byTitle["Winterspring"].writs == 5, "Winterspring 200 x5 (Frostsaber Boots from ForeverCourier's data)")
 check(byTitle["Alterac Mountains"] and #byTitle["Alterac Mountains"].writs == 6, "Alterac has 6 writs incl. Ogre's Strength")
 -- Kalimdor groups sort before the Eastern Kingdoms
 local firstEK, lastKal
@@ -99,8 +99,8 @@ section("bags: writs, crafted items, crates")
 ---------------------------------------------------------------------------
 M.SetBag(0, {
   [1] = { itemID = 264017, count = 1, questID = 70001 },
-  [2] = { itemID = 90001, count = 1 },
-  [3] = { itemID = 248680, count = 1, tooltip = { "Silverleaf: 12/20" } },
+  [2] = { itemID = 3388, count = 1 },
+  [3] = { itemID = 248682, count = 1, tooltip = { "Silverleaf: 12/20" } },
   [4] = { itemID = 765, count = 8 },
   [5] = { itemID = 248700, count = 1 },
   [6] = { itemID = 248549, count = 2 },
@@ -110,7 +110,7 @@ M.FireEvent("BAG_UPDATE_DELAYED")
 M.Advance(1)
 local stv = ns.Writs:Get(264017)
 check(stv.questID == 70001, "quest ID learned from the bag item")
-check(ns.Items:GetID("Lesser Troll's Blood Elixir") == 90001, "crafted item ID learned by name")
+check(ns.Items:GetID("Lesser Troll's Blood Elixir") == 3388, "crafted item ID built in from the writ data")
 check(ns.Writs:HaveItemCount(stv) == 1, "crafted item counted")
 local herbs, fabrics
 for _, c in ipairs(ns.Data.Crates) do
@@ -188,7 +188,7 @@ local hg, rlh, wrong = ns.Writs:Get(264040), ns.Writs:Get(264146), ns.Writs:Get(
 check(hg.questID == 94240 and hg.questVerified, "quest ID derived from the item ID and confirmed by title")
 check(rlh.questID == 94346 and rlh.questVerified and M.questRequests >= 1, "uncached quest title requested, then confirmed")
 check(wrong.questID == nil, "a derived quest ID whose title doesn't match is dropped")
-check(ns.Writs:Get(264160).questID == 94360 and ns.Writs:Get(264011).questID == 94211, "every writ gets a quest ID")
+check(ns.Writs:Get(264160).questID == 94360 and ns.Writs:Get(264011).questID == 94004, "every writ gets a quest ID (264011 is an exception)")
 check(not ns.Writs:IsDoneToday(hg), "not delivered yet")
 M.completed[94240] = true -- turned in earlier today, before the addon was installed
 check(ns.Writs:IsDoneToday(hg), "a writ delivered before install shows as delivered today")
@@ -205,24 +205,24 @@ local function InLog(text)
 end
 check(ns.Items:GetID("Elixir of Ogre's Strength") == 3391, "candidate ID confirmed by the item's name")
 check(ns.Items:GetID("Pearl-Handled Dagger") == 5540, "candidate accepted when only the capitalisation differs")
-check(ns.Items:GetID("Potion of Demonslaying") == nil, "candidate rejected when the client names the item differently")
+check(ns.Items:GetID("Potion of Demonslaying") == 9224, "writ items are known by ID, whatever the client calls them")
 check(ns.Items:GetID("Waylaid Crate: Artisan Ingots") == 248712, "crate ID found by reading Forever's item ID range")
-check(InLog("item ID candidates:") and InLog("item ID scan:"), "both ID searches logged")
+check(InLog("item ID scan:"), "the ID search is logged")
 check(ns.db.itemScan ~= nil, "the ID range is read once per client build")
-M.questLog = { { questID = 94276, mapID = 1434 } } -- the Wicked Mithril Blade writ is in the quest log
-M.FireEvent("QUEST_ACCEPTED", 94276)
+M.questLog = { { questID = 94321, mapID = 1434 } } -- the Flask of Chromatic Resistance writ is in the quest log
+M.FireEvent("QUEST_ACCEPTED", 94321)
 M.Advance(2)
-check(ns.Writs:Get(264076).zone == "Stranglethorn Vale", "turn-in zone learned from the quest's map marker")
-check(ns.db.writs[264076].zone == "Stranglethorn Vale", "and saved")
+check(ns.Writs:Get(264121).zone == "Stranglethorn Vale", "turn-in zone learned from the quest's map marker")
+check(ns.db.writs[264121].zone == "Stranglethorn Vale", "and saved")
 M.questLog = {}
 local cvq = ns.UI.CrateView
 local ingots, ore
 for _, c in ipairs(ns.Data.Crates) do
   if c.short == "Artisan Ingots" then ingots = c end
-  if c.kind == "gathered" and not ns.Items:GetID(c.name) and not ore then ore = c end
+  if c.kind == "gathered" and not ore then ore = c end
 end
 check(cvq.Quality(ingots) == 2, "crate quality from the item")
-check(cvq.Quality(ore) == 1, "gathered-goods crate without an ID counts as white")
+check(cvq.Quality(ore) == 1, "gathered-goods crate counts as white")
 check(cvq.Name(ingots):find("1eff00", 1, true), "crate name in its quality colour")
 check(cvq.NameSort(ingots) < cvq.NameSort(ore), "sorting puts green crates before white ones")
 
@@ -240,17 +240,25 @@ check(c3 == nil and e3 == false and t3 ~= nil, "none listed")
 check(ns.Pricing:Format(nil, t3):find("none listed"), "format none listed")
 check(ns.U.Money(12345):find("GoldIcon", 1, true) and ns.U.Money(12345, true) == "1g 23s", "coin icons, plain text on request")
 check(ns.CleanText(ns.U.Money(12345)) == "1g 23s", "the log turns coin icons back into g/s/c")
+local P = ns.Pricing
+local cc1, ce1, cp1 = P:CheapestCover({ { 125000, 32 }, { 3000, 1 } }, 1)
+check(cc1 == 3000 and ce1 and #cp1 == 1 and cp1[1] == 2, "one unit: the cheapest single listing, not a cheaper-per-unit stack")
+check(P:CheapestCover({ { 1000, 1 }, { 1200, 1 }, { 5000, 5 } }, 2) == 2200, "two singles beat a stack of five")
+local cc4, ce4 = P:CheapestCover({ { 1000, 1 } }, 3)
+check(cc4 == 1000 and ce4 == false, "not enough listed")
+P:Store(264019, { { unit = 125000 / 32, qty = 32, buyout = 125000 }, { unit = 3000, qty = 1, buyout = 3000 } }, "test")
+check(P:Cost(264019, 1) == 3000, "a writ costs its cheapest single listing (writs sell per auction)")
 
 ---------------------------------------------------------------------------
 section("auction house: full scan, name learning, refresh, timeouts")
 ---------------------------------------------------------------------------
 M.AddItem(91000, "Recipe: Lesser Troll's Blood Elixir")
-M.AddItem(92000, "Waylaid Crate: Expert Ore", false) -- name not cached: learned via item load
+M.AddItem(92000, "Elixir of Lesser Spirit", false) -- a Favor recipe's product, name not cached: learned via item load
 M.auctions = {
   { name = "Silverleaf", count = 20, buyout = 400, itemID = 765 },
   { name = "Silverleaf", count = 5, buyout = 75, itemID = 765 },
   { name = "Craftsman's Writ: Lesser Troll's Blood Elixir", count = 1, buyout = 12000, itemID = 264017 },
-  { name = "Lesser Troll's Blood Elixir", count = 1, buyout = 2500, itemID = 90001 },
+  { name = "Lesser Troll's Blood Elixir", count = 1, buyout = 2500, itemID = 3388 },
   { name = "Recipe: Lesser Troll's Blood Elixir", count = 1, buyout = 9000, itemID = 91000 },
   { name = nil, count = 1, buyout = 800, itemID = 92000, hasAll = false },
   { name = "Random Junk", count = 1, buyout = 5, itemID = 1 },
@@ -263,8 +271,9 @@ M.Advance(2)
 check(ns.Pricing:Get(765).min == 15, "unit price from replicate (75/5 = 15)")
 check(ns.Items:GetID("Recipe: Lesser Troll's Blood Elixir") == 91000, "recipe ID learned from the scan")
 check(ns.Pricing:Get(91000) ~= nil, "recipe priced")
-check(ns.Items:GetID("Waylaid Crate: Expert Ore") == 92000, "crate ID learned via item data load")
-check(ns.Pricing:Get(92000) and ns.Pricing:Get(92000).min == 800, "crate priced after load")
+check(ns.Items:GetID("Elixir of Lesser Spirit") == 92000, "item ID learned via item data load")
+check(ns.Pricing:Get(92000) and ns.Pricing:Get(92000).min == 800, "priced after load")
+check(ns.Items:GetID("Waylaid Crate: Expert Ore") == 248692, "crate IDs built in from the earlier scan")
 check(ns.Pricing:Get(2770) and ns.Pricing:Get(2770).total == 0, "tracked item absent from scan = none listed")
 check(ns.AH:FullScanCooldown() > 0, "15 minute cooldown active")
 local ok2 = ns.AH:StartFullScan()
@@ -275,26 +284,53 @@ M.FireEvent("BAG_UPDATE_DELAYED")
 M.Advance(1)
 local wc = ns.Pricing:WritCost(stv)
 check(wc.writPrice == 12000 and wc.itemMissing == 2500 and wc.recipePrice == 9000, "writ cost parts")
-check(wc.total == 12000 + 2500 + 9000 and wc.complete, "writ total with recipe")
+check(wc.total == 12000 + 2500 and wc.complete, "writ total: the writ and the item; the recipe isn't counted")
 M.knownRecipes = { [91000] = true }
+M.FireEvent("NEW_RECIPE_LEARNED") -- known recipes are re-read from tooltips after learning one
 wc = ns.Pricing:WritCost(stv)
-check(wc.recipeKnown and wc.total == 14500, "known recipe not added")
+check(wc.recipeKnown and wc.total == 14500, "known recipe shown as known")
 check(wc.repPerGold and math.abs(wc.repPerGold - 75 / 1.45) < 0.01, "rep per gold")
 
 -- targeted refresh with a commodity, an item and one that never answers
 M.searchResults[765] = { commodity = true, list = { { 18, 50 }, { 22, 100 } } }
-M.searchResults[90001] = { commodity = false, list = { { 2100, 1 }, { 2600, 1 } } }
+M.searchResults[3388] = { commodity = false, list = { { 2100, 1 }, { 2600, 1 } } }
 M.searchResults[2447] = false
 ns.AH:SetPaused(false)
-local added = ns.AH:QueueSearch({ 765, 90001, 2447, 765 })
+local added = ns.AH:QueueSearch({ 765, 3388, 2447, 765 })
 check(added == 3, "duplicates ignored")
 M.Advance(60)
 check(ns.Pricing:Get(765).src == "search" and ns.Pricing:Get(765).min == 18, "commodity refreshed")
-check(ns.Pricing:Get(90001).min == 2100, "item refreshed")
+check(ns.Pricing:Get(3388).min == 2100, "item refreshed")
 local tries = 0
 for _, id in ipairs(M.sentSearches) do if id == 2447 then tries = tries + 1 end end
 check(tries == 3, "no-answer item tried 1 + 2 retries (got " .. tries .. ")")
 check(ns.AH:QueueLength() == 0, "queue drained")
+-- random-suffix gear: searched by name, priced at the cheapest suffix
+M.AddItem(8214, "Wild Leather Helmet")
+M.items[8214].gear, M.items[8214].classID = true, 4
+M.browse["Wild Leather Helmet"] = { { 8214, 1017, 9000, 2 }, { 8214, 1021, 7000, 1 } }
+M.searchResults["8214:1021"] = { commodity = false, list = { { 7000, 1 }, { 7600, 1 } } }
+ns.AH:QueueSearch({ 8214 })
+M.Advance(10)
+check(M.sentBrowses[#M.sentBrowses] == "Wild Leather Helmet", "suffix gear searched by name")
+check(ns.Pricing:Get(8214) and ns.Pricing:Get(8214).min == 7000, "priced at its cheapest suffix")
+check(ns.AH:GetAuctions(8214)[1].buyout == 7000 and ns.AH:GetAuctions(8214)[1].itemKey.itemSuffix == 1021, "that suffix's listings kept for buying")
+check(ns.Pricing:Cost(8214, 1) == 7000, "costs the cheapest suffix")
+-- gear that turns out to have suffixes: nothing under the plain item, so a name search
+M.AddItem(3484, "Green Iron Boots")
+M.items[3484].gear, M.items[3484].classID = true, 4
+M.searchResults[3484] = { commodity = false, list = {} }
+M.browse["Green Iron Boots"] = { { 3484, 77, 15000, 1 } }
+M.searchResults["3484:77"] = { commodity = false, list = { { 15000, 1 } } }
+ns.AH:QueueSearch({ 3484 })
+M.Advance(10)
+check(ns.db.suffixItems[3484] and ns.Pricing:Get(3484).min == 15000, "found under its suffix, and remembered")
+M.AddItem(95001, "Silky Sash")
+M.items[95001].classID = 4
+M.AddItem(95002, "Silky Gown of Stars")
+check(not ns.Items:Offer("Silky Gown of Stars", 95002, "ah"), "not gear: a name with 'of' isn't a suffix")
+check(ns.Items:Offer("Silky Sash of the Owl", 95001, "ah") and ns.Items:GetID("Silky Sash") == 95001 and ns.db.suffixItems[95001], "a suffixed name identifies the base item")
+check(InLog("Refresh finished:"), "refresh summary logged")
 -- closing the AH stops everything
 ns.AH:QueueSearch({ 2770, 2771 })
 M.FireEvent("AUCTION_HOUSE_CLOSED")
@@ -305,18 +341,88 @@ section("vendor scan")
 ---------------------------------------------------------------------------
 M.npc = FACTION.vendors.Alchemy
 M.merchant = {
-  { name = "Recipe: Mender's Potion", itemID = 93000, cost = 45, tooltip = { "Requires " .. FACTION.name .. " - Friendly", "Requires Alchemy (130)" } },
-  { name = "Recipe: Elixir of the Grizzly", itemID = 93001, cost = 240, tooltip = { "Requires " .. FACTION.name .. " - Honored", "Already known" } },
+  { name = "Recipe: Mender's Potion", itemID = 250990, cost = 45, spellID = 4001, tooltip = { "Requires " .. FACTION.name .. " - Friendly", "Requires Alchemy (130)" } },
+  { name = "Recipe: Elixir of Test Brightness", itemID = 93001, cost = 240, tooltip = { "Requires " .. FACTION.name .. " - Honored", "Already known" } },
 }
+M.AddItem(250989, "Mender's Potion")
+M.schematics[4001] = { name = "Mender's Potion", outputItemID = 250989, quantityMin = 2, reagents = { { 2447, 3 } } }
 M.FireEvent("MERCHANT_SHOW")
 M.Advance(1)
 local recipes, scan = ns.Vendor:GetRecipes("Alchemy")
 check(scan and #recipes == 2, "vendor list replaces the guide list")
 check(recipes[1].rep == "Friendly" and recipes[1].cost == 45 and recipes[1].skill == 130, "vendor gate, cost, skill parsed")
 check(recipes[2].known, "known recipe from tooltip")
-check(ns.Items:GetID("Recipe: Mender's Potion") == 93000, "recipe item ID learned at the vendor")
+check(ns.Items:GetID("Recipe: Elixir of Test Brightness") == 93001, "recipe item ID learned at the vendor")
 local guide = ns.Vendor:GetRecipes("Tailoring")
-check(#guide == 67 and guide[1].source == "guide", "tailoring from guide (" .. #guide .. ")")
+check(#guide == 67 and guide[1].source == "builtin" and guide[1].itemID, "tailoring from the built-in vendor scan (" .. #guide .. ")")
+local mp = ns.RecipeInfo:Get("Alchemy", "Mender's Potion")
+check(mp and mp.src == "schematic" and mp.created == 250989 and mp.count == 2 and mp.reagents[1].id == 2447 and mp.reagents[1].n == 3,
+  "the vendor item's spell gives the recipe's schematic (made item, reagents)")
+local bsList = ns.Vendor:GetRecipes("Blacksmithing")
+local sentinel
+for _, r in ipairs(bsList) do if r.name == "Sentinel's Wristguard" then sentinel = r end end
+check(sentinel and sentinel.repSource == "guide", "the guide's gate found despite a spelling difference (Wristguard/Wristguards)")
+for _, r in ipairs(bsList) do check(r.fullName:find("^Plans: "), "only recipes listed (no hammers or certifications): " .. r.fullName) end
+
+---------------------------------------------------------------------------
+section("recipe details: what recipes make, reagents")
+---------------------------------------------------------------------------
+local RI = ns.RecipeInfo
+local function TL(list)
+  local out = {}
+  for i, t in ipairs(list) do out[i] = type(t) == "table" and t or { leftText = t } end
+  return out
+end
+local rl = RI.ParseReagentList("Linen Cloth (2), Coarse Thread")
+check(#rl == 2 and rl[1].name == "Linen Cloth" and rl[1].n == 2 and rl[2].n == 1, "reagent list parsed")
+local rl2 = RI.ParseReagentList("2x Silk Cloth, Mageweave Cloth x3")
+check(rl2[1].name == "Silk Cloth" and rl2[1].n == 2 and rl2[2].name == "Mageweave Cloth" and rl2[2].n == 3, "other count formats")
+local pt = RI.ParseTooltip(TL({ "Recipe: Elixir of Lesser Spirit", "Requires Alchemy (65)", "Requires " .. FACTION.name .. " - Friendly",
+  "Use: Teaches you how to make Elixir of Lesser Spirit.", "", "Elixir of Lesser Spirit", "Requires Level 25",
+  "Use: Increases Spirit by 8 for 1 hour.", "", "Requires Peacebloom (2), Leaded Vial", "Sell Price: 10" }), "Elixir of Lesser Spirit")
+check(pt.skill == 65 and pt.rep == "Friendly", "recipe tooltip: skill and reputation")
+check(pt.createdName == "Elixir of Lesser Spirit", "recipe tooltip: the made item's name")
+check(pt.reagents and #pt.reagents == 2 and pt.reagents[1].name == "Peacebloom" and pt.reagents[1].n == 2 and pt.reagents[2].name == "Leaded Vial",
+  "recipe tooltip: the reagents line after the made item")
+local ench = RI.ParseTooltip(TL({ "Formula: Enchant Bracer - Lesser Strength", "Requires Enchanting (140)",
+  "Use: Teaches you how to permanently enchant a bracer.", "", "Requires Soul Dust (2), Strange Dust" }), "Enchant Bracer - Lesser Strength")
+check(ench.createdName == nil and ench.reagents and #ench.reagents == 2 and ench.reagents[1].n == 2, "enchant formula: reagents, no item")
+check(RI.ParseTooltip(TL({ "Requires " .. FACTION.name .. " (Honored)" }), nil).rep == "Honored", "reputation in another wording")
+-- read by item ID, no vendor needed: a Tailoring recipe from the built-in list
+local sbID
+for _, r in ipairs(ns.Vendor:GetRecipes("Tailoring")) do if r.name == "Silky Boots" then sbID = r.itemID end end
+check(sbID == 253892, "recipe item ID from the built-in list")
+M.AddItem(253891, "Silky Boots")
+M.items[253891].equipLoc, M.items[253891].classID = "INVTYPE_FEET", 4
+M.AddItem(2320, "Coarse Thread")
+M.AddItem(sbID, "Pattern: Silky Boots")
+M.items[sbID].tooltip = { "Pattern: Silky Boots", "Requires Tailoring (60)", "Use: Teaches you how to sew Silky Boots.", "",
+  "Silky Boots", { leftText = "Feet", rightText = "Cloth" }, "Requires Level 12", "", "Requires Bolt of Linen Cloth (3), Coarse Thread (2)" }
+RI:ScanRecipeItems()
+M.Advance(30)
+local sb = RI:Get("Tailoring", "Silky Boots")
+check(sb and sb.src == "tooltip" and #sb.reagents == 2 and sb.reagents[1].n == 3, "reagents read from the recipe's tooltip by item ID")
+local sbr = RI:Reagents("Tailoring", "Silky Boots")
+check(sbr[1].id == 2996 and sbr[2].id == 2320, "reagent item IDs (built in / from the client)")
+check(RI:Created("Tailoring", "Silky Boots") == 253891, "made item found by its name")
+local slotKey, slotLabel = RI:Slot("Tailoring", "Silky Boots")
+check(slotKey == "INVTYPE_FEET" and slotLabel == "Feet", "the made item's slot")
+check(InLog("recipe tooltips:"), "recipe tooltip reading logged")
+-- the profession window: exact IDs for every Merchant's Favor recipe it lists
+M.AddItem(253893, "Silky Gloves")
+M.tradeProfession = "Tailoring"
+M.tradeRecipes = { [3001] = { name = "Silky Gloves", learned = true }, [3002] = { name = "Linen Bag", learned = true } }
+M.schematics[3001] = { name = "Silky Gloves", outputItemID = 253893, quantityMin = 1, reagents = { { 2996, 2 }, { 2320, 1 } } }
+M.FireEvent("TRADE_SKILL_SHOW")
+M.Advance(2)
+local sg = RI:Get("Tailoring", "Silky Gloves")
+check(sg and sg.src == "tradeskill" and sg.created == 253893 and sg.reagents[1].id == 2996 and sg.reagents[1].n == 2, "profession window: made item and reagents by ID")
+local sgKnown
+for _, r in ipairs(ns.Vendor:GetRecipes("Tailoring")) do if r.name == "Silky Gloves" then sgKnown = r.known end end
+check(sgKnown, "a learned recipe is marked known from the profession window")
+check(InLog("profession window Tailoring"), "profession window logged")
+local tracked = ns.AH:TrackedIDs()
+check(tracked[253892] and tracked[253891] and tracked[2320], "recipes, what they make and reagents are priced by the full scan")
 
 ---------------------------------------------------------------------------
 section("UI smoke test")
@@ -340,7 +446,7 @@ wt1.state.search = "Troll's Blood"
 wt1:Refresh()
 M.Advance(0)
 local hrf = writsTable.rowFrames[2]
-check(hrf.row and hrf.row.items and hrf.row.items.have == 90001, "the item cell knows its item")
+check(hrf.row and hrf.row.items and hrf.row.items.have == 3388, "the item cell knows its item")
 local function CursorOn(rf, key)
   for i, col in ipairs(writsTable.columns) do
     if col.key == key then M.cursorX = rf:GetLeft() + writsTable.colX[i].x + writsTable.colX[i].w / 2 end
@@ -386,12 +492,77 @@ for _, tab in ipairs(ns.UI.Tabs) do
     if rf.row and rf.row.isHeader then M.Click(rf); break end
   end
 end
-check(ns.UI.Tabs[2].table.flat[1].title:find("Favor", 1, true), "crate group header shows the Favor and cost total")
+check(ns.UI.Tabs[2].table.flat[1].title:find(ns.U.FavorIcon(), 1, true), "crate group header shows the Favor (with its icon) and cost total")
 local writsTab = ns.UI.Tabs[1]
 writsTab.state.group = "rep"; writsTab.state.rep = 125; writsTab:Refresh()
 writsTab.state.group = "prof"; writsTab.state.rep = nil; writsTab.state.zone = "continent:Kalimdor"; writsTab:Refresh()
 writsTab.state.group = "none"; writsTab:Refresh()
 writsTab.state.group = "zone"; writsTab.state.zone = nil; writsTab:Refresh()
+
+-- writs delivered today are greyed out until the reset
+ns.UI.MainWindow:Select("writs")
+local stvWrit = ns.Writs:Get(264017)
+M.completed[stvWrit.questID] = true
+writsTab.state.search = "Troll's Blood"
+writsTab:Refresh()
+M.Advance(0)
+local drow, drf
+for _, rf in ipairs(writsTab.table.rowFrames) do
+  if rf.row and rf.row.writ == stvWrit then drow, drf = rf.row, rf end
+end
+check(drow and drow.dim, "delivered today: the row is greyed out")
+check(not drf.cells.name:GetText():find("|c", 1, true) and drf.cells.name:GetTextColor() < 0.6, "greyed: colour codes gone, grey text")
+M.completed[stvWrit.questID] = nil
+writsTab.state.search = nil
+writsTab:Refresh()
+
+-- money columns: gold, silver and copper in fixed slots, so the units line up
+local mt = ns.UI.W.Table(UIParent, { { key = "name", title = "Name", width = 100 }, { key = "price", title = "Price", width = 120, money = true } }, { name = "money test" })
+mt:SetSize(300, 200)
+mt:SetPoint("TOPLEFT")
+mt:SetGroups({ { key = "g", rows = {
+  { cells = { name = "a" }, money = { price = 12345 } },
+  { cells = { name = "b" }, money = { price = { 2050, color = "9d9d9d", mark = "*" } } },
+  { cells = { name = "c", price = "none listed" } } } } })
+M.Advance(0)
+local m1, m2, r3 = mt.rowFrames[1].money.price, mt.rowFrames[2].money.price, mt.rowFrames[3]
+check(m1.g:GetText():find("^1|T") and m1.s:GetText():find("^23|T") and m1.c:GetText() == "", "1g 23s: gold and silver in their slots")
+check(m2.g:GetText() == "" and m2.s:GetText():find("^20|T") and m2.c:GetText():find("^50|T") and m2.mark:GetText() == "*", "20s 50c: silver, copper and the mark in theirs")
+local function Anchor(f) local _, rel, _, x = f:GetPoint(1); return rel, x end
+local ar1, ax1 = Anchor(m1.mark)
+local ar2, ax2 = Anchor(m2.mark)
+check(ar1 == mt.rowFrames[1] and ar2 == mt.rowFrames[2] and ax1 == ax2 and m1.c:GetWidth() == m2.c:GetWidth() and m1.c:GetWidth() > 0
+  and m1.s:GetWidth() == m2.s:GetWidth() and select(2, m1.c:GetPoint(1)) == m1.mark and select(2, m1.s:GetPoint(1)) == m1.c,
+  "silver and copper sit in the same slots on every row")
+check(r3.cells.price:GetText() == "none listed" and not r3.money.price.g:IsShown(), "text where there's no price")
+mt:Hide()
+
+-- recipes: what each makes (hover for the item), its reagents under it, three ways to group
+local rt
+for _, tab in ipairs(ns.UI.Tabs) do if tab.id == "recipes" then rt = tab end end
+ns.UI.MainWindow:Select("recipes")
+rt.state.prof, rt.state.group, rt.state.search = "Tailoring", "rep", "Silky Boots"
+rt:Refresh()
+M.Advance(0)
+local rrow
+for _, r in ipairs(rt.table.flat) do if r.recipe and r.recipe.name == "Silky Boots" then rrow = r end end
+check(rrow and rrow.cells.creates:find("Silky Boots", 1, true) and rrow.items.creates == 253891, "Creates column: the made item, with its tooltip on hover")
+check(rrow.children and #rrow.children == 2 and rrow.children[1].item == 2996, "the recipe's reagents, each one hoverable")
+check(rrow.children[1].cells.creates:find("need", 1, true) and rrow.children[1].cells.creates:find("have", 1, true), "reagent rows: need and have")
+check(rrow.cells.cost:find(ns.U.FavorIcon(), 1, true), "Favor cost with the Favor icon")
+local before = #rt.table.flat
+for _, rf in ipairs(rt.table.rowFrames) do
+  if rf.row == rrow then M.Click(rf) break end
+end
+check(#rt.table.flat == before + 2 and rt.table.flat[3].isChild, "a click opens the reagents under the recipe")
+rt.state.group = "skill"
+rt:Refresh()
+check(rt.table.flat[1].isHeader and rt.table.flat[1].title:find("Apprentice (1-75)", 1, true), "grouped by skill bracket")
+rt.state.group, rt.state.prof = "slot", nil
+rt:Refresh()
+check(rt.table.flat[1].isHeader and rt.table.flat[1].title:find("Feet", 1, true), "grouped by the made item's slot")
+rt.state.group, rt.state.search = "rep", nil
+rt:Refresh()
 
 -- minimap tooltip and addon compartment
 ns.UI.MinimapButton:FillTooltip(GameTooltip)
@@ -438,6 +609,14 @@ end
 function ahf:GetDisplayMode() return self.displayMode end
 ahf:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
 ahf.Tabs[1]:SetScript("OnClick", function() ahf:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy) end)
+ahf.BuyTab = ahf.Tabs[1]
+function ahf:SetSearchText(text)
+  if self.displayMode ~= AuctionHouseFrameDisplayMode.Buy then return false end
+  self.searchText = text
+  return true
+end
+ahf.SearchBar.SearchButton = CreateFrame("Button", nil, ahf.SearchBar)
+ahf.SearchBar.SearchButton:SetScript("OnClick", function() ahf.searched = ahf.searchText end)
 local otherView = CreateFrame("Frame", "TestAHOtherView", ahf)
 otherView:SetAllPoints(ahf)
 otherView:SetFrameLevel(500)
@@ -472,12 +651,32 @@ check(ahf:GetDisplayMode() == AuctionHouseFrameDisplayMode.Buy and ahf.BrowseRes
 M.Click(side1)
 M.Click(ahf.Tabs[1])
 check(not AT.panels.craftsman:IsShown() and ahf.BrowseResultsFrame:IsShown(), "a Blizzard tab hides our panel and shows its view")
+for _, col in ipairs(AT.defs[1].table.columns) do check(col.key ~= "recipe", "no recipe column in the AH Craftsman tab") end
+-- shift-click an item in our tab: Blizzard's Buy view, searching that item
+M.Click(side1)
+M.Advance(0.5)
+local ct = AT.defs[1].table
+local srf
+for _, rf in ipairs(ct.rowFrames) do
+  if rf.row and not rf.row.isHeader and rf.row.items and rf.row.items.item then srf = rf break end
+end
+for i, col in ipairs(ct.columns) do
+  if col.key == "item" then M.cursorX = srf:GetLeft() + ct.colX[i].x + ct.colX[i].w / 2 end
+end
+if not M.items[srf.row.items.item] then M.AddItem(srf.row.items.item, "Test Crafted Item", false) end -- loaded on demand
+M.shift = true
+M.Click(srf)
+M.shift = false
+M.Advance(0.5)
+check(ahf.searched == ns.U.ItemName(srf.row.items.item) and not AT.panels.craftsman:IsShown() and ahf.BrowseResultsFrame:IsShown(),
+  "shift-click searches the item in Blizzard's Buy tab (" .. tostring(ahf.searched) .. ")")
+check(AT.defs[2].table and ns.UI.CrateView.Favor(ns.Data.Crates[1]):find(ns.U.FavorIcon(), 1, true), "Waylaid Favor with its icon")
 
 -- buy dialog --------------------------------------------------------------------
-M.searchResults[264017] = { commodity = false, list = { { 12000, 1 }, { 13000, 1 } } }
-M.searchResults[90001] = { commodity = false, list = { { 2100, 1 }, { 2600, 1 } } }
+M.searchResults[264017] = { commodity = false, list = { { 12000, 1 }, { 13000, 1 }, { 64000, 32 } } } -- the stack is cheaper per unit
+M.searchResults[3388] = { commodity = false, list = { { 2100, 1 }, { 2600, 1 } } }
 M.searchResults[765] = { commodity = true, list = { { 18, 50 }, { 22, 100 } } }
-M.searchResults[248680] = { commodity = false, list = { { 500, 1 } } }
+M.searchResults[248682] = { commodity = false, list = { { 500, 1 } } }
 M.SetBag(0, {})
 M.FireEvent("BAG_UPDATE_DELAYED")
 M.Advance(1)
@@ -492,7 +691,7 @@ local bought0 = #M.purchases
 M.Click(D.buyA)
 check(ns.Buy.state == "confirm" and #M.purchases == bought0, "buying an item listing waits for Confirm; nothing bought yet")
 M.Click(D.confirm)
-check(M.CountPurchases("bid") == 1 and M.purchases[#M.purchases][2] == 264017 * 10 + 1 and M.purchases[#M.purchases][3] == 12000, "Confirm buys the cheapest listing by its auction ID")
+check(M.CountPurchases("bid") == 1 and M.purchases[#M.purchases][2] == 264017 * 10 + 1 and M.purchases[#M.purchases][3] == 12000, "Confirm buys one writ, the cheapest single listing (not the stack of 32)")
 M.Advance(1)
 check(ns.Buy.state == "done" and BD.parts.writ.bought == 1 and D.buyA.__enabled == false, "bought, and its button is off")
 local herbsCrate
@@ -552,14 +751,14 @@ check(wt:find("Writ |", 1, true) and wt:find("each)", 1, true), "writ tooltip: w
 check(wt:find("Recipe |", 1, true) and wt:find("known", 1, true), "writ tooltip: recipe known")
 check(wt:find("Rep per gold", 1, true), "writ tooltip: rep per gold")
 M.SetBag(0, {
-  [1] = { itemID = 248680, count = 1, tooltip = { "Silverleaf: 12/20" } },
+  [1] = { itemID = 248682, count = 1, tooltip = { "Silverleaf: 12/20" } },
   [2] = { itemID = 765, count = 3 },
   [3] = { itemID = 248700, count = 1 },
   [4] = { itemID = 248549, count = 1 },
 })
 M.FireEvent("BAG_UPDATE_DELAYED")
 M.Advance(1)
-local ct = Hover(248680)
+local ct = Hover(248682)
 check(ct:find("Fill with ONE bundle", 1, true), "crate tooltip lists the bundles")
 check(ct:find("15/20", 1, true) and ct:find("each)", 1, true), "partial bundle: have/need and the missing part priced per unit")
 check(ct:find("Cheapest to finish", 1, true) and ct:find("Per Favor", 1, true), "crate tooltip: cheapest to finish and per Favor")

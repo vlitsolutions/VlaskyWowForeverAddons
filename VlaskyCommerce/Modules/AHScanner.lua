@@ -4,7 +4,9 @@
 -- every 15 minutes per account. We keep only the items this addon cares about.
 -- Refresh: C_AuctionHouse.SendSearchQuery() per item (max 100 queries/minute) for up-to-date
 -- listings before you buy. Queries go out one at a time, respect the throttle, time out and
--- retry, and stop when the auction house closes.
+-- retry, and stop when the auction house closes. Gear with random suffixes ("of the Bear") has
+-- one AH entry per suffix, so it's found with a name search (SendBrowseQuery, as Blizzard's
+-- search box does), then the cheapest suffix's listings are read.
 --
 -- Prices are information only: the addon never buys. Listings can sell or change at any time,
 -- so every price shows when it was read.
@@ -71,16 +73,17 @@ function AH:TrackedIDs()
     local id = ns.Items:GetID(crate.name)
     if id then set[id] = true end
   end
+  if ns.RecipeInfo then ns.RecipeInfo:AddTrackedIDs(set) end
   return set
 end
 
 ---------------------------------------------------------------------------
 -- Full scan
 ---------------------------------------------------------------------------
-local function Add(map, itemID, unit, qty)
+local function Add(map, itemID, unit, qty, buyout)
   local list = map[itemID]
   if not list then list = {}; map[itemID] = list end
-  list[#list + 1] = { unit = unit, qty = qty }
+  list[#list + 1] = { unit = unit, qty = qty, buyout = buyout }
 end
 
 function AH:StartFullScan()
@@ -148,6 +151,7 @@ function AH:ProcessReplicate()
   local tracked = self:TrackedIDs()
   local listings, unknown = {}, {}
   local index = 0
+  local suffixSeen = {}
 
   local function Step()
     if not isOpen then
@@ -161,14 +165,19 @@ function AH:ProcessReplicate()
       if itemID and count and count > 0 and buyout and buyout > 0 then
         local unit = buyout / count
         if tracked[itemID] then
-          Add(listings, itemID, unit, count)
+          Add(listings, itemID, unit, count, buyout)
+          if name and not suffixSeen[itemID] and name:find(" of ", 1, true) then
+            suffixSeen[itemID] = true
+            local base = U.ItemName(itemID)
+            if base and name ~= base and name:sub(1, #base + 4) == base .. " of " then AH:MarkSuffix(itemID, name) end
+          end
         elseif name then
           if ns.Items:Offer(name, itemID, "ah") then
             tracked[itemID] = true
-            Add(listings, itemID, unit, count)
+            Add(listings, itemID, unit, count, buyout)
           end
         elseif not hasAll then
-          Add(unknown, itemID, unit, count)
+          Add(unknown, itemID, unit, count, buyout)
         end
       end
     end
@@ -200,6 +209,17 @@ end
 local isCommodity, auctions = {}, {}
 function AH:IsCommodity(itemID) return isCommodity[itemID] end
 function AH:GetAuctions(itemID) return auctions[itemID] end
+
+-- Random-suffix gear (Data/Items.lua, or seen with a suffix in game): searched by name.
+function AH:IsSuffixItem(itemID)
+  return itemID ~= nil and ((ns.Data.RandomSuffixItems and ns.Data.RandomSuffixItems[itemID])
+    or (ns.db and ns.db.suffixItems[itemID])) and true or false
+end
+function AH:MarkSuffix(itemID, seenAs)
+  if not itemID or not ns.db or ns.db.suffixItems[itemID] then return end
+  ns.db.suffixItems[itemID] = true
+  ns:Log("AH", ("%s comes with random suffixes (%s): searched by name from now on"):format(U.ItemName(itemID) or itemID, seenAs or "?"))
+end
 
 -- Queue item IDs for a fresh search (duplicates are ignored). front = search these first.
 function AH:QueueSearch(itemIDs, front)
@@ -237,6 +257,9 @@ function AH:SetPaused(value)
   if not paused then self:Pump() end
 end
 
+-- One refresh run's counts, for the line written when it finishes.
+local run = { searches = 0, waits = 0, retries = 0, skipped = 0 }
+
 local function FinishCurrent(listings, totalQty, failed)
   local c = current
   current = nil
@@ -249,7 +272,12 @@ local function FinishCurrent(listings, totalQty, failed)
     ns:Fire("PRICES_UPDATED", c.itemID)
   end
   if #queue == 0 then
-    AH:SetStatus(failed and "Refresh finished (some items didn't answer)." or "Refresh finished.")
+    local extra = {}
+    if run.waits > 0 then extra[#extra + 1] = ("waited for the AH %d times"):format(run.waits) end
+    if run.retries > 0 then extra[#extra + 1] = ("%d retried"):format(run.retries) end
+    if run.skipped > 0 then extra[#extra + 1] = ("%d didn't answer"):format(run.skipped) end
+    AH:SetStatus(("Refresh finished: %d searches%s."):format(run.searches, #extra > 0 and (", " .. table.concat(extra, ", ")) or ""))
+    run.searches, run.waits, run.retries, run.skipped = 0, 0, 0, 0
   end
   ns:Fire("AH_QUEUE")
   ns.After(0, function() AH:Pump() end)
@@ -261,27 +289,44 @@ local function OnTimeout()
   c.tries = c.tries + 1
   current = nil
   if c.tries <= SEARCH_RETRIES and isOpen then
-    queue[#queue + 1] = c -- try again after the others, so one silent item can't hold up the rest
+    -- start over (name search again for suffix gear), after the others, so one silent item
+    -- can't hold up the rest
+    c.step, c.key, c.browse, c.waiting = nil, nil, nil, nil
+    queue[#queue + 1] = c
     queued[c.itemID] = true
+    run.retries = run.retries + 1
     AH:SetStatus(("No answer for %s, retrying (%d/%d)..."):format(U.ItemName(c.itemID) or c.itemID, c.tries, SEARCH_RETRIES))
   else
+    run.skipped = run.skipped + 1
     AH:SetStatus(("No answer for %s, skipped."):format(U.ItemName(c.itemID) or c.itemID))
   end
   ns:Fire("AH_QUEUE")
   ns.After(0.5, function() AH:Pump() end)
 end
 
--- Send the next search. In manual mode only a click (fromClick = true) may send.
+local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local function IsGear(itemID)
+  if not GetInstant then return false end
+  local ok, _, _, _, _, _, classID = pcall(GetInstant, itemID)
+  return ok and (classID == 2 or classID == 4)
+end
+
+-- Send the next query: a new item from the queue, or the next step for the current one (suffix
+-- gear: the name search, then the cheapest suffix's listings). In manual mode only a click
+-- (fromClick = true) may send.
 function AH:Pump(fromClick)
-  if current or #queue == 0 or not isOpen or not C() then return end
+  if not isOpen or not C() then return end
+  if current and not current.waiting then return end -- an answer is pending
+  if not current and #queue == 0 then return end
   if paused and not fromClick then return end
   if manualMode and not fromClick then
-    self:SetStatus(("%d items waiting: click Refresh to send the next search."):format(#queue))
+    self:SetStatus(("%d items waiting: click Refresh to send the next search."):format(#queue + (current and 1 or 0)))
     return
   end
   local api = C()
   if api.IsThrottledMessageSystemReady and not api.IsThrottledMessageSystemReady() then
-    self:SetStatus("Auction house is busy, waiting...")
+    run.waits = run.waits + 1
+    self:SetStatus("Auction house is busy, waiting...", true)
     return -- AUCTION_HOUSE_THROTTLED_SYSTEM_READY calls Pump again
   end
   local wait = MIN_INTERVAL - (GetTime() - lastSend)
@@ -289,13 +334,28 @@ function AH:Pump(fromClick)
     ns.After(wait, function() AH:Pump() end)
     return
   end
-  current = table.remove(queue, 1)
-  queued[current.itemID] = nil
-  current.key = api.MakeItemKey(current.itemID)
-  current.listings = {}
+  if not current then
+    current = table.remove(queue, 1)
+    queued[current.itemID] = nil
+    if self:IsSuffixItem(current.itemID) and api.SendBrowseQuery then
+      local name = U.ItemName(current.itemID)
+      if name then current.step, current.searchName = "browse", name end
+    end
+    current.step = current.step or "item"
+  end
+  current.waiting = nil
   lastSend = GetTime()
-  self:SetStatus(("Searching %s (%d left)..."):format(U.ItemName(current.itemID) or current.itemID, #queue), true)
-  api.SendSearchQuery(current.key, Sorts(), false) -- as Blizzard's Buy tab: own auctions not split out
+  run.searches = run.searches + 1
+  local label = U.ItemName(current.itemID) or current.itemID
+  if current.step == "browse" then
+    self:SetStatus(("Searching %s, every suffix (%d left)..."):format(label, #queue), true)
+    api.SendBrowseQuery({ searchString = current.searchName, sorts = Sorts(), filters = {}, itemClassFilters = {} })
+  else
+    current.key = current.key or api.MakeItemKey(current.itemID)
+    self:SetStatus(("Searching %s (%d left)..."):format(label, #queue), true)
+    api.SendSearchQuery(current.key, Sorts(), false) -- as Blizzard's Buy tab: own auctions not split out
+  end
+  if current.timer then current.timer:Cancel() end
   current.timer = ns.NewTimer(SEARCH_TIMEOUT, OnTimeout)
 end
 
@@ -306,10 +366,11 @@ local function ReadCommodity(itemID)
   for i = 1, api.GetNumCommoditySearchResults(itemID) or 0 do
     local r = api.GetCommoditySearchResultInfo(itemID, i)
     if r and r.unitPrice and r.quantity and r.quantity > 0 then
-      listings[#listings + 1] = { unit = r.unitPrice, qty = r.quantity }
+      listings[#listings + 1] = { unit = r.unitPrice, qty = r.quantity, buyout = r.unitPrice * r.quantity }
     end
   end
   local total = api.GetCommoditySearchResultsQuantity and api.GetCommoditySearchResultsQuantity(itemID)
+  ns.Pricing:SetKind(itemID, "commodity")
   return listings, total
 end
 
@@ -320,20 +381,24 @@ local function ReadItem(itemKey)
     local r = api.GetItemSearchResultInfo(itemKey, i)
     if r and r.buyoutAmount and r.buyoutAmount > 0 then
       local qty = (r.quantity and r.quantity > 0) and r.quantity or 1
-      listings[#listings + 1] = { unit = r.buyoutAmount / qty, qty = qty }
+      listings[#listings + 1] = { unit = r.buyoutAmount / qty, qty = qty, buyout = r.buyoutAmount }
       if r.auctionID and not r.containsOwnerItem then
-        list[#list + 1] = { auctionID = r.auctionID, buyout = r.buyoutAmount, qty = qty }
+        list[#list + 1] = { auctionID = r.auctionID, buyout = r.buyoutAmount, qty = qty, itemKey = itemKey }
       end
     end
   end
-  table.sort(list, function(a, b) return a.buyout / a.qty < b.buyout / b.qty end)
+  table.sort(list, function(a, b)
+    if a.buyout ~= b.buyout then return a.buyout < b.buyout end
+    return a.qty > b.qty
+  end)
   isCommodity[itemKey.itemID] = false
   auctions[itemKey.itemID] = list
+  ns.Pricing:SetKind(itemKey.itemID, "item")
   return listings
 end
 
 ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, itemID)
-  if not current or current.itemID ~= itemID then return end
+  if not current or current.waiting or current.itemID ~= itemID then return end
   local listings, total = ReadCommodity(itemID)
   local api = C()
   if api.HasFullCommoditySearchResults and not api.HasFullCommoditySearchResults(itemID) and #listings == 0 then
@@ -342,20 +407,85 @@ ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, itemID)
   FinishCurrent(listings, total)
 end)
 
+-- Go on with the current item's next query (sent by Pump, which respects the throttle).
+local function NextStep(c, step, key)
+  if c.timer then c.timer:Cancel(); c.timer = nil end
+  c.step, c.key, c.waiting = step, key, true
+  AH:Pump()
+end
+
 ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(_, itemKey)
-  if not current or not itemKey or itemKey.itemID ~= current.itemID then return end
+  local c = current
+  if not c or c.waiting or c.step ~= "item" or not itemKey or itemKey.itemID ~= c.itemID then return end
+  if c.key and (itemKey.itemSuffix or 0) ~= (c.key.itemSuffix or 0) then return end -- another suffix
   local api = C()
   local listings = ReadItem(itemKey)
   if api.HasFullItemSearchResults and not api.HasFullItemSearchResults(itemKey) and #listings == 0 then
     return
   end
+  if c.browse then
+    -- the other suffixes at their cheapest price, one listing each
+    for i = 2, #c.browse do
+      local r = c.browse[i]
+      listings[#listings + 1] = { unit = r.minPrice, qty = 1, buyout = r.minPrice }
+    end
+    FinishCurrent(listings, c.browseTotal)
+    return
+  end
+  if #listings == 0 and not c.probed and api.SendBrowseQuery and IsGear(c.itemID) then
+    -- nothing under the plain item: gear may only exist with suffixes ("of the Bear")
+    local name = U.ItemName(c.itemID)
+    if name then
+      c.probed, c.searchName = true, name
+      NextStep(c, "browse", nil)
+      return
+    end
+  end
   FinishCurrent(listings)
+end)
+
+local function OnBrowseResults()
+  local c = current
+  if not c or c.waiting or c.step ~= "browse" then return end
+  local api = C()
+  local rows, total, suffixed = {}, 0, false
+  for _, r in ipairs(api.GetBrowseResults() or {}) do
+    local key = r.itemKey
+    if key and key.itemID == c.itemID and r.minPrice and not U.IsSecret(r.minPrice) and r.minPrice > 0 then
+      rows[#rows + 1] = r
+      total = total + (r.totalQuantity or 0)
+      if (key.itemSuffix or 0) ~= 0 then suffixed = true end
+    end
+  end
+  if #rows == 0 and api.HasFullBrowseResults and not api.HasFullBrowseResults() then
+    if not c.askedMore and api.RequestMoreBrowseResults then
+      c.askedMore = true
+      api.RequestMoreBrowseResults()
+    end
+    return -- more results are coming (AUCTION_HOUSE_BROWSE_RESULTS_ADDED); the timeout covers a stall
+  end
+  if suffixed then AH:MarkSuffix(c.itemID, "AH search") end
+  if #rows == 0 then
+    FinishCurrent({}, 0) -- none listed, under any suffix
+    return
+  end
+  table.sort(rows, function(a, b) return a.minPrice < b.minPrice end)
+  c.browse, c.browseTotal = rows, total
+  NextStep(c, "item", rows[1].itemKey) -- the cheapest suffix's listings, so it can be bought
+end
+ns:On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", OnBrowseResults)
+ns:On("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", OnBrowseResults)
+ns:On("AUCTION_HOUSE_BROWSE_FAILURE", function()
+  if current and current.step == "browse" and not current.waiting then
+    if current.timer then current.timer:Cancel() end
+    OnTimeout()
+  end
 end)
 
 ns:On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() AH:Pump() end)
 
 ns:On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
-  if current then
+  if current and not current.waiting then
     if current.timer then current.timer:Cancel() end
     OnTimeout()
   end
@@ -363,7 +493,7 @@ end)
 
 -- If the client blocks automated searches, fall back to one search per click.
 ns:On("ADDON_ACTION_BLOCKED", function(_, addonName, func)
-  if addonName == ADDON and type(func) == "string" and func:find("SendSearchQuery", 1, true) then
+  if addonName == ADDON and type(func) == "string" and (func:find("SendSearchQuery", 1, true) or func:find("SendBrowseQuery", 1, true)) then
     manualMode = true
     if current then
       queue[#queue + 1] = { itemID = current.itemID, tries = current.tries }
@@ -437,12 +567,19 @@ function Buy:Begin(part)
       if Buy.state == "quoting" then SetBuy("failed", "the AH didn't answer with a price; try again") end
     end, "buy quote timeout")
   elseif isCommodity[part.itemID] == false then
+    -- items are sold per listing: buy the cheapest listing(s) covering what's needed, so one
+    -- writ is the cheapest single one, not a stack of 32 that's cheaper per unit
     local list = auctions[part.itemID]
-    local a = list and list[1]
+    local a, picks
+    if list and #list > 0 then
+      picks = select(3, ns.Pricing:CheapestCover(list, part.qty))
+      for _, i in ipairs(picks or {}) do
+        if not a or list[i].buyout < a.buyout then a = list[i] end
+      end
+    end
     if not a then SetBuy("failed", ("no %s listed any more"):format(name)); return false end
     self.auction, self.price = a, a.buyout
-    local each = part.quote and part.qty > 0 and part.quote / part.qty
-    if each and a.buyout / a.qty > each then self.increase = a.buyout - each * a.qty end
+    if #picks == 1 and part.quote and a.buyout > part.quote then self.increase = a.buyout - part.quote end
     SetBuy("confirm", ("%s x%d for %s"):format(name, a.qty, U.Money(a.buyout)))
   else
     SetBuy("failed", ("search %s again first"):format(name))
