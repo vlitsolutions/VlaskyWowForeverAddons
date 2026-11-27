@@ -1,4 +1,6 @@
-# Vlasky Commerce
+# HClerk - Writs, Waylaid & Commerce Authority
+
+Published as **HClerk**; the addon folder, the saved variables and `/vcomm` keep the name VlaskyCommerce, so nothing is lost when you update.
 
 A helper for the WoW: Forever supply factions, **Azeroth Commerce Authority** (Alliance) and **Durotar Supply and Logistics** (Horde). It tracks Craftsman's Writs, Waylaid Supply Crates and Merchant's Favor recipes, and prices them on the Auction House.
 
@@ -16,15 +18,15 @@ The `.toc` must sit directly inside `AddOns\VlaskyCommerce\`. The addon targets 
 
 ## Opening it
 
-- **Minimap button:**
+- **Minimap button** (a Waylaid crate with an **H** on it):
   - Left-click opens the window.
   - Right-click opens it on the Waylaid Crates tab.
   - Drag to move the button around the minimap.
   - Hovering shows a summary: standing, Favor, reputation gained today, writs delivered and waiting, writs ready in your bags (with the rep each gives and the turn-in zone), sealed crates and the reset timer.
 - **Addon compartment:** the same entry is in the minimap's addon menu.
-- **Slash command:** `/vcomm` (or `/vlaskycommerce`).
+- **Slash command:** `/hclerk` (or `/vcomm`, `/vlaskycommerce`).
 
-The window header shows your standing and progress, Merchant's Favor, reputation gained today and the time until the daily reset. It also has a **Waypoint to camp** button.
+The window opens 1060 wide, enough for every Writs column (drag the corner to resize it). Its header shows your standing and progress, Merchant's Favor, reputation gained today and the time until the daily reset. It also has a **Waypoint to camp** button.
 
 ## Window tabs
 
@@ -190,7 +192,7 @@ Name matching uses English item names, so other client languages will learn fewe
 
 | Command | What it does |
 |---|---|
-| `/vcomm` | Open or close the window |
+| `/hclerk` or `/vcomm` | Open or close the window (every command below works with either) |
 | `/vcomm writs` | Today's writ summary |
 | `/vcomm rep` | Supply-faction standing and the faction ID found |
 | `/vcomm prices` | Stored prices for this AH and the last full scan time |

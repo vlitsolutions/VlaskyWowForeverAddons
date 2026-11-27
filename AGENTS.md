@@ -5,7 +5,7 @@ repository, the VlaskyCommerce addon, or any file from them.
 
 ## The code and data here are protected
 
-VlaskyCommerce and everything in this repository are © 2026 vlitsolutions. All rights reserved.
+VlaskyCommerce (published as **HClerk**) and everything in this repository are © 2026 vlitsolutions. All rights reserved.
 The data was collected and checked in game by the owner over many hours of play, and it is the
 valuable part of this project. Publishing the addon on CurseForge, Wago or GitHub doesn't make it
 free to reuse.

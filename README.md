@@ -6,9 +6,9 @@ Forever runs on the modern (Midnight, 12.x) client, so these addons use the Main
 
 | Addon | What it does |
 |---|---|
-| [VlaskyCommerce](VlaskyCommerce/README.md) | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
+| [VlaskyCommerce](VlaskyCommerce/README.md), published as **HClerk - Writs, Waylaid & Commerce Authority** | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
 
-The code and data are protected (© 2026 vlitsolutions, all rights reserved). [`AGENTS.md`](AGENTS.md) tells AI agents and other tools not to copy the code or read the data; a copy ships inside the addon. The page kit for CurseForge and Wago (name options, summary, description, logo) is in [`public/`](public/README.md).
+The code and data are protected (© 2026 vlitsolutions, all rights reserved). [`AGENTS.md`](AGENTS.md) tells AI agents and other tools not to copy the code or read the data; a copy ships inside the addon. The page kit for CurseForge and Wago (name, summary, description, logo, screenshots) is in [`public/`](public/README.md).
 
 ## Install
 
@@ -53,6 +53,16 @@ It fails on any global the addon leaks.
 **`globals_check.py`** reports any global that isn't on its known-API list, including in code paths the scenario tests never reach.
 
 The mock lays frames out lazily, the way the client does: a frame sized only by its anchors reads 0 wide until the next frame, when `OnSizeChanged` fires. It checks behaviour, not every widget call signature, so in-game testing is still needed after big UI changes.
+
+## Page screenshots
+
+`tools/screens/make_screens.py` renders the feature images in `public/screenshots/` from the addon's own UI: it runs the addon in the mock with a made-up play session (`scene.lua`), collects every visible frame, texture and text (`collect.lua`, with `pre.lua` recording what the test mock doesn't keep), draws them in a WoW-like style (`render.py`) and adds the captions and callouts (`compose.py`). Fonts and icons are free stand-ins; no game art is used.
+
+```
+pip install lupa pillow
+python3 tools/screens/make_screens.py          # public/screenshots/*.png
+python3 tools/screens/make_screens.py --raw    # also the bare UI renders, in tools/out/screens/
+```
 
 ## Reading an addon's log
 
@@ -99,6 +109,7 @@ tools/read_log.py         print an addon's log from its SavedVariables file
 tools/bake_saved_data.py  build an in-game scan into the addon's data
 tools/build_data.py       look items up in Blizzard's Game Data API (needs your own API client)
 tools/test/               WoW API mock and test runners
-public/                   CurseForge / Wago page kit: names, summary, description, logo
+tools/screens/            page screenshots rendered from the addon's UI
+public/                   CurseForge / Wago page kit: name, summary, description, logo, screenshots
 AGENTS.md                 rules for AI agents (a copy ships in VlaskyCommerce/)
 ```

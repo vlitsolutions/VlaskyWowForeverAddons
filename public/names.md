@@ -1,4 +1,8 @@
-# Name options
+# Name
+
+**Chosen: HClerk - Writs, Waylaid & Commerce Authority** (2026-11-27). In game the addon is listed as **HClerk**, with `/hclerk` (and the old `/vcomm`). The folder stays `VlaskyCommerce`, so saved data carries over.
+
+## The options that were proposed
 
 People find these addons by typing **Commerce Authority**, **Waylaid** (or "waylaid crate") and
 **writ** / **writs**. Horde players also type **Durotar Supply**. On CurseForge and Wago the

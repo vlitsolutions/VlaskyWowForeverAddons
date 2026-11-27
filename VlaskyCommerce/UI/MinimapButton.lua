@@ -6,6 +6,8 @@ local MB = {}
 ns.UI.MinimapButton = MB
 
 local button
+local CRATE_ITEM = 248549 -- Waylaid Crate: its icon is the button's picture
+local CRATE_ICON = "Interface\\Icons\\INV_Crate_02" -- if the client has no icon for it
 
 -- Tooltip shared by the minimap button and the addon compartment
 function MB:FillTooltip(tt)
@@ -105,11 +107,21 @@ function MB:Create()
   background:SetSize(20, 20)
   background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
   background:SetPoint("TOPLEFT", 7, -5)
+  -- the icon: the game's own Waylaid crate with an "H" (HClerk) on it
   local icon = button:CreateTexture(nil, "ARTWORK")
-  icon:SetSize(17, 17)
-  icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_02")
-  icon:SetPoint("TOPLEFT", 7, -6)
+  icon:SetSize(18, 18)
+  icon:SetPoint("TOPLEFT", 7, -5)
+  local crate = U.ItemIcon(CRATE_ITEM)
+  icon:SetTexture((crate and crate ~= 134400) and crate or CRATE_ICON)
+  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- trims the icon's own border, as minimap icons do
   button.icon = icon
+  local letter = button:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  letter:SetPoint("CENTER", icon, "CENTER", 1, 0)
+  local font = letter.GetFont and letter:GetFont()
+  if font then letter:SetFont(font, 14, "THICKOUTLINE") end
+  letter:SetTextColor(1, 0.82, 0)
+  letter:SetText("H")
+  button.letter = letter
 
   button:SetScript("OnClick", ns.Safe("minimap click", function(_, mouse)
     if mouse == "RightButton" then

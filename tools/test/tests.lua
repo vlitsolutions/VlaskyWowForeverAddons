@@ -486,7 +486,7 @@ end
 CursorOn(hrf, "have")
 M.Script(hrf, "OnEnter")
 local plain = table.concat(GameTooltip.lines, "\n")
-check(GameTooltip.lines[1] == "Lesser Troll's Blood Elixir" and not plain:find("Vlasky Commerce", 1, true) and not plain:find("Rewards", 1, true), "item cell: plain item tooltip")
+check(GameTooltip.lines[1] == "Lesser Troll's Blood Elixir" and not plain:find(ns.title, 1, true) and not plain:find("Rewards", 1, true), "item cell: plain item tooltip")
 CursorOn(hrf, "name")
 M.Advance(0.2)
 check(table.concat(GameTooltip.lines, "\n"):find("Rewards", 1, true), "moving to the order name shows our tooltip")
@@ -510,7 +510,7 @@ for _, tab in ipairs(ns.UI.Tabs) do
       if tab.id == "writs" then
         local own, rewards = 0, 0
         for _, line in ipairs(GameTooltip.lines) do
-          if line:find("Vlasky Commerce", 1, true) then own = own + 1 end
+          if line:find(ns.title, 1, true) then own = own + 1 end
           if line:find("Rewards", 1, true) then rewards = rewards + 1 end
         end
         check(own == 0 and rewards == 1, "row tooltip shows the details once (no second copy from the item hook)")
@@ -629,6 +629,9 @@ check(rt.identify:GetText() == "Find made items" and rt.identify:IsEnabled(), "a
 check(rt.summary:GetText():find("know what they make", 1, true), "the summary counts the recipes that know what they make")
 
 -- minimap tooltip and addon compartment
+local mmb = _G.VlaskyCommerceMinimapButton
+check(mmb and mmb.letter and mmb.letter:GetText() == "H" and mmb.icon, "minimap button: a crate with an H on it")
+check(ns.title == "HClerk" and SlashCmdList.VLASKYCOMMERCE and SLASH_VLASKYCOMMERCE3 == "/hclerk", "named HClerk, with /hclerk")
 ns.UI.MinimapButton:FillTooltip(GameTooltip)
 local hasRep = false
 for _, line in ipairs(GameTooltip.lines) do if line:find("rep", 1, true) then hasRep = true end end
@@ -811,7 +814,7 @@ section("item tooltips")
 ---------------------------------------------------------------------------
 local function Hover(id) return table.concat(M.HoverItem(id), "\n") end
 local wt = Hover(264017)
-check(wt:find("Vlasky Commerce", 1, true), "writ item tooltip has our section")
+check(wt:find(ns.title, 1, true), "writ item tooltip has our section")
 check(wt:find("Rewards", 1, true) and wt:find("+75", 1, true), "writ tooltip: reputation")
 check(wt:find("Cost to finish  (AH ", 1, true), "writ tooltip: cost with the price age")
 check(wt:find("Writ |", 1, true) and wt:find("each)", 1, true), "writ tooltip: writ and crafted item priced, per unit")
@@ -831,12 +834,12 @@ check(ct:find("15/20", 1, true) and ct:find("each)", 1, true), "partial bundle: 
 check(ct:find("Cheapest to finish", 1, true) and ct:find("Per Favor", 1, true), "crate tooltip: cheapest to finish and per Favor")
 check(Hover(248700):find("Sealed and ready", 1, true), "sealed crate tooltip says where to hand it in")
 check(Hover(248549):find("Read the label", 1, true), "unread crate tooltip")
-check(not Hover(765):find("Vlasky Commerce", 1, true), "other items' tooltips untouched")
+check(not Hover(765):find(ns.title, 1, true), "other items' tooltips untouched")
 
 ---------------------------------------------------------------------------
 section("log")
 ---------------------------------------------------------------------------
-check(LogHas("===== session start: Vlasky Commerce") and LogHas("character Vlasky Horezu") and LogHas("addons loaded: VlaskyCommerce"), "session header")
+check(LogHas("===== session start: " .. ns.title) and LogHas("character Vlasky Horezu") and LogHas("addons loaded: VlaskyCommerce"), "session header")
 check(LogHas("AH tabs set up on AuctionHouseFrame (right-side tabs)"), "AH setup logged")
 check(LogHas("[AH] full scan:") and LogHas("Full scan done"), "full scan logged")
 check(LogHas("vendor scan: " .. FACTION.vendors.Alchemy), "vendor scan logged")

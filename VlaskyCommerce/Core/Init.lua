@@ -1,9 +1,9 @@
--- Vlasky Commerce: namespace, event dispatch, internal messages, log, saved variables.
+-- HClerk (folder VlaskyCommerce): namespace, event dispatch, internal messages, log, saved variables.
 local ADDON, ns = ...
 
 ns.name = ADDON
-ns.title = "Vlasky Commerce"
-ns.BUILD = "0.1.5" -- code version; the .toc's Version is only re-read after a client restart
+ns.title = "HClerk" -- the public name; the folder and saved variables keep "VlaskyCommerce"
+ns.BUILD = "0.1.6" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
 
@@ -180,7 +180,7 @@ end
 ---------------------------------------------------------------------------
 -- Output (everything printed also goes to the log)
 ---------------------------------------------------------------------------
-local PREFIX = "|cff33ff99Vlasky Commerce|r:"
+local PREFIX = "|cff33ff99HClerk|r:"
 
 function ns:Print(...)
   print(PREFIX, ...)
@@ -339,6 +339,7 @@ end)
 ---------------------------------------------------------------------------
 SLASH_VLASKYCOMMERCE1 = "/vcomm"
 SLASH_VLASKYCOMMERCE2 = "/vlaskycommerce"
+SLASH_VLASKYCOMMERCE3 = "/hclerk"
 
 local commands = {}
 ns.commands = commands

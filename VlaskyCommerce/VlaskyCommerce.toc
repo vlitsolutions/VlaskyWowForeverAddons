@@ -1,9 +1,9 @@
 ## Interface: 16001
-## Title: Vlasky Commerce
-## Notes: Azeroth Commerce Authority / Durotar Supply and Logistics helper for WoW: Forever. Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes and Auction House costs.
+## Title: HClerk
+## Notes: Writs, Waylaid & Commerce Authority: Craftsman's Writs, Waylaid Crates and Merchant's Favor recipes, priced from the auction house, for Azeroth Commerce Authority and Durotar Supply and Logistics rep.
 ## Author: Vlasky (vlitsolutions)
-## Version: 0.1.5
-## IconTexture: Interface\Icons\INV_Misc_Coin_02
+## Version: 0.1.6
+## IconTexture: Interface\Icons\INV_Crate_02
 ## SavedVariables: VlaskyCommerceDB
 ## SavedVariablesPerCharacter: VlaskyCommerceCharDB
 ## AddonCompartmentFunc: VlaskyCommerce_OnAddonCompartmentClick

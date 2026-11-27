@@ -101,7 +101,7 @@ function MW:Create()
   if frame then return frame end
   frame = CreateFrame("Frame", "VlaskyCommerceFrame", UIParent)
   local pos = ns.db.window
-  frame:SetSize(pos.w or 900, pos.h or 540)
+  frame:SetSize(pos.w or 1060, pos.h or 560) -- wide enough for every Writs column
   if pos.point then
     frame:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, pos.x or 0, pos.y or 0)
   else

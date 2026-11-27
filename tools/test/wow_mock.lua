@@ -242,6 +242,14 @@ local function ComputeRect(f, depth)
   return left, bottom, w, h
 end
 
+-- Rect of any frame or region from its anchors (left, bottom, width, height), for tools.
+function M.RectOf(f)
+  memo = {}
+  local l, b, w, h = ComputeRect(f)
+  memo = nil
+  return l, b, w, h
+end
+
 -- One layout pass over visible frames; fires OnSizeChanged where the size changed.
 function M.Layout()
   for _ = 1, 8 do

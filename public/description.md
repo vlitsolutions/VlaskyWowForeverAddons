@@ -1,4 +1,4 @@
-# Commerce Authority Broker
+# HClerk - Writs, Waylaid & Commerce Authority
 
 **Azeroth Commerce Authority (Alliance) and Durotar Supply and Logistics (Horde) reputation for the least gold in WoW: Forever.**
 
@@ -57,13 +57,13 @@ Customers, turn-in zones, coin pouch averages, vendor lists, the recipes you kno
 
 1. Install the addon, log in and open the auction house.
 2. Open the **Craftsman** or **Waylaid** tab and press **Full scan**.
-3. Open the window from the minimap button, the addon compartment or `/vcomm`.
+3. Open the window from the minimap button (the crate with an **H**), the addon compartment or `/hclerk`.
 
 ## Slash commands
 
 | Command | What it does |
 |---|---|
-| `/vcomm` | Open or close the window |
+| `/hclerk` or `/vcomm` | Open or close the window |
 | `/vcomm writs` | Today's writ summary |
 | `/vcomm rep` | Your supply-faction standing |
 | `/vcomm identify` | Find what every Merchant's Favor recipe makes |
