@@ -253,7 +253,8 @@ check(P:Cost(264019, 1) == 3000, "a writ costs its cheapest single listing (writ
 section("auction house: full scan, name learning, refresh, timeouts")
 ---------------------------------------------------------------------------
 M.AddItem(91000, "Recipe: Lesser Troll's Blood Elixir")
-M.AddItem(92000, "Elixir of Lesser Spirit", false) -- a Favor recipe's product, name not cached: learned via item load
+M.AddItem(92000, "Testbrew Elixir", false) -- a made-up tracked item (real names come built in), name not cached: learned via item load
+ns.Items:Track("Testbrew Elixir")
 M.auctions = {
   { name = "Silverleaf", count = 20, buyout = 400, itemID = 765 },
   { name = "Silverleaf", count = 5, buyout = 75, itemID = 765 },
@@ -271,7 +272,7 @@ M.Advance(2)
 check(ns.Pricing:Get(765).min == 15, "unit price from replicate (75/5 = 15)")
 check(ns.Items:GetID("Recipe: Lesser Troll's Blood Elixir") == 91000, "recipe ID learned from the scan")
 check(ns.Pricing:Get(91000) ~= nil, "recipe priced")
-check(ns.Items:GetID("Elixir of Lesser Spirit") == 92000, "item ID learned via item data load")
+check(ns.Items:GetID("Testbrew Elixir") == 92000, "item ID learned via item data load")
 check(ns.Pricing:Get(92000) and ns.Pricing:Get(92000).min == 800, "priced after load")
 check(ns.Items:GetID("Waylaid Crate: Expert Ore") == 248692, "crate IDs built in from the earlier scan")
 check(ns.Pricing:Get(2770) and ns.Pricing:Get(2770).total == 0, "tracked item absent from scan = none listed")
@@ -427,7 +428,32 @@ check(InLog("profession window Tailoring"), "profession window logged")
 local tracked = ns.AH:TrackedIDs()
 check(tracked[253892] and tracked[253891] and tracked[2320], "recipes, what they make and reagents are priced by the full scan")
 -- what a recipe makes when nothing has said yet: first the ID step seen in the pairs we know
--- (Silky Boots: recipe 253892, item 253891), then the IDs right around the recipes still missing one
+-- (Silky Boots: recipe 253892, item 253891), then the IDs right around the recipes still missing one.
+-- Every real recipe knows what it makes now (built in), so this runs on a made-up Cooking list.
+local builtinMissing, builtinTotal = {}, 0
+for _, prof in ipairs(ns.Data.PROFESSIONS) do
+  for _, r in ipairs(ns.Vendor:GetRecipes(prof)) do
+    local made, _, enchant = RI:Created(prof, r.name)
+    if r.source == "builtin" and not enchant then
+      builtinTotal = builtinTotal + 1
+      if not made then builtinMissing[#builtinMissing + 1] = prof .. ":" .. r.name end
+    end
+  end
+end
+check(builtinTotal > 100 and #builtinMissing == 0, "every built-in recipe knows what it makes (" .. builtinTotal
+  .. " checked; missing: " .. table.concat(builtinMissing, ", ") .. ")")
+local realCooking = ns.db.vendors[SIDE] and ns.db.vendors[SIDE].Cooking
+ns.db.vendors[SIDE] = ns.db.vendors[SIDE] or {}
+local testDishes = {}
+for i = 1, 6 do
+  local id = 96000 + i * 40
+  M.AddItem(id, "Recipe: Testdish " .. i)
+  testDishes[i] = { name = "Testdish " .. i, fullName = "Recipe: Testdish " .. i, itemID = id, cost = 45 }
+end
+ns.db.vendors[SIDE].Cooking = { t = 1, items = testDishes }
+local byProf, allSteps = RI:Steps()
+local step = allSteps[1]
+check(step and step ~= 0, "an ID step seen in the pairs we know (" .. tostring(step) .. ")")
 local pat, near, nearOff
 local candidates = {}
 for _, prof in ipairs(ns.Data.PROFESSIONS) do
@@ -437,13 +463,12 @@ for _, prof in ipairs(ns.Data.PROFESSIONS) do
   end
 end
 for _, e in ipairs(candidates) do
-  if not pat and not M.items[e.itemID - 1] then pat = e end
+  if not pat and not M.items[e.itemID + step] then pat = e end
 end
 check(pat, "recipes that don't know what they make yet")
-M.AddItem(pat.itemID - 1, pat.name, false) -- the usual step, recipe ID - 1
+M.AddItem(pat.itemID + step, pat.name, false) -- the usual step
 -- one off the pattern: an ID near its recipe that the pattern won't try for any recipe
 -- (recipe IDs are dense, so another recipe's step can land on it)
-local byProf, allSteps = RI:Steps()
 local tried = {}
 for _, m in ipairs((RI:MissingCreated())) do
   for _, d in ipairs(byProf[m.prof] or {}) do tried[m.recipeID + d] = true end
@@ -453,7 +478,7 @@ for _, e in ipairs(candidates) do
   if not near and e ~= pat then
     for off = -8, 8 do
       local id = e.itemID + off
-      if not near and off ~= 0 and off ~= -1 and not tried[id] and not M.items[id] then near, nearOff = e, off end
+      if not near and off ~= 0 and off ~= step and not tried[id] and not M.items[id] then near, nearOff = e, off end
     end
   end
 end
@@ -461,7 +486,7 @@ check(near, "a recipe with an ID nearby that the pattern doesn't try")
 M.AddItem(near.itemID + nearOff, near.name, false) -- off the pattern
 RI:GuessByPattern()
 M.Advance(120)
-check(RI:Created(pat.prof, pat.name) == pat.itemID - 1, "made item found by the ID step of the known pairs")
+check(RI:Created(pat.prof, pat.name) == pat.itemID + step, "made item found by the ID step of the known pairs")
 check(not RI:Created(near.prof, near.name), "the pattern alone misses one off the pattern")
 local _, knownBefore, totalMade = RI:MissingCreated()
 check(RI:Identify(), "identify starts")
@@ -471,6 +496,7 @@ check(RI:Created(near.prof, near.name) == near.itemID + nearOff, "the IDs around
 local _, knownAfter = RI:MissingCreated()
 check(not RI.identifying and knownAfter == knownBefore + 1 and InLog("identify:"), "identify finishes and logs what it found")
 check(totalMade > knownAfter and knownAfter >= 4, "recipes that make an item are counted (" .. knownAfter .. " of " .. totalMade .. ")")
+ns.db.vendors[SIDE].Cooking = realCooking
 local spt = RI.ParseTooltip({ { leftText = "Use: Teaches you how to sew Silky Cape.", type = 38, spellID = 777 } }, "Silky Cape")
 check(spt.spellIDs and spt.spellIDs[1] == 777, "a spell ID on a tooltip line is kept")
 check(RI.DescribeLines({ { leftText = "x", type = 38, spellID = 777 } }):find("spellID=777", 1, true), "the log shows a tooltip line's other fields")
@@ -672,11 +698,12 @@ M.Click(rrf)
 check(#rt.table.flat == before + 5 and rt.table.flat[3].isChild, "a click opens the recipe like an accordion")
 M.Click(rrf)
 check(#rt.table.flat == before, "and closes it again")
-rt.state.search = "Silky Sash"
+rt.state.prof, rt.state.search = "Alchemy", "Elixir of Test Brightness" -- made up, so nothing is known about it
 rt:Refresh()
-local sash
-for _, r in ipairs(rt.table.flat) do if r.recipe and r.recipe.name == "Silky Sash" then sash = r end end
-check(sash and sash.children and #sash.children >= 2 and sash.children[1].cells.name:find("not known yet", 1, true), "a recipe without known reagents opens too")
+local unknown
+for _, r in ipairs(rt.table.flat) do if r.recipe and r.recipe.name == "Elixir of Test Brightness" then unknown = r end end
+check(unknown and unknown.children and #unknown.children >= 2 and unknown.children[1].cells.name:find("not known yet", 1, true), "a recipe without known reagents opens too")
+rt.state.prof = "Tailoring"
 rt.state.group, rt.state.search = "skill", "Silky Boots"
 rt:Refresh()
 check(rt.table.flat[1].isHeader and rt.table.flat[1].title:find("Apprentice (1-75)", 1, true), "grouped by skill bracket")
