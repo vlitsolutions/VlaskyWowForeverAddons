@@ -166,7 +166,7 @@ def header(page, title, subtitle):
     name = "HCraft"
     d.text((W - 72 - 92 - 18 - f.getlength(name), 62), name, font=f, fill=GOLD)
     f2 = heading_font(16, 500)
-    sub = "Writs, Waylaid & Commerce Authority"
+    sub = "Writs, Waylaid & Commerce Authority Broker"
     d.text((W - 72 - 92 - 18 - f2.getlength(sub), 94), sub, font=f2, fill=MUTED)
 
 

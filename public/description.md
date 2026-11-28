@@ -1,4 +1,4 @@
-# HCraft - Writs, Waylaid & Commerce Authority
+# HCraft - Writs, Waylaid & Commerce Authority Broker
 
 ## Supply-faction reputation for the least gold
 

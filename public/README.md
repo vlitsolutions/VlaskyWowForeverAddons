@@ -4,7 +4,7 @@ Everything needed for the addon's page on CurseForge and Wago.
 
 | File | Where it goes |
 |---|---|
-| `names.md` | The chosen name (HCraft - Writs, Waylaid & Commerce Authority) and the options that were weighed. |
+| `names.md` | The official name (HCraft - Writs, Waylaid & Commerce Authority Broker), where it's used, and the options that were weighed. |
 | `summary.txt` | CurseForge **Summary** (one line, shown in search results) and Wago's short description. |
 | `description.md` | CurseForge **Description** (switch the editor to Markdown) and Wago's description. Its first line is the name, so change it if you pick another. |
 | `logo-400.png` | CurseForge **avatar**. It needs a square PNG of at least 400 × 400. |

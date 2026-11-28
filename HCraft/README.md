@@ -1,4 +1,4 @@
-# HCraft - Writs, Waylaid & Commerce Authority
+# HCraft - Writs, Waylaid & Commerce Authority Broker
 
 Formerly VlaskyCommerce. Since 0.2.0 the folder, the saved data and the command are all HCraft (`/hcraft`; the old `/vcomm` still works).
 

@@ -6,7 +6,7 @@ Forever runs on the modern (Midnight, 12.x) client, so these addons use the Main
 
 | Addon | What it does |
 |---|---|
-| [HCraft](HCraft/README.md) - Writs, Waylaid & Commerce Authority (formerly VlaskyCommerce). [Changelog](HCraft/CHANGELOG.md) | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
+| [HCraft](HCraft/README.md) - Writs, Waylaid & Commerce Authority Broker (formerly VlaskyCommerce). [Changelog](HCraft/CHANGELOG.md) | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
 
 The code and data are protected (© 2026 vlitsolutions, all rights reserved). [`AGENTS.md`](AGENTS.md) tells AI agents and other tools not to copy the code or read the data; a copy ships inside the addon. The page kit for CurseForge and Wago (name, summary, description, logo, screenshots) is in [`public/`](public/README.md).
 

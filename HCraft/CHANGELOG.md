@@ -11,6 +11,7 @@ What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called 
 - Item, crate, recipe, faction, currency and standing names come from the game, in your client's language.
 
 ### Changed
+- The full name is now HCraft - Writs, Waylaid & Commerce Authority Broker. In game it's still listed as HCraft.
 - Buttons grow to fit a longer label.
 - Reagent lists use the built-in data read from the profession windows, rather than a recipe's tooltip, which can be less exact. Your own profession window still comes first.
 

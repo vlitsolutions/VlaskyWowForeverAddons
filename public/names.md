@@ -1,6 +1,13 @@
 # Name
 
-**Chosen: HCraft - Writs, Waylaid & Commerce Authority** (2026-11-28). In game the addon is listed as **HCraft**, its folder is `HCraft` and its command `/hcraft` (the old `/vcomm` still works). It was VlaskyCommerce while in development, and briefly HClerk.
+**Official name: HCraft - Writs, Waylaid & Commerce Authority Broker** (2026-11-28). In game the addon is listed as **HCraft**, its folder is `HCraft` and its command `/hcraft` (the old `/vcomm` still works). It was VlaskyCommerce while in development, and briefly HClerk.
+
+Where the name is used:
+
+- the project name on CurseForge and Wago, and the first line of `description.md`;
+- the title of `HCraft/README.md` and the root README;
+- the header of the page screenshots (`tools/screens/compose.py`);
+- the start of the AddOns list's description (`## Notes:` in `HCraft/HCraft.toc`). The name in the list itself (`## Title:`) stays **HCraft**, which also names the zip.
 
 ## The options that were proposed
 
@@ -21,9 +28,6 @@ is the easiest one to own.
 | 3 | **Commerce Clerk** - Writs, Waylaid & Commerce Authority | 52 | A short brand that's easy to remember and say in chat. The search words are all in the subtitle. |
 | 4 | **VlaskyCommerce** - Writs, Waylaid & Commerce Authority | 52 | No rename: the folder, `/vcomm` and the saved data keep their names. The brand is unique, and the subtitle carries the search words. |
 
-Whichever you pick:
-
-- Put it in the project name on CurseForge and Wago, and as the first line of `description.md`.
-- The summary (`summary.txt`) already names both factions, writs, Waylaid crates and Merchant's
-  Favor, so it works with any of the four.
-- The name in game is the `## Title:` in `HCraft/HCraft.toc`.
+The official name takes "Broker" from option 1 and keeps the HCraft brand. The summary
+(`summary.txt`) doesn't repeat the name: it already names both factions, writs, Waylaid crates and
+Merchant's Favor.
