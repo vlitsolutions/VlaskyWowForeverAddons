@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests for tools/bake_saved_data.py and tools/build_data.py (no WoW, no network).
+"""Offline tests for tools/bake_saved_data.py, tools/build_data.py and tools/package.py (no WoW, no network).
 
     python3 tools/test/test_tools.py
 """
@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import bake_saved_data  # noqa: E402
 import build_data  # noqa: E402
+import package  # noqa: E402
 from lupa import lua51  # noqa: E402
 
 SAVED = r'''
@@ -208,6 +209,45 @@ class BuildDataTests(unittest.TestCase):
     def test_needs_credentials(self):
         with self.assertRaises(SystemExit):
             build_data.main(["--probe"])
+
+
+class PackageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addon = self.tmp / "TestAddon"
+        self.addon.mkdir()
+        (self.addon / "Core.lua").write_text("local x = 1\n", encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def changelog(self, text):
+        (self.addon / "CHANGELOG.md").write_text(text, encoding="utf-8")
+
+    def problems(self, version="1.2.0"):
+        return [p for p in package.check(self.addon, ["Core.lua"], version) if "CHANGELOG" in p]
+
+    def test_needs_an_entry_for_the_toc_version(self):
+        self.assertIn("missing", self.problems()[0])
+        self.changelog("# Changelog\n\nNo entries yet.\n")
+        self.assertIn("no '## <version> - <date>' entry", self.problems()[0])
+        self.changelog("# Changelog\n\n## 1.1.0 - 2026-01-01\n- old\n")
+        self.assertIn("newest entry is 1.1.0, but the .toc says 1.2.0", self.problems()[0])
+        self.changelog("# Changelog\n\n## 1.2.0 - 2026-02-01\n\n## 1.1.0 - 2026-01-01\n- old\n")
+        self.assertIn("entry for 1.2.0 is empty", self.problems()[0])
+        self.changelog("# Changelog\n\n## [1.2.0] - 2026-02-01\n### Added\n- new\n\n## 1.1.0 - 2026-01-01\n- old\n")
+        self.assertEqual(self.problems(), [])
+        self.assertEqual(package.changelog_entry(self.addon), ("1.2.0", "### Added\n- new"))
+        self.assertEqual(package.check(self.addon, ["Core.lua"]), [])  # no version given: not checked
+
+    def test_the_addon_changelog_starts_with_the_toc_version(self):
+        meta, _ = package.toc_info(ROOT / "HCraft" / "HCraft.toc")
+        version, body = package.changelog_entry(ROOT / "HCraft")
+        self.assertEqual(version, meta["Version"], "add an entry for the new version at the top of HCraft/CHANGELOG.md")
+        self.assertTrue(body)
+        with redirect_stdout(io.StringIO()) as out:
+            package.main(["--changelog"])
+        self.assertEqual(out.getvalue().strip(), body)
 
 
 if __name__ == "__main__":

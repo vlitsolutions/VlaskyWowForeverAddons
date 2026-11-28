@@ -1,0 +1,132 @@
+# HCraft changelog
+
+What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called VlaskyCommerce, and 0.1.6 to 0.1.7 HClerk.
+
+## 0.3.0 - 2026-11-28
+
+**Updating from 0.2.x:** restart WoW once. `/reload` doesn't load the new language files.
+
+### Added
+- The interface in German, French, Spanish and Russian. Latin American Spanish clients use the Spanish text. Korean, Chinese and Portuguese clients get English for now.
+- Item, crate, recipe, faction, currency and standing names come from the game, in your client's language.
+
+### Changed
+- Buttons grow to fit a longer label.
+- Reagent lists use the built-in data read from the profession windows, rather than a recipe's tooltip, which can be less exact. Your own profession window still comes first.
+
+### Fixed
+- HCraft now works on non-English clients. Finding the supply faction, reading your profession window, spotting crates in your bags and searching the auction house went by English names, so they failed there. They now go by item, spell or faction ID, or use the client's own names.
+- `/hcraft validate` compares item names only on an English client, so other clients no longer see every item flagged.
+
+### Known gaps
+- Writ customers, turn-in zones and camp names are still in English.
+
+## 0.2.1 - 2026-11-28
+
+### Added
+- All 312 supply-camp recipes know what they make and their reagents from the start, read from the profession windows. The Recipes tab shows them without a vendor visit or a profession window. 22 of the recipes are enchants, which make no item.
+- 954 item IDs built in, 319 more than before.
+
+## 0.2.0 - 2026-11-28
+
+**Upgrading from VlaskyCommerce or HClerk:** delete the old `Interface\AddOns\VlaskyCommerce` folder and restart WoW. Everything learned about items and recipes is built in. Prices come back after one AH full scan, and the window size and minimap button position start over.
+
+### Changed
+- The addon is called HCraft everywhere: the AddOns list, its folder, its saved data and the `/hcraft` command. The old `/vcomm` still works.
+
+### Removed
+- `/hclerk`. Use `/hcraft`.
+
+## 0.1.7 - 2026-11-28
+
+### Added
+- 635 item IDs built in (276 more), many of them items that Favor recipes make, and the details of 45 recipes.
+
+### Fixed
+- Forever's recipe tooltips are read correctly. They show "Retrieving item information" while the made item loads, and the addon read them too early, so most recipes never got their reagents. They're now read again once loaded.
+
+## 0.1.6 - 2026-11-27
+
+### Changed
+- New name: HClerk - Writs, Waylaid & Commerce Authority, with a `/hclerk` command next to `/vcomm`. The folder and saved data kept the old name, so nothing was lost.
+- The minimap button is the game's Waylaid crate icon with a gold "H" on it. The addon compartment uses a crate icon too.
+- The window opens 1060 wide, enough for every Writs column.
+
+## 0.1.5 - 2026-11-27
+
+### Added
+- **Find made items** (a Recipes tab button, or `/vcomm identify`) looks up the item each recipe makes. Every match is checked by name.
+
+### Changed
+- Money looks the way Blizzard's auction house shows it: silver and copper always (zeros too), each in its own slot, with gold to their left. Numbers use the game's number font.
+- Every recipe opens like an accordion: its reagents, the mats total, the recipe on the AH and its vendor. AH prices only show there. Hovering a recipe shows the recipe, and hovering Creates shows the made item.
+- Artisan Favor that isn't confirmed yet is grey, without a trailing "?".
+
+### Fixed
+- The status check in tables no longer shows as "...".
+
+## 0.1.4 - 2026-11-27
+
+### Added
+- Recipes tab: a Creates column (the made item) and Mats (the AH cost of one craft). Click a recipe to see its reagents: what one craft needs, what you have and the AH price.
+- Group recipes by reputation, skill bracket (1-75 to 225-300) or the made item's slot.
+- What recipes make and need comes from your profession window, the recipe's spell or its tooltip, so no vendor visit is needed.
+- All seven recipe vendor lists (330 items) built in.
+- Shift-click an item in the addon's tabs to search for it in Blizzard's Buy tab.
+- Writs delivered today are greyed out, and Favor amounts get the Merchant's Favor icon.
+- 8 more writ turn-in zones.
+
+### Changed
+- Gear with random suffixes ("of the Monkey") is searched by name and priced at its cheapest suffix.
+- Writs and gear are priced and bought per listing: one writ costs the cheapest single listing, not its share of a cheaper stack of 32.
+- Money columns line up gold, silver and copper.
+
+### Removed
+- The recipe column, recipe cost and recipe buying in the AH tabs.
+
+### Fixed
+- "Delivered today" for the one writ whose quest ID breaks the usual pattern.
+
+## 0.1.3 - 2026-11-27
+
+### Added
+- A buy dialog: click a row in an AH tab. It searches every part again, then offers Buy all, Buy writ or crate, and Buy item or cheapest bundle, one AH purchase per click. Buying a stackable item is refused if the AH quotes more than 50% above the searched price.
+- Group totals: the rep and cost to finish the writs not delivered today, and the Favor and cost to fill each crate tier.
+- Coin icons on money.
+- Crate names in their item quality colour, the Crate column sorted by quality then Favor, and icons on every bundle item.
+- Hover an item cell for that item's game tooltip.
+- More item IDs: classic crafted items and recipes, each used only once the game confirms its name, and Forever's crates.
+- Writ turn-in zones are learned from the quest's map marker.
+
+### Changed
+- While one of the addon's AH tabs is open, Blizzard's AH view is hidden. Closing the tab brings it back.
+- AH searches are sent the way Blizzard's Buy tab sends them.
+
+## 0.1.2 - 2026-11-27
+
+### Fixed
+- Writs delivered today show as delivered, even ones turned in before installing the addon or while it wasn't running. Every writ's quest ID is now known in advance and checked against the quest's name at login.
+
+## 0.1.1 - 2026-11-27
+
+### Added
+- Tooltips on Craftsman's Writs and Waylaid Crates, in bags, on the AH and in chat links. Writs show rewards, status, the cost to finish with the price age, each part's price and rep per gold. Crates show Favor, coin, each bundle's missing cost, the cheapest finish and cost per Favor.
+- A log in the saved data, with `/vcomm log`, `diag` and `save`.
+
+### Changed
+- The AH tabs moved to a column on the right side of the AH window, so they no longer cover other addons' tabs, such as Auctionator's. Clicking any bottom tab hides the addon's panel.
+- Prices are saved per faction, since Forever reports an empty realm name.
+
+### Fixed
+- Tables could say "No writs match" while listing 150 writs. They now lay out once the window has a size.
+
+## 0.1.0 - 2026-11-27
+
+First version, for the Azeroth Commerce Authority (Alliance) and Durotar Supply and Logistics (Horde).
+
+- A minimap button and addon compartment entry, with a summary on hover: standing, Merchant's Favor, rep today, and writs delivered, ready and waiting.
+- **Craftsman's Writs** tab: all 150 writs, grouped by zone, rep or profession, with filters for rep, zone or continent, profession and writs in your bags.
+- **Waylaid Crates** tab: Favor, coin and bundle progress.
+- **Recipes** tab: Merchant's Favor recipes by profession and reputation gate, from your vendor visits.
+- AH tabs **Craftsman** and **Waylaid**: a full scan and targeted searches, costs from the listings with their age, rep per gold and cost per Favor.
+- Learns writ quest IDs, customers, zones, rep, coin-pouch money, recipe costs and item IDs as you play.

@@ -6,7 +6,7 @@ Forever runs on the modern (Midnight, 12.x) client, so these addons use the Main
 
 | Addon | What it does |
 |---|---|
-| [HCraft](HCraft/README.md) - Writs, Waylaid & Commerce Authority (formerly VlaskyCommerce) | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
+| [HCraft](HCraft/README.md) - Writs, Waylaid & Commerce Authority (formerly VlaskyCommerce). [Changelog](HCraft/CHANGELOG.md) | Azeroth Commerce Authority / Durotar Supply and Logistics: Craftsman's Writs, Waylaid Crates, Merchant's Favor recipes, AH costs and reputation per gold |
 
 The code and data are protected (© 2026 vlitsolutions, all rights reserved). [`AGENTS.md`](AGENTS.md) tells AI agents and other tools not to copy the code or read the data; a copy ships inside the addon. The page kit for CurseForge and Wago (name, summary, description, logo, screenshots) is in [`public/`](public/README.md).
 
@@ -34,7 +34,7 @@ The addon code runs outside the game in real Lua 5.1 (through `lupa`), against a
 pip install lupa
 python3 tools/test/run_tests.py       # scenario tests: Alliance and Horde, with and without Blizzard templates
 python3 tools/test/globals_check.py   # every global read or written, taken from Lua 5.1 bytecode
-python3 tools/test/test_tools.py      # the data build scripts below, on fixtures (no WoW, no network)
+python3 tools/test/test_tools.py      # the data build scripts below and the packager, on fixtures (no WoW, no network)
 python3 tools/test/test_locales.py    # every translation key is used, translated and keeps its format specifiers
 ```
 
@@ -61,7 +61,13 @@ The mock lays frames out lazily, the way the client does: a frame sized only by 
 python3 tools/package.py        # dist/HCraft-<version>.zip
 ```
 
-The zip holds the `HCraft` folder itself, as WoW and the CurseForge app expect. It's only written if every file the .toc lists exists and compiles, and no Lua file sits outside the list. Upload it on the project's Files page and pick the WoW: Forever game version.
+The zip holds the `HCraft` folder itself, as WoW and the CurseForge app expect. It's only written if every file the .toc lists exists and compiles, no Lua file sits outside the list, and `HCraft/CHANGELOG.md` starts with an entry for the .toc's version. Upload it on the project's Files page and pick the WoW: Forever game version.
+
+**Changelog:** every version gets an entry at the top of [`HCraft/CHANGELOG.md`](HCraft/CHANGELOG.md), headed `## <version> - <date>`, written for players (what's new, changed or fixed, not how). The file ships in the zip. When uploading, paste the entry into the file's **Changelog** box (switch it to Markdown):
+
+```
+python3 tools/package.py --changelog   # prints the newest entry
+```
 
 ## Page screenshots
 
@@ -124,6 +130,7 @@ python3 tools/screens/locale_review.py deDE   # renders the UI in that language,
 ```
 HCraft/
   HCraft.toc
+  CHANGELOG.md  what changed in each version (ships in the zip)
   Core/      namespace, events, saved variables, helpers
   Locales/   translations (deDE, frFR, esES for esES and esMX, ruRU)
   Data/      seed data: factions, items, writs, crates, recipes

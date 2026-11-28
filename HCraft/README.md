@@ -8,6 +8,8 @@ A helper for the WoW: Forever supply factions, **Azeroth Commerce Authority** (A
 
 The addon picks the right faction from your character. Alliance characters see Three Corners (Redridge) and its vendors; Horde characters see the Crossroads (Barrens).
 
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+
 ## Install
 
 Copy the `HCraft` folder to:

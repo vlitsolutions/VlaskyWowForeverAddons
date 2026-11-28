@@ -24,5 +24,6 @@ Re-make them after a UI change with `python3 tools/screens/make_screens.py`.
 
 - **License:** choose "All Rights Reserved" to match `AGENTS.md`.
 - **Screenshots:** upload `screenshots/1-writs.png` … `6-tooltips.png` in order, or real captures of the same views.
-- **File:** zip the `HCraft` folder itself, so the zip contains `HCraft/HCraft.toc`. Keep `AGENTS.md` and `README.md` inside it.
+- **File:** zip the `HCraft` folder itself, so the zip contains `HCraft/HCraft.toc` (`python3 tools/package.py` does this). Keep `AGENTS.md`, `README.md` and `CHANGELOG.md` inside it.
+- **Changelog:** paste the version's entry from `HCraft/CHANGELOG.md` into the file's Changelog box, switched to Markdown. `python3 tools/package.py --changelog` prints it.
 - **Game version:** pick WoW: Forever (Interface 16001).

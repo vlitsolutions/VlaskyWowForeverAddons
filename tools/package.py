@@ -3,10 +3,12 @@
 
     python3 tools/package.py                 # dist/HCraft-<version>.zip
     python3 tools/package.py --addon HCraft --out dist
+    python3 tools/package.py --changelog     # the newest CHANGELOG.md entry, for the upload's Changelog box
 
 The zip holds the addon folder itself (HCraft/HCraft.toc, ...), as WoW and the
 CurseForge app expect. Before writing it, every file the .toc lists must exist and compile as
-Lua 5.1, and no Lua file may sit outside the list (the client would never load it).
+Lua 5.1, no Lua file may sit outside the list (the client would never load it), and the
+addon's CHANGELOG.md must start with an entry for the .toc's version.
 """
 import argparse
 import pathlib
@@ -19,6 +21,9 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SKIP_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 SKIP_DIRS = {"__pycache__", ".git", ".idea", ".vscode"}
+CHANGELOG = "CHANGELOG.md"
+# "## 0.3.0 - 2026-11-28" (also "## [0.3.0] - ..." and "## v0.3.0")
+ENTRY = re.compile(r"^##[ \t]+\[?v?(\d+(?:\.\d+)+)\]?[^\n]*$", re.M)
 
 
 def toc_info(toc):
@@ -45,7 +50,22 @@ def shipped_files(addon_dir):
     return out
 
 
-def check(addon_dir, toc_files):
+def changelog_entry(addon_dir):
+    """The newest entry of the addon's CHANGELOG.md, as (version, text under its heading).
+
+    (None, None) if there's no file or no entry."""
+    path = addon_dir / CHANGELOG
+    if not path.is_file():
+        return None, None
+    text = path.read_text(encoding="utf-8")
+    heads = list(ENTRY.finditer(text))
+    if not heads:
+        return None, None
+    end = heads[1].start() if len(heads) > 1 else len(text)
+    return heads[0].group(1), text[heads[0].end():end].strip()
+
+
+def check(addon_dir, toc_files, version=None):
     problems = []
     listed = {f.lower() for f in toc_files}
     for rel in toc_files:
@@ -55,6 +75,15 @@ def check(addon_dir, toc_files):
         rel = path.relative_to(addon_dir).as_posix()
         if rel.lower() not in listed:
             problems.append(f"Lua file the .toc doesn't load: {rel}")
+    if version is not None:
+        newest, body = changelog_entry(addon_dir)
+        if newest is None:
+            problems.append(f"{CHANGELOG} is missing or has no '## <version> - <date>' entry")
+        elif newest != version:
+            problems.append(f"{CHANGELOG}'s newest entry is {newest}, but the .toc says {version}: "
+                            f"add a '## {version} - <date>' entry at the top")
+        elif not body:
+            problems.append(f"{CHANGELOG}'s entry for {version} is empty")
     try:
         from lupa import lua51
     except ImportError:
@@ -86,7 +115,7 @@ def build(addon="HCraft", out_dir=None, name=None):
     meta, toc_files = toc_info(toc)
     version = meta.get("Version", "0")
     title = re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", meta.get("Title", addon)).strip()
-    problems = check(addon_dir, toc_files)
+    problems = check(addon_dir, toc_files, version)
     if problems:
         raise SystemExit("Not packaged:\n  " + "\n  ".join(problems))
     out_dir = pathlib.Path(out_dir) if out_dir else ROOT / "dist"
@@ -109,7 +138,15 @@ def main(argv=None):
     ap.add_argument("--addon", default="HCraft", help="addon folder (default HCraft)")
     ap.add_argument("--out", help="output folder (default dist/)")
     ap.add_argument("--name", help="zip name before the version (default: the .toc Title)")
+    ap.add_argument("--changelog", action="store_true",
+                    help="print the newest CHANGELOG.md entry (paste it into the upload's Changelog box) and stop")
     args = ap.parse_args(argv)
+    if args.changelog:
+        version, body = changelog_entry(ROOT / args.addon)
+        if version is None:
+            raise SystemExit(f"{args.addon}/{CHANGELOG} is missing or has no entry")
+        print(body)
+        return 0
     zip_path, meta, files = build(args.addon, args.out, args.name)
     print(f"{zip_path.name}: {len(files)} files, {zip_path.stat().st_size / 1024:.0f} KB")
     print(f"  Title {meta.get('Title')}, Version {meta.get('Version')}, Interface {meta.get('Interface')}")
