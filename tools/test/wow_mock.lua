@@ -443,7 +443,10 @@ Enum = { AuctionHouseSortOrder = { Price = 0 }, TooltipDataType = { Item = 0 },
     ItemSpellTriggerLearn = 38, ErrorLine = 41, UsageRequirement = 43 } }
 WOW_PROJECT_ID = 18
 function GetBuildInfo() return "1.60.1", "69913", "Nov 1 2026", 16001 end
-function GetLocale() return "enUS" end
+M.locale = "enUS" -- run_tests.py sets other client languages
+function GetLocale() return M.locale end
+M.spells = {} -- [spellID] = name, in the client's language
+C_Spell = { GetSpellName = function(id) return M.spells[id] end }
 NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5
 for i, n in ipairs({ "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }) do
   _G["FACTION_STANDING_LABEL" .. i] = n

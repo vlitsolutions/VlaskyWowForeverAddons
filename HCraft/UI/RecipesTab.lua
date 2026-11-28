@@ -3,46 +3,47 @@
 -- (click it): its reagents with need / have / AH price, the mats total, the recipe's own AH
 -- price and its vendor. Grouped by reputation gate, skill bracket or the made item's slot.
 local _, ns = ...
+local L = ns.L
 local U, W = ns.U, ns.UI.W
 
-local Tab = { id = "recipes", title = "Recipes" }
+local Tab = { id = "recipes", title = L["Recipes"] }
 
 local GATES = { "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
 local GATE_ORDER = {}
 for i, g in ipairs(GATES) do GATE_ORDER[g] = i end
 
 -- A recipe that needs skill 75 is learnable at the Apprentice cap, so it counts as 1-75.
-local BRACKETS = { { 75, "Apprentice (1-75)" }, { 150, "Journeyman (75-150)" }, { 225, "Expert (150-225)" }, { 300, "Artisan (225-300)" } }
+local BRACKETS = { { 75, L["Apprentice (1-75)"] }, { 150, L["Journeyman (75-150)"] }, { 225, L["Expert (150-225)"] }, { 300, L["Artisan (225-300)"] } }
 local function Bracket(skill)
-  if not skill then return 9, "Skill not known" end
+  if not skill then return 9, L["Skill not known"] end
   for i, b in ipairs(BRACKETS) do
     if skill <= b[1] then return i, b[2] end
   end
-  return 5, "Above 300"
+  return 5, L["Above 300"]
 end
 
 local COLUMNS = {
-  { key = "status", title = "", width = 26, align = "CENTER", tooltip = "Check: you know it. Coin: you can buy it now (reputation and Favor). Lock: reputation too low." },
-  { key = "name", title = "Recipe", width = 230, expander = true, tooltip = "Click a recipe to open it: reagents, AH prices, vendor. Shift-click an item: link it, or search it on the open auction house." },
-  { key = "creates", title = "Creates", width = 200, tooltip = "What the recipe makes. Hover it for the item's tooltip." },
-  { key = "prof", title = "Profession", width = 96 },
-  { key = "skill", title = "Skill", width = 40, align = "CENTER", number = true },
-  { key = "level", title = "Lvl", width = 34, align = "CENTER", number = true, tooltip = "Required level of the crafted item." },
-  { key = "cost", title = "Favor", width = 60, align = "RIGHT", number = true },
-  { key = "rep", title = "Needs", width = 72, align = "CENTER", tooltip = "Reputation the vendor wants. Grey: from the guide or the price, not the vendor's tooltip." },
-  { key = "mats", title = "AH price", width = 96, align = "RIGHT", money = true, sortable = false, tooltip = "Open a recipe (click it) to see its reagents' AH prices, the mats for one craft and the recipe's own price. + = some reagents aren't priced." },
-  { key = "source", title = "", width = 0, tooltip = "Where the recipe list comes from: your vendor scan, the built-in scan, or the guide." },
+  { key = "status", title = "", width = 26, align = "CENTER", tooltip = L["Check: you know it. Coin: you can buy it now (reputation and Favor). Lock: reputation too low."] },
+  { key = "name", title = L["Recipe"], width = 230, expander = true, tooltip = L["Click a recipe to open it: reagents, AH prices, vendor. Shift-click an item: link it, or search it on the open auction house."] },
+  { key = "creates", title = L["Creates"], width = 200, tooltip = L["What the recipe makes. Hover it for the item's tooltip."] },
+  { key = "prof", title = L["Profession"], width = 96 },
+  { key = "skill", title = L["Skill"], width = 40, align = "CENTER", number = true },
+  { key = "level", title = L["Lvl"], width = 34, align = "CENTER", number = true, tooltip = L["Required level of the crafted item."] },
+  { key = "cost", title = L["Favor"], width = 60, align = "RIGHT", number = true },
+  { key = "rep", title = L["Needs"], width = 72, align = "CENTER", tooltip = L["Reputation the vendor wants. Grey: from the guide or the price, not the vendor's tooltip."] },
+  { key = "mats", title = L["AH price"], width = 96, align = "RIGHT", money = true, sortable = false, tooltip = L["Open a recipe (click it) to see its reagents' AH prices, the mats for one craft and the recipe's own price. + = some reagents aren't priced."] },
+  { key = "source", title = "", width = 0, tooltip = L["Where the recipe list comes from: your vendor scan, the built-in scan, or the guide."] },
 }
 
 local GROUP_OPTIONS = {
-  { value = "rep", text = "Group: Reputation" },
-  { value = "skill", text = "Group: Skill" },
-  { value = "slot", text = "Group: Item slot" },
+  { value = "rep", text = L["Group: Reputation"] },
+  { value = "skill", text = L["Group: Skill"] },
+  { value = "slot", text = L["Group: Item slot"] },
 }
 
 local function ProfOptions()
-  local items = { { value = "all", text = "Profession: All" } }
-  for _, p in ipairs(ns.Data.PROFESSIONS) do items[#items + 1] = { value = p, text = p } end
+  local items = { { value = "all", text = L["Profession: All"] } }
+  for _, p in ipairs(ns.Data.PROFESSIONS) do items[#items + 1] = { value = p, text = L[p] } end
   return items
 end
 
@@ -56,17 +57,17 @@ function Tab:Create(parent)
   bar:SetPoint("TOPRIGHT", 0, 0)
   local prof = W.Dropdown(bar, 150, ProfOptions, function(v) self.state.prof = v ~= "all" and v or nil; self:Refresh() end)
   prof:SetPoint("LEFT", 0, 0)
-  prof:SetValue(self.state.prof or "all", self.state.prof or "Profession: All")
+  prof:SetValue(self.state.prof or "all", self.state.prof and L[self.state.prof] or L["Profession: All"])
   local group = W.Dropdown(bar, 140, function() return GROUP_OPTIONS end, function(v) self.state.group = v; self:Refresh() end)
   group:SetPoint("LEFT", prof, "RIGHT", 4, 0)
-  group:SetValue(self.state.group, ns.UI.WritView.OptionText(GROUP_OPTIONS, self.state.group, "Group: Reputation"))
-  local buyable = W.Check(bar, "Can buy now", function(v) self.state.buyable = v; self:Refresh() end)
+  group:SetValue(self.state.group, ns.UI.WritView.OptionText(GROUP_OPTIONS, self.state.group, L["Group: Reputation"]))
+  local buyable = W.Check(bar, L["Can buy now"], function(v) self.state.buyable = v; self:Refresh() end)
   buyable:SetPoint("LEFT", group, "RIGHT", 8, 0)
   buyable:SetChecked(self.state.buyable and true or false)
-  local hideKnown = W.Check(bar, "Hide known", function(v) self.state.hideKnown = v; self:Refresh() end)
+  local hideKnown = W.Check(bar, L["Hide known"], function(v) self.state.hideKnown = v; self:Refresh() end)
   hideKnown:SetPoint("LEFT", buyable, "RIGHT", buyable.label:GetStringWidth() + 12, 0)
   hideKnown:SetChecked(self.state.hideKnown and true or false)
-  local reagents = W.Check(bar, "Open all", function(v)
+  local reagents = W.Check(bar, L["Open all"], function(v)
     self.state.expandAll = v
     self.table.expandAll = v and true or false
     wipe(self.expanded)
@@ -78,16 +79,16 @@ function Tab:Create(parent)
   search:SetPoint("LEFT", reagents, "RIGHT", reagents.label:GetStringWidth() + 12, 0)
   search:SetText(self.state.search or "")
   -- what each recipe makes: item IDs for the Creates column (and AH prices of the made items)
-  local identify = W.Button(bar, "Find made items", 112, 20, function()
+  local identify = W.Button(bar, L["Find made items"], 112, 20, function()
     if ns.RecipeInfo:Identify() then self:SetIdentifying(true) end
   end)
   identify:SetPoint("RIGHT", 0, 0)
   identify:SetScript("OnEnter", function(b)
     GameTooltip:SetOwner(b, "ANCHOR_BOTTOMLEFT")
-    GameTooltip:SetText("Find made items", 1, 1, 1)
-    GameTooltip:AddLine("Looks up the item every recipe makes, so Creates shows it and the auction house can price it. It only loads item data (about a minute); /hcraft identify does the same.", 0.8, 0.8, 0.8, true)
+    GameTooltip:SetText(L["Find made items"], 1, 1, 1)
+    GameTooltip:AddLine(L["Looks up the item every recipe makes, so Creates shows it and the auction house can price it. It only loads item data (about a minute); /hcraft identify does the same."], 0.8, 0.8, 0.8, true)
     local _, known, total = ns.RecipeInfo:MissingCreated()
-    W.DoubleLine(GameTooltip, "Known now", ("%d of %d recipes"):format(known, total))
+    W.DoubleLine(GameTooltip, L["Known now"], (L["%d of %d recipes"]):format(known, total))
     GameTooltip:Show()
   end)
   identify:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -102,7 +103,7 @@ function Tab:Create(parent)
   self.expanded = ns.db.window.recipesExpanded or {}
   ns.db.window.recipesExpanded = self.expanded
   self.table = W.Table(parent, COLUMNS, { name = "recipes", sortKey = "skill", collapsed = self.collapsed, expanded = self.expanded,
-    emptyText = "No recipes match these filters." })
+    emptyText = L["No recipes match these filters."] })
   self.table.expandAll = self.state.expandAll and true or false
   self.table:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -24)
   self.table:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -111,20 +112,21 @@ end
 function Tab:SetIdentifying(busy)
   local b = self.identify
   if not b then return end
-  b:SetText(busy and "Looking..." or "Find made items")
+  b:SetText(busy and L["Looking..."] or L["Find made items"])
   if busy then b:Disable() else b:Enable() end
 end
 
 local function ItemText(itemID, name, count)
   local q = itemID and U.ItemQuality(itemID)
-  local text = (itemID and (U.IconText(itemID, 14) .. " ") or "") .. U.Color(q and U.QUALITY_COLOR[q] or U.COLOR.white, name or (itemID and U.ItemName(itemID)) or "?")
+  local shown = (itemID and U.LocalItemName(itemID, name)) or name or (itemID and U.ItemName(itemID)) or "?"
+  local text = (itemID and (U.IconText(itemID, 14) .. " ") or "") .. U.Color(q and U.QUALITY_COLOR[q] or U.COLOR.white, shown)
   if count and count > 1 then text = text .. U.Color(U.COLOR.gray, " x" .. count) end
   return text
 end
 
 local function HaveText(have, need)
   local color = have >= need and U.COLOR.green or (have > 0 and U.COLOR.yellow or U.COLOR.red)
-  return U.Color(U.COLOR.gray, "need ") .. U.Color(U.COLOR.white, need) .. U.Color(U.COLOR.gray, "   have ") .. U.Color(color, have)
+  return U.Color(U.COLOR.gray, L["need "]) .. U.Color(U.COLOR.white, need) .. U.Color(U.COLOR.gray, L["   have "]) .. U.Color(color, have)
 end
 
 -- The reagents' AH cost for one craft: copper, oldest price time, enough, number not priced.
@@ -163,14 +165,14 @@ local function DetailRows(prof, r, reagents)
       cells = {
         name = INDENT .. ItemText(g.id, g.name),
         creates = HaveText(have, g.n),
-        mats = cost and "" or (g.id and ns.Pricing:Format(nil, t) or U.Color(U.COLOR.dim, "item not known yet")),
+        mats = cost and "" or (g.id and ns.Pricing:Format(nil, t) or U.Color(U.COLOR.dim, L["item not known yet"])),
       },
       money = { mats = cost and ns.Pricing:Cell(cost, t, enough) or nil },
       sort = {}, item = g.id,
       onEnter = function(frame)
         GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
         GameTooltip:SetText(g.name or "?", 1, 1, 1)
-        GameTooltip:AddLine("The client hasn't told us this item's ID yet.", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L["The client hasn't told us this item's ID yet."], 0.6, 0.6, 0.6, true)
         GameTooltip:Show()
       end,
       onLeave = function() GameTooltip:Hide() end,
@@ -181,16 +183,16 @@ local function DetailRows(prof, r, reagents)
     local mats, oldest, enough, unpriced = MatsCost(reagents)
     rows[#rows + 1] = {
       cells = {
-        name = INDENT .. U.Color(U.COLOR.gold, "Mats for one craft"),
-        creates = unpriced > 0 and U.Color(U.COLOR.gray, ("%d not priced"):format(unpriced)) or "",
-        mats = mats > 0 and "" or U.Color(U.COLOR.dim, "not priced"),
+        name = INDENT .. U.Color(U.COLOR.gold, L["Mats for one craft"]),
+        creates = unpriced > 0 and U.Color(U.COLOR.gray, (L["%d not priced"]):format(unpriced)) or "",
+        mats = mats > 0 and "" or U.Color(U.COLOR.dim, L["not priced"]),
       },
       money = { mats = mats > 0 and ns.Pricing:Cell(mats, oldest, enough, unpriced > 0 and "+" or nil) or nil },
       sort = {},
     }
   else
     rows[#rows + 1] = {
-      cells = { name = INDENT .. U.Color(U.COLOR.dim, "Reagents not known yet: they're read from the recipe after login, at the vendor, or from your profession window.") },
+      cells = { name = INDENT .. U.Color(U.COLOR.dim, L["Reagents not known yet: they're read from the recipe after login, at the vendor, or from your profession window."]) },
       sort = {},
     }
   end
@@ -198,7 +200,7 @@ local function DetailRows(prof, r, reagents)
   if r.itemID then price, enough, t = ns.Pricing:Cost(r.itemID, 1) end
   rows[#rows + 1] = {
     cells = {
-      name = INDENT .. (r.itemID and (U.IconText(r.itemID, 14) .. " ") or "") .. U.Color(U.COLOR.white, "This recipe on the AH"),
+      name = INDENT .. (r.itemID and (U.IconText(r.itemID, 14) .. " ") or "") .. U.Color(U.COLOR.white, L["This recipe on the AH"]),
       mats = price and "" or (r.itemID and ns.Pricing:Format(nil, t) or U.Color(U.COLOR.dim, "?")),
     },
     money = { mats = price and ns.Pricing:Cell(price, t, enough) or nil },
@@ -208,7 +210,7 @@ local function DetailRows(prof, r, reagents)
   local fi = ns.Reputation:GetFactionInfo()
   if fi then
     rows[#rows + 1] = {
-      cells = { name = INDENT .. U.Color(U.COLOR.gray, ("Sold by %s at %s for %s"):format(fi.vendors[prof] or "?", fi.camp or "the camp", r.cost and U.Favor(r.cost) or "?")) },
+      cells = { name = INDENT .. U.Color(U.COLOR.gray, (L["Sold by %s at %s for %s"]):format(fi.vendors[prof] or "?", fi.camp or L["the camp"], r.cost and U.Favor(r.cost) or "?")) },
       sort = {},
     }
   end
@@ -222,7 +224,15 @@ local function RequiredLevel(itemID)
   return ok and type(minLevel) == "number" and minLevel > 0 and minLevel or nil
 end
 
-local SOURCE_TEXT = { vendor = "vendor scan", builtin = "built-in scan", guide = "guide" }
+-- The recipe's name in the client's language: its spell, else the item it makes.
+local function RecipeName(prof, r, createdID)
+  if ns.isEnglish then return r.name end
+  local info = ns.RecipeInfo:Get(prof, r.name)
+  local spellID = (info and info.spellID) or r.spellID
+  return U.LocalSpellName(spellID, nil) or (createdID and U.LocalItemName(createdID, nil)) or r.name
+end
+
+local SOURCE_TEXT = { vendor = L["vendor scan"], builtin = L["built-in scan"], guide = L["guide"] }
 
 local function Row(r, prof, favor)
   local RI = ns.RecipeInfo
@@ -245,10 +255,12 @@ local function Row(r, prof, favor)
   if createdID then
     creates = ItemText(createdID, createdName, info and info.count)
   elseif enchant then
-    creates = U.Color(U.COLOR.gray, "enchant (no item)")
+    creates = U.Color(U.COLOR.gray, L["enchant (no item)"])
   else
-    creates = U.Color(U.COLOR.dim, (createdName or "?") .. "  (not identified yet)")
+    creates = U.Color(U.COLOR.dim, (createdName or "?") .. L["  (not identified yet)"])
   end
+  local shownName = RecipeName(prof, r, createdID)
+  local createdShown = createdID and U.LocalItemName(createdID, createdName) or createdName
   local repColor = repOK and U.COLOR.green or U.COLOR.red
   if r.repSource ~= "vendor" then repColor = repOK and "70b070" or "b06060" end
   local source = SOURCE_TEXT[r.source] or r.source or ""
@@ -259,18 +271,18 @@ local function Row(r, prof, favor)
     icon = r.itemID and U.ItemIcon(r.itemID) or 134939,
     cells = {
       status = status,
-      name = U.Color(known and U.COLOR.gray or U.COLOR.white, r.name),
+      name = U.Color(known and U.COLOR.gray or U.COLOR.white, shownName),
       creates = creates,
-      prof = prof,
+      prof = L[prof],
       skill = r.skill and tostring(r.skill) or "",
       level = level and tostring(level) or "",
       cost = r.cost and U.Favor(r.cost) or "?",
-      rep = U.Color(repColor, r.rep or "Neutral"),
+      rep = U.Color(repColor, U.StandingLabel(r.rep or "Neutral")),
       mats = "",
       source = U.Color(U.COLOR.gray, source),
     },
     sort = {
-      status = sortStatus, name = r.name, creates = createdName or r.name, prof = prof, skill = r.skill or 0,
+      status = sortStatus, name = shownName, creates = createdShown or shownName, prof = L[prof], skill = r.skill or 0,
       level = level or 0, cost = r.cost or 0, rep = GATE_ORDER[r.rep or "Neutral"] or 1, source = r.scanned or 0,
     },
     tiebreak = r.name,
@@ -283,10 +295,10 @@ local function Row(r, prof, favor)
     expandKey = RI.Key(prof, r.name),
     onEnter = function(frame) -- only when the recipe item isn't identified (else its own tooltip shows)
       GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
-      GameTooltip:SetText(r.fullName or r.name, 1, 1, 1)
-      W.DoubleLine(GameTooltip, "Merchant's Favor", r.cost and U.Favor(r.cost) or "?")
-      W.DoubleLine(GameTooltip, "Needs", (r.rep or "Neutral") .. (repOK and "  - you have it" or "  - not yet"))
-      GameTooltip:AddLine("This recipe's item isn't identified yet: open the vendor once to load the exact list.", 0.6, 0.6, 0.6, true)
+      GameTooltip:SetText(U.LocalItemName(r.itemID, r.fullName or r.name), 1, 1, 1)
+      W.DoubleLine(GameTooltip, ns.Reputation:FavorName(), r.cost and U.Favor(r.cost) or "?")
+      W.DoubleLine(GameTooltip, L["Needs"], U.StandingLabel(r.rep or "Neutral") .. (repOK and L["  - you have it"] or L["  - not yet"]))
+      GameTooltip:AddLine(L["This recipe's item isn't identified yet: open the vendor once to load the exact list."], 0.6, 0.6, 0.6, true)
       GameTooltip:Show()
     end,
     onLeave = function() GameTooltip:Hide() end,
@@ -300,13 +312,13 @@ end
 local function GroupOf(mode, prof, r, allProfs)
   if mode == "skill" then
     local i, label = Bracket(r.skill)
-    return (allProfs and (prof .. ":") or "") .. "skill" .. i, allProfs and (prof .. "  -  " .. label) or label, i, allProfs and prof or nil
+    return (allProfs and (prof .. ":") or "") .. "skill" .. i, allProfs and (L[prof] .. "  -  " .. label) or label, i, allProfs and prof or nil
   elseif mode == "slot" then
     local key, label, order = ns.RecipeInfo:Slot(prof, r.name)
     return "slot:" .. key, label, order, nil -- one "Feet" group for every profession
   end
   local gate = r.rep or "Neutral"
-  return (allProfs and (prof .. ":") or "") .. gate, allProfs and (prof .. "  -  " .. gate) or gate, GATE_ORDER[gate] or 9, allProfs and prof or nil
+  return (allProfs and (prof .. ":") or "") .. gate, allProfs and (L[prof] .. "  -  " .. U.StandingLabel(gate)) or U.StandingLabel(gate), GATE_ORDER[gate] or 9, allProfs and prof or nil
 end
 
 local PROF_ORDER = {}
@@ -330,7 +342,7 @@ function Tab:Refresh()
       if st.hideKnown and row.known then keep = false end
       if keep and st.buyable and not row.affordable then keep = false end
       if keep and search then
-        local hay = (r.name or ""):lower()
+        local hay = ((r.name or "") .. " " .. tostring(row.sort.name or "")):lower()
         local created = row.sort.creates and tostring(row.sort.creates):lower() or ""
         if not hay:find(search, 1, true) and not created:find(search, 1, true) then keep = false end
       end
@@ -360,13 +372,13 @@ function Tab:Refresh()
   end)
   local dash = U.Color(U.COLOR.dim, "  -  ")
   for _, g in ipairs(groups) do
-    local parts = { U.Color(U.COLOR.gold, g.title), U.Color(U.COLOR.white, #g.rows .. (#g.rows == 1 and " recipe" or " recipes")) }
-    if g.known > 0 then parts[#parts + 1] = U.Color(U.COLOR.green, g.known .. " known") end
+    local parts = { U.Color(U.COLOR.gold, g.title), U.Color(U.COLOR.white, (#g.rows == 1 and L["%d recipe"] or L["%d recipes"]):format(#g.rows)) }
+    if g.known > 0 then parts[#parts + 1] = U.Color(U.COLOR.green, L["%d known"]:format(g.known)) end
     if mode == "rep" then
       local ok = ns.Reputation:MeetsStanding(g.gate or "Neutral")
-      parts[#parts + 1] = ok and U.Color(U.COLOR.green, "unlocked") or U.Color(U.COLOR.red, "needs " .. (g.gate or "?"))
+      parts[#parts + 1] = ok and U.Color(U.COLOR.green, L["unlocked"]) or U.Color(U.COLOR.red, L["needs %s"]:format(g.gate and U.StandingLabel(g.gate) or "?"))
     end
-    if g.favorLeft > 0 then parts[#parts + 1] = U.Color(U.COLOR.gray, "the rest: ") .. U.Favor(g.favorLeft) end
+    if g.favorLeft > 0 then parts[#parts + 1] = U.Color(U.COLOR.gray, L["the rest: "]) .. U.Favor(g.favorLeft) end
     g.title = table.concat(parts, dash)
   end
   self.table.expandAll = st.expandAll and true or false
@@ -374,12 +386,12 @@ function Tab:Refresh()
   local d = ns.Reputation:Get()
   local lists = {}
   for _, src in ipairs({ "vendor", "builtin", "guide" }) do
-    if sources[src] then lists[#lists + 1] = ("%d %s"):format(sources[src], src == "vendor" and "from your scans" or (src == "builtin" and "built in" or "from the guide")) end
+    if sources[src] then lists[#lists + 1] = ("%d %s"):format(sources[src], src == "vendor" and L["from your scans"] or (src == "builtin" and L["built in"] or L["from the guide"])) end
   end
-  local madeText = ("%d of %d know what they make"):format(made, makesItems)
+  local madeText = (L["%d of %d know what they make"]):format(made, makesItems)
   if made < makesItems then madeText = U.Color(U.COLOR.gray, madeText) end
-  self.summary:SetText(("Merchant's Favor: %s   |   Standing: %s   |   %d recipes shown, %d with reagents, %s   |   Vendor lists: %s"):format(
-    favor and U.Favor(favor) or "?", U.Color(U.COLOR.gold, d and d.standing or "Neutral"), shown, withReagents, madeText, table.concat(lists, ", ")))
+  self.summary:SetText(L["%s: %s   |   Standing: %s   |   %d recipes shown, %d with reagents, %s   |   Vendor lists: %s"]:format(
+    ns.Reputation:FavorName(), favor and U.Favor(favor) or "?", U.Color(U.COLOR.gold, d and d.standing or U.StandingLabel("Neutral")), shown, withReagents, madeText, table.concat(lists, ", ")))
   self:SetIdentifying(ns.RecipeInfo.identifying)
 end
 

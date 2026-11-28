@@ -333,7 +333,7 @@ def recipes(session):
     creates = (shot.text_box(creates_op)[0] - 30, shot.text_box(creates_op)[1], shot.text_box(creates_op)[0] + 230,
                shot.box(shot.find("Shining Boots", nth=1))[3] + 2)
     highlight(page, creates)
-    first = shot.find("Bolt of Linen Cloth")
+    first = shot.find("Bolt of Woolen Cloth")
     last = shot.find("Sold by")
     accordion = (shot.rect_box(table)[0] + 2, shot.box(first)[1] - 2, shot.rect_box(table)[2] - 16, shot.box(last)[3] + 2)
     highlight(page, accordion)

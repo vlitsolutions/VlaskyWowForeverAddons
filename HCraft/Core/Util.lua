@@ -1,5 +1,6 @@
 -- Shared helpers: money, colours, time, daily reset, player side, item info.
 local _, ns = ...
+local L = ns.L
 
 local U = {}
 ns.U = U
@@ -26,7 +27,7 @@ function U.Color(hex, text)
 end
 
 U.TIER_COLOR = { J = "1eff00", E = "0070dd", A = "a335ee" }
-U.TIER_NAME = { J = "Journeyman", E = "Expert", A = "Artisan" }
+U.TIER_NAME = { J = L["Journeyman"], E = L["Expert"], A = L["Artisan"] }
 U.TIER_ORDER = { J = 1, E = 2, A = 3 }
 
 U.ICON_CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
@@ -133,19 +134,19 @@ function U.Ago(t)
   if not t then return "never" end
   local d = U.Now() - t
   if d < 0 then d = 0 end
-  if d < 60 then return "just now" end
-  if d < 3600 then return ("%dm ago"):format(math.floor(d / 60)) end
-  if d < 86400 then return ("%dh ago"):format(math.floor(d / 3600)) end
-  return ("%dd ago"):format(math.floor(d / 86400))
+  if d < 60 then return L["just now"] end
+  if d < 3600 then return (L["%dm ago"]):format(math.floor(d / 60)) end
+  if d < 86400 then return (L["%dh ago"]):format(math.floor(d / 3600)) end
+  return (L["%dd ago"]):format(math.floor(d / 86400))
 end
 
 function U.Duration(seconds)
   seconds = math.max(0, math.floor(seconds or 0))
   local h = math.floor(seconds / 3600)
   local m = math.floor((seconds % 3600) / 60)
-  if h > 0 then return ("%dh %dm"):format(h, m) end
-  if m > 0 then return ("%dm %ds"):format(m, seconds % 60) end
-  return ("%ds"):format(seconds)
+  if h > 0 then return (L["%dh %dm"]):format(h, m) end
+  if m > 0 then return (L["%dm %ds"]):format(m, seconds % 60) end
+  return (L["%ds"]):format(seconds)
 end
 
 function U.SecondsUntilDailyReset()
@@ -230,6 +231,35 @@ function U.ItemName(itemID)
   local name = GetItemNameByID and GetItemNameByID(itemID)
   if not name and GetItemInfo then name = GetItemInfo(itemID) end
   return name
+end
+
+-- Names in the client's language. English clients keep the addon's own names (they match its
+-- data); other clients get the game's name for the item or spell once the client has it.
+local nameAsked = {}
+function U.LocalItemName(itemID, fallback)
+  if ns.isEnglish or not itemID then return fallback end
+  local name = U.ItemName(itemID)
+  if type(name) == "string" and name ~= "" and not U.IsSecret(name) then return name end
+  if not nameAsked[itemID] and ns.Items and ns.Items.Load then -- the windows redraw once it arrives
+    nameAsked[itemID] = true
+    ns.Items:Load(itemID, function() ns:Fire("ITEM_NAMES_LOADED") end)
+  end
+  return fallback
+end
+
+function U.LocalSpellName(spellID, fallback)
+  if ns.isEnglish or not spellID then return fallback end
+  local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID)) or (GetSpellInfo and (GetSpellInfo(spellID)))
+  if type(name) == "string" and name ~= "" and not U.IsSecret(name) then return name end
+  return fallback
+end
+
+-- "Honored" -> the client's own word for that standing.
+function U.StandingLabel(standing)
+  local i = ns.Data.STANDING_INDEX and ns.Data.STANDING_INDEX[standing]
+  local label = i and _G["FACTION_STANDING_LABEL" .. i]
+  if type(label) == "string" and label ~= "" and not U.IsSecret(label) then return label end
+  return L[standing or "?"]
 end
 
 function U.ItemIcon(itemID)

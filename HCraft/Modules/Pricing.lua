@@ -4,6 +4,7 @@
 --              writ costs the cheapest single listing, not 1/32 of a stack of 32.
 -- Prices are a snapshot: listings sell or change, so every value carries its scan time.
 local _, ns = ...
+local L = ns.L
 local U = ns.U
 
 local Pricing = {}
@@ -175,7 +176,7 @@ end
 -- Money text coloured by age; "?" if unknown, "none" if not listed.
 function Pricing:Format(copper, t, enough)
   if copper == nil then
-    if t then return U.Color(U.COLOR.dim, "none listed") end
+    if t then return U.Color(U.COLOR.dim, L["none listed"]) end
     return U.Color(U.COLOR.dim, "?")
   end
   local text = U.Money(copper)
@@ -238,7 +239,7 @@ function Pricing:Count()
   return U.Count(House())
 end
 
-ns:AddCommand("prices", "show how many prices are stored for this auction house", function()
+ns:AddCommand("prices", L["show how many prices are stored for this auction house"], function()
   local _, key = House()
-  ns:Print(("%d prices for %s, last full scan %s."):format(Pricing:Count(), key, U.Ago(Pricing:LastFullScan())))
+  ns:Print((L["%d prices for %s, last full scan %s."]):format(Pricing:Count(), key, U.Ago(Pricing:LastFullScan())))
 end)

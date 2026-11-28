@@ -1,6 +1,7 @@
 -- Craftsman's Writs tab: every order with daily status, grouped by zone (continent > zone),
 -- reputation tier or profession, with filters for reputation, zone, profession and bags.
 local _, ns = ...
+local L = ns.L
 local U, W = ns.U, ns.UI.W
 
 ---------------------------------------------------------------------------
@@ -10,7 +11,7 @@ local V = {}
 ns.UI.WritView = V
 
 function V.Name(writ)
-  local name = writ.name or ("Unknown order #" .. writ.itemID)
+  local name = writ.name and U.LocalItemName(ns.Items:GetID(writ.name), writ.name) or (L["Unknown order #"] .. writ.itemID)
   local color = U.TIER_COLOR[writ.tier or ""] or U.COLOR.white
   local text = U.Color(color, name)
   if (writ.qty or 1) > 1 then text = text .. U.Color(U.COLOR.gray, " x" .. writ.qty) end
@@ -49,7 +50,7 @@ end
 
 function V.Profession(writ)
   if not writ.prof then return U.Color(U.COLOR.dim, "?") end
-  return writ.skill and ("%s %d"):format(writ.prof, writ.skill) or writ.prof
+  return writ.skill and ("%s %d"):format(L[writ.prof], writ.skill) or L[writ.prof]
 end
 
 -- Rewards, today's status and what's left to buy on the AH (with each part priced). Shared by
@@ -59,10 +60,10 @@ function V.AddDetails(tt, writ)
   local qty = writ.qty or 1
   local rep, repObserved = ns.Writs:GetRep(writ)
   local coin, coinObserved, n = ns.Writs:GetCoin(writ.tier)
-  W.DoubleLine(tt, "Rewards", ("%s rep  +  %s coin"):format(rep and U.Color(U.COLOR.green, "+" .. rep) or "?", coin and U.Money(coin) or "?"))
-  tt:AddLine(("  rep: %s,  coin: %s"):format(repObserved and "your average" or "guide value",
-    coinObserved and ("your average of %d pouch%s"):format(n, n == 1 and "" or "es") or "guide estimate"), 0.6, 0.6, 0.6)
-  W.DoubleLine(tt, "Deliver to", ("%s, %s"):format(writ.npc or "?", writ.zone or "?"))
+  W.DoubleLine(tt, L["Rewards"], (L["%s rep  +  %s coin"]):format(rep and U.Color(U.COLOR.green, "+" .. rep) or "?", coin and U.Money(coin) or "?"))
+  tt:AddLine((L["  rep: %s,  coin: %s"]):format(repObserved and L["your average"] or L["guide value"],
+    coinObserved and (n == 1 and L["your average of %d pouch"] or L["your average of %d pouches"]):format(n) or L["guide estimate"]), 0.6, 0.6, 0.6)
+  W.DoubleLine(tt, L["Deliver to"], ("%s, %s"):format(writ.npc or "?", writ.zone or "?"))
 
   local done = ns.Writs:IsDoneToday(writ)
   local carried = ns.Inventory:GetWritCount(writ.itemID)
@@ -70,59 +71,59 @@ function V.AddDetails(tt, writ)
   local status
   if done then
     local reset = U.SecondsUntilDailyReset()
-    status = U.Color(U.COLOR.green, "delivered today") .. (reset and (", resets in " .. U.Duration(reset)) or "")
+    status = U.Color(U.COLOR.green, L["delivered today"]) .. (reset and (L[", resets in "] .. U.Duration(reset)) or "")
   elseif carried > 0 and have >= qty then
-    status = U.Color(U.COLOR.green, "ready to deliver")
+    status = U.Color(U.COLOR.green, L["ready to deliver"])
   elseif carried > 0 then
-    status = U.Color(U.COLOR.yellow, ("in bags, need %d more"):format(qty - have))
+    status = U.Color(U.COLOR.yellow, (L["in bags, need %d more"]):format(qty - have))
   else
-    status = "not in your bags"
+    status = L["not in your bags"]
   end
-  W.DoubleLine(tt, "Today", status)
+  W.DoubleLine(tt, L["Today"], status)
 
   local c = P:WritCost(writ)
   tt:AddLine(" ")
   local scanned = c.oldest or c.itemAge or c.writAge or c.recipeAge
   if not scanned then
-    tt:AddLine("Auction house: no prices yet. Open the AH and press Full scan.", 0.6, 0.6, 0.6, true)
+    tt:AddLine(L["Auction house: no prices yet. Open the AH and press Full scan."], 0.6, 0.6, 0.6, true)
     return
   end
   local total
   if c.total == 0 and c.complete then
-    total = U.Color(U.COLOR.green, "nothing to buy")
+    total = U.Color(U.COLOR.green, L["nothing to buy"])
   elseif c.complete then
     total = U.Money(c.total)
   else
-    total = U.Money(c.total) .. U.Color(U.COLOR.gray, " + unpriced")
+    total = U.Money(c.total) .. U.Color(U.COLOR.gray, L[" + unpriced"])
   end
-  tt:AddDoubleLine(("Cost to finish  (AH %s)"):format(U.Ago(scanned)), total, 1, 0.82, 0, 1, 1, 1)
+  tt:AddDoubleLine((L["Cost to finish  (AH %s)"]):format(U.Ago(scanned)), total, 1, 0.82, 0, 1, 1, 1)
   if not c.carried then
-    W.DoubleLine(tt, "  Writ", P:Format(c.writPrice, c.writAge, c.writEnough))
+    W.DoubleLine(tt, L["  Writ"], P:Format(c.writPrice, c.writAge, c.writEnough))
   end
-  local itemName = writ.name or "Crafted item"
+  local itemName = writ.name and U.LocalItemName(c.itemID, writ.name) or L["Crafted item"]
   if not c.itemID then
-    W.DoubleLine(tt, "  " .. itemName, U.Color(U.COLOR.dim, "not identified yet"))
+    W.DoubleLine(tt, "  " .. itemName, U.Color(U.COLOR.dim, L["not identified yet"]))
   elseif c.missingQty == 0 then
-    W.DoubleLine(tt, ("  %s x%d"):format(itemName, qty), U.Color(U.COLOR.green, "have it"))
+    W.DoubleLine(tt, ("  %s x%d"):format(itemName, qty), U.Color(U.COLOR.green, L["have it"]))
   elseif c.itemMissing then
     W.DoubleLine(tt, ("  %s x%d"):format(itemName, c.missingQty),
-      P:Format(c.itemMissing, c.itemAge, c.itemEnough) .. U.Color(U.COLOR.gray, ("  (%s each)"):format(U.Money(c.itemMissing / c.missingQty))))
+      P:Format(c.itemMissing, c.itemAge, c.itemEnough) .. U.Color(U.COLOR.gray, (L["  (%s each)"]):format(U.Money(c.itemMissing / c.missingQty))))
   else
     W.DoubleLine(tt, ("  %s x%d"):format(itemName, c.missingQty), P:Format(nil, c.itemAge))
   end
   if c.recipeID then -- for information: not part of the cost
-    W.DoubleLine(tt, "Recipe", c.recipeKnown and U.Color(U.COLOR.green, "known") or (P:Format(c.recipePrice, c.recipeAge, c.recipeEnough) .. U.Color(U.COLOR.gray, " (not counted)")))
+    W.DoubleLine(tt, L["Recipe"], c.recipeKnown and U.Color(U.COLOR.green, L["known"]) or (P:Format(c.recipePrice, c.recipeAge, c.recipeEnough) .. U.Color(U.COLOR.gray, L[" (not counted)"])))
   end
-  if c.repPerGold then W.DoubleLine(tt, "Rep per gold", ("%.1f"):format(c.repPerGold)) end
+  if c.repPerGold then W.DoubleLine(tt, L["Rep per gold"], ("%.1f"):format(c.repPerGold)) end
 end
 
 function V.Tooltip(owner, writ)
   W.TooltipItem(owner, writ.itemID, function(tt)
-    tt:AddLine(("%s order (%s%s)"):format(U.TIER_NAME[writ.tier] or "Unknown tier", writ.prof or "?",
+    tt:AddLine(L["%s order (%s%s)"]:format(U.TIER_NAME[writ.tier] or L["Unknown tier"], writ.prof and L[writ.prof] or "?",
       writ.skill and (" " .. writ.skill) or ""), 1, 0.82, 0)
     V.AddDetails(tt, writ)
-    if writ.questID then tt:AddLine("Quest ID " .. writ.questID, 0.5, 0.5, 0.5) end
-    tt:AddLine("Shift-click: link or search the AH   Ctrl-click: link the item", 0.5, 0.5, 0.5)
+    if writ.questID then tt:AddLine(L["Quest ID "] .. writ.questID, 0.5, 0.5, 0.5) end
+    tt:AddLine(L["Shift-click: link or search the AH   Ctrl-click: link the item"], 0.5, 0.5, 0.5)
   end)
 end
 
@@ -148,24 +149,24 @@ end
 -- Filter dropdown option lists
 function V.GroupOptions()
   return {
-    { value = "zone", text = "Group: Zone" },
-    { value = "rep", text = "Group: Reputation" },
-    { value = "prof", text = "Group: Profession" },
-    { value = "none", text = "Group: None" },
+    { value = "zone", text = L["Group: Zone"] },
+    { value = "rep", text = L["Group: Reputation"] },
+    { value = "prof", text = L["Group: Profession"] },
+    { value = "none", text = L["Group: None"] },
   }
 end
 
 function V.RepOptions()
   return {
-    { value = "all", text = "Rep: All" },
-    { value = 75, text = "Rep: 75 (Journeyman)" },
-    { value = 125, text = "Rep: 125 (Expert)" },
-    { value = 200, text = "Rep: 200 (Artisan)" },
+    { value = "all", text = L["Rep: All"] },
+    { value = 75, text = L["Rep: 75 (Journeyman)"] },
+    { value = 125, text = L["Rep: 125 (Expert)"] },
+    { value = 200, text = L["Rep: 200 (Artisan)"] },
   }
 end
 
 function V.ZoneOptions()
-  local items = { { value = "all", text = "Zone: All" } }
+  local items = { { value = "all", text = L["Zone: All"] } }
   local byContinent = {}
   for _, zone in ipairs(ns.Writs:Zones()) do
     local c = ns.Data.ZONE_CONTINENT[zone] or "Unknown zone"
@@ -174,8 +175,8 @@ function V.ZoneOptions()
   end
   for _, c in ipairs({ "Kalimdor", "Eastern Kingdoms", "Unknown zone" }) do
     if byContinent[c] then
-      items[#items + 1] = { text = c, isTitle = true }
-      items[#items + 1] = { value = "continent:" .. c, text = "All of " .. c }
+      items[#items + 1] = { text = L[c], isTitle = true }
+      items[#items + 1] = { value = "continent:" .. c, text = L["All of %s"]:format(L[c]) }
       for _, zone in ipairs(byContinent[c]) do items[#items + 1] = { value = zone, text = zone } end
     end
   end
@@ -183,9 +184,9 @@ function V.ZoneOptions()
 end
 
 function V.ProfOptions()
-  local items = { { value = "all", text = "Profession: All" } }
+  local items = { { value = "all", text = L["Profession: All"] } }
   for _, p in ipairs({ "Alchemy", "Blacksmithing", "Engineering", "Leatherworking", "Tailoring" }) do
-    items[#items + 1] = { value = p, text = p }
+    items[#items + 1] = { value = p, text = L[p] }
   end
   return items
 end
@@ -217,22 +218,22 @@ function V.GroupTitle(group, mode)
     end
   end
   local parts = { U.Color(U.COLOR.gold, group.title) }
-  if mode == "zone" and group.continent then parts[#parts + 1] = U.Color(U.COLOR.gray, group.continent) end
-  if group.rep and mode ~= "rep" then parts[#parts + 1] = U.Color(U.COLOR.green, group.rep .. " rep") end
-  parts[#parts + 1] = U.Color(U.COLOR.white, #group.writs .. (#group.writs == 1 and " writ" or " writs"))
+  if mode == "zone" and group.continent then parts[#parts + 1] = U.Color(U.COLOR.gray, L[group.continent]) end
+  if group.rep and mode ~= "rep" then parts[#parts + 1] = U.Color(U.COLOR.green, L["%d rep"]:format(group.rep)) end
+  parts[#parts + 1] = U.Color(U.COLOR.white, (#group.writs == 1 and L["%d writ"] or L["%d writs"]):format(#group.writs))
   if todo > 0 then
     local costText
     if todoCost > 0 then
       costText = U.Money(todoCost) .. (unpriced and U.Color(U.COLOR.gray, " +?") or "")
     elseif unpriced then
-      costText = U.Color(U.COLOR.gray, "cost ?")
+      costText = U.Color(U.COLOR.gray, L["cost ?"])
     else
-      costText = U.Color(U.COLOR.green, "nothing to buy")
+      costText = U.Color(U.COLOR.green, L["nothing to buy"])
     end
-    parts[#parts + 1] = U.Color(U.COLOR.green, ("to do: +%d rep"):format(todoRep)) .. "  " .. costText
+    parts[#parts + 1] = U.Color(U.COLOR.green, (L["to do: +%d rep"]):format(todoRep)) .. "  " .. costText
   end
-  if done > 0 then parts[#parts + 1] = U.Color(U.COLOR.green, done .. " done today") end
-  if ready > 0 then parts[#parts + 1] = U.Color(U.COLOR.yellow, ready .. " ready to deliver") end
+  if done > 0 then parts[#parts + 1] = U.Color(U.COLOR.green, L["%d done today"]:format(done)) end
+  if ready > 0 then parts[#parts + 1] = U.Color(U.COLOR.yellow, L["%d ready to deliver"]:format(ready)) end
   return table.concat(parts, U.Color(U.COLOR.dim, "  -  "))
 end
 
@@ -243,16 +244,16 @@ function V.FilterBar(parent, state, onChange, compact)
   local k = compact and 0.85 or 1
   local group = W.Dropdown(bar, 150 * k, V.GroupOptions, function(v) state.group = v; onChange() end)
   group:SetPoint("LEFT", 0, 0)
-  group:SetValue(state.group or "zone", OptionText(V.GroupOptions(), state.group or "zone", "Group: Zone"))
+  group:SetValue(state.group or "zone", OptionText(V.GroupOptions(), state.group or "zone", L["Group: Zone"]))
   local rep = W.Dropdown(bar, 160 * k, V.RepOptions, function(v) state.rep = v ~= "all" and v or nil; onChange() end)
   rep:SetPoint("LEFT", group, "RIGHT", 4, 0)
-  rep:SetValue(state.rep or "all", OptionText(V.RepOptions(), state.rep or "all", "Rep: All"))
+  rep:SetValue(state.rep or "all", OptionText(V.RepOptions(), state.rep or "all", L["Rep: All"]))
   local zone = W.Dropdown(bar, 180 * k, V.ZoneOptions, function(v, text) state.zone = v ~= "all" and v or nil; state.zoneText = text; onChange() end)
   zone:SetPoint("LEFT", rep, "RIGHT", 4, 0)
-  zone:SetValue(state.zone or "all", state.zone and (state.zoneText or state.zone) or "Zone: All")
+  zone:SetValue(state.zone or "all", state.zone and (state.zoneText or state.zone) or L["Zone: All"])
   local prof = W.Dropdown(bar, 150 * k, V.ProfOptions, function(v) state.prof = v ~= "all" and v or nil; onChange() end)
   prof:SetPoint("LEFT", zone, "RIGHT", 4, 0)
-  prof:SetValue(state.prof or "all", state.prof or "Profession: All")
+  prof:SetValue(state.prof or "all", state.prof and L[state.prof] or L["Profession: All"])
   local search = W.SearchBox(bar, 120 * k, function(text) state.search = text; onChange() end)
   search:SetPoint("LEFT", prof, "RIGHT", 6, 0)
   search:SetText(state.search or "")
@@ -263,10 +264,10 @@ end
 function V.FilterChecks(parent, state, onChange)
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetHeight(22)
-  local hide = W.Check(bar, "Hide delivered today", function(v) state.hideDone = v; onChange() end)
+  local hide = W.Check(bar, L["Hide delivered today"], function(v) state.hideDone = v; onChange() end)
   hide:SetPoint("LEFT", 0, 0)
   hide:SetChecked(state.hideDone and true or false)
-  local bags = W.Check(bar, "Only writs in my bags", function(v) state.inBags = v; onChange() end)
+  local bags = W.Check(bar, L["Only writs in my bags"], function(v) state.inBags = v; onChange() end)
   bags:SetPoint("LEFT", hide, "RIGHT", hide.label:GetStringWidth() + 16, 0)
   bags:SetChecked(state.inBags and true or false)
   bar.lastCheck = bags
@@ -276,19 +277,19 @@ end
 ---------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
-local Tab = { id = "writs", title = "Craftsman's Writs" }
+local Tab = { id = "writs", title = L["Craftsman's Writs"] }
 
 local COLUMNS = {
-  { key = "status", title = "", width = 26, align = "CENTER", tooltip = "Check: delivered today. !: in your bags, ready. Hourglass: delivered today and you carry another copy (wait for the reset)." },
-  { key = "name", title = "Order", width = 230 },
-  { key = "prof", title = "Profession", width = 120 },
-  { key = "npc", title = "Customer", width = 150 },
-  { key = "zone", title = "Zone", width = 130 },
-  { key = "rep", title = "Rep", width = 50, align = "RIGHT", number = true, tooltip = "Green: your own average from turn-ins. White: guide value." },
-  { key = "coin", title = "Coin", width = 92, align = "RIGHT", money = true, tooltip = "Average coin pouch money for this tier. Grey: guide estimate." },
-  { key = "have", title = "Item", width = 56, align = "CENTER", number = true, tooltip = "Crafted item in bags (and bank): have / need." },
-  { key = "bags", title = "Writ", width = 38, align = "CENTER", number = true, tooltip = "Copies of this writ in your bags." },
-  { key = "cost", title = "AH cost", width = 0, align = "RIGHT", money = true, tooltip = "What you'd still pay on the AH: the writ (if you don't carry it) and the missing items. Grey = old prices; * = not enough listed; + = something isn't priced." },
+  { key = "status", title = "", width = 26, align = "CENTER", tooltip = L["Check: delivered today. !: in your bags, ready. Hourglass: delivered today and you carry another copy (wait for the reset)."] },
+  { key = "name", title = L["Order"], width = 230 },
+  { key = "prof", title = L["Profession"], width = 120 },
+  { key = "npc", title = L["Customer"], width = 150 },
+  { key = "zone", title = L["Zone"], width = 130 },
+  { key = "rep", title = L["Rep"], width = 50, align = "RIGHT", number = true, tooltip = L["Green: your own average from turn-ins. White: guide value."] },
+  { key = "coin", title = L["Coin"], width = 92, align = "RIGHT", money = true, tooltip = L["Average coin pouch money for this tier. Grey: guide estimate."] },
+  { key = "have", title = L["Item"], width = 56, align = "CENTER", number = true, tooltip = L["Crafted item in bags (and bank): have / need."] },
+  { key = "bags", title = L["Writ"], width = 38, align = "CENTER", number = true, tooltip = L["Copies of this writ in your bags."] },
+  { key = "cost", title = L["AH cost"], width = 0, align = "RIGHT", money = true, tooltip = L["What you'd still pay on the AH: the writ (if you don't carry it) and the missing items. Grey = old prices; * = not enough listed; + = something isn't priced."] },
 }
 
 function Tab:Create(parent)
@@ -310,7 +311,7 @@ function Tab:Create(parent)
 
   self.collapsed = ns.db.window.writsCollapsed or {}
   ns.db.window.writsCollapsed = self.collapsed
-  self.table = W.Table(parent, COLUMNS, { name = "writs", sortKey = "name", collapsed = self.collapsed, emptyText = "No writs match these filters." })
+  self.table = W.Table(parent, COLUMNS, { name = "writs", sortKey = "name", collapsed = self.collapsed, emptyText = L["No writs match these filters."] })
   self.table:SetPoint("TOPLEFT", checks, "BOTTOMLEFT", 0, -4)
   self.table:SetPoint("BOTTOMRIGHT", 0, 0)
 end
@@ -324,11 +325,11 @@ local function Row(writ)
   local carried = ns.Inventory:GetWritCount(writ.itemID)
   local cost, costCell = "", nil
   if c.total == 0 and c.complete then
-    cost = U.Color(U.COLOR.green, "nothing to buy")
+    cost = U.Color(U.COLOR.green, L["nothing to buy"])
   elseif c.total > 0 then
     costCell = ns.Pricing:Cell(c.total, c.oldest, nil, (not c.complete) and "+" or nil)
   else
-    cost = U.Color(U.COLOR.dim, "scan the AH")
+    cost = U.Color(U.COLOR.dim, L["scan the AH"])
   end
   return {
     writ = writ,
@@ -346,7 +347,7 @@ local function Row(writ)
       cost = cost,
     },
     sort = {
-      status = statusSort, name = writ.name or "~", prof = writ.prof or "~", npc = writ.npc or "~",
+      status = statusSort, name = writ.name and U.LocalItemName(ns.Items:GetID(writ.name), writ.name) or "~", prof = writ.prof and L[writ.prof] or "~", npc = writ.npc or "~",
       zone = writ.zone or "~", rep = repValue, coin = coinValue, have = haveValue, bags = carried,
       cost = (c.complete and c.total) or math.huge,
     },
@@ -371,10 +372,10 @@ function Tab:Refresh()
   end
   self.table:SetGroups(out)
   local s = ns.Writs:Summary()
-  self.summary:SetText(("Showing %d   |   Today: %s delivered (%s)   |   Ready in bags: %s (%s)"):format(
+  self.summary:SetText((L["Showing %d   |   Today: %s delivered (%s)   |   Ready in bags: %s (%s)"]):format(
     #writs,
-    U.Color(U.COLOR.green, s.doneToday), U.Color(U.COLOR.green, "+" .. s.repToday .. " rep"),
-    U.Color(U.COLOR.yellow, s.ready), U.Color(U.COLOR.yellow, "+" .. s.readyRep .. " rep")))
+    U.Color(U.COLOR.green, s.doneToday), U.Color(U.COLOR.green, L["+%d rep"]:format(s.repToday)),
+    U.Color(U.COLOR.yellow, s.ready), U.Color(U.COLOR.yellow, L["+%d rep"]:format(s.readyRep))))
 end
 
 ns.UI.RegisterTab(Tab)

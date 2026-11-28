@@ -402,6 +402,7 @@ M.AddItem(2320, "Coarse Thread")
 M.AddItem(sbID, "Pattern: Silky Boots")
 M.items[sbID].tooltip = { "Pattern: Silky Boots", "Requires Tailoring (60)", "Use: Teaches you how to sew Silky Boots.", "",
   "Silky Boots", { leftText = "Feet", rightText = "Cloth", type = 21 }, "Requires Level 12", "", "Requires Bolt of Linen Cloth (3), Coarse Thread (2)" }
+ns.Data.RecipeDetails["Tailoring:Silky Boots"] = nil -- read from the made-up tooltip above, not the built-in data
 RI:ScanRecipeItems()
 M.Advance(30)
 local sb = RI:Get("Tailoring", "Silky Boots")
@@ -411,6 +412,14 @@ check(sbr[1].id == 2996 and sbr[2].id == 2320, "reagent item IDs (built in / fro
 check(RI:Created("Tailoring", "Silky Boots") == 253891, "made item found by its name")
 local slotKey, slotLabel = RI:Slot("Tailoring", "Silky Boots")
 check(slotKey == "INVTYPE_FEET" and slotLabel == "Feet", "the made item's slot")
+-- the built-in data (from a profession window: exact IDs) beats reagent names read off a tooltip,
+-- which only match on an English client; your own profession window beats both
+ns.Data.RecipeDetails["Tailoring:Testweave Robe"] = { src = "schematic", created = 95010, reagents = { { id = 2996, name = "Bolt of Linen Cloth", n = 4 } } }
+ns.db.recipeInfo["Tailoring:Testweave Robe"] = { src = "tooltip", reagents = { { name = "Leinenstoffballen", n = 4 } } }
+check(RI:Get("Tailoring", "Testweave Robe").src == "schematic", "built-in profession-window data beats a tooltip")
+ns.db.recipeInfo["Tailoring:Testweave Robe"] = { src = "tradeskill", reagents = { { id = 2996, name = "Bolt of Linen Cloth", n = 5 } } }
+check(RI:Get("Tailoring", "Testweave Robe").src == "tradeskill", "your own profession window beats the built-in data")
+ns.Data.RecipeDetails["Tailoring:Testweave Robe"], ns.db.recipeInfo["Tailoring:Testweave Robe"] = nil, nil
 check(InLog("recipe tooltips:"), "recipe tooltip reading logged")
 -- the profession window: exact IDs for every Merchant's Favor recipe it lists
 M.AddItem(253893, "Silky Gloves")
@@ -538,7 +547,7 @@ M.items[mbArcane].tooltip = { L(22, "Recipe: Lesser Arcane Elixir"), L(20, "Bind
 local secondGot
 RI:ReadRecipeItem("Alchemy", "Lesser Arcane Elixir", mbArcane, function(got) secondGot = got end)
 M.Advance(1)
-local arcInfo = RI:Get("Alchemy", "Lesser Arcane Elixir")
+local arcInfo = ns.db.recipeInfo[RI.Key("Alchemy", "Lesser Arcane Elixir")] -- what the tooltip gave (the built-in data still wins in RI:Get)
 check(secondGot == true and arcInfo and arcInfo.reagents and #arcInfo.reagents == 3 and arcInfo.createdName == "Lesser Arcane Elixir",
   "the second read keeps the reagents and the made item's name")
 

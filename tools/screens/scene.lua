@@ -88,12 +88,11 @@ for _, prof in ipairs(ns.Data.PROFESSIONS) do
     end
   end
 end
--- Silky Boots: read from its tooltip, as the addon does after login
+-- Silky Boots: its built-in recipe details (made item and reagents) and those items' names
 Add(253891, "Silky Boots", 2)
-ns.Items:Learn("Silky Boots", 253891, "scene")
-M.items[253892].tooltip = { "Pattern: Silky Boots", "Requires Tailoring (60)", "Use: Teaches you how to sew Silky Boots.", "",
-  "Silky Boots", { leftText = "Feet", rightText = "Cloth" }, "Requires Level 12", "", "Requires Bolt of Linen Cloth (3), Coarse Thread (2)" }
-RI:ReadRecipeItem("Tailoring", "Silky Boots", 253892)
+Add(2997, "Bolt of Woolen Cloth", 1)
+Add(249409, "Cerulean Dye", 1)
+Add(3182, "Spider's Silk", 1)
 M.Advance(1)
 for i, r in ipairs(ns.Vendor:GetRecipes("Tailoring", true)) do
   if i % 7 == 2 then ns.Vendor:SetKnown(r.itemID, "Tailoring", r.name) end
@@ -126,6 +125,9 @@ end
 List(2996, "Bolt of Linen Cloth", 20, 38)
 List(2320, "Coarse Thread", 20, 9)
 List(2321, "Fine Thread", 20, 31)
+List(2997, "Bolt of Woolen Cloth", 20, 52)
+List(249409, "Cerulean Dye", 20, 73)
+List(3182, "Spider's Silk", 5, 410)
 List(4306, "Silk Cloth", 20, 64)
 List(2604, "Red Dye", 20, 47)
 for _, r in ipairs(recipeItems) do List(r.itemID, r.fullName or r.name, 1, Between(2500, 30000)) end

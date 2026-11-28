@@ -1,5 +1,6 @@
 -- Main window: reputation header and three tabs (Craftsman's Writs, Waylaid Crates, Recipes).
 local _, ns = ...
+local L = ns.L
 local U, W = ns.U, ns.UI.W
 
 local MW = {}
@@ -22,17 +23,17 @@ local function RepBarText()
   local d = ns.Reputation:Get()
   local info = ns.Reputation:GetFactionInfo()
   if not info then
-    return U.Color(U.COLOR.gray, "Choose a faction to use the supply camps.")
+    return U.Color(U.COLOR.gray, L["Choose a faction to use the supply camps."])
   end
   local color = info.side == "Alliance" and U.COLOR.alliance or U.COLOR.horde
-  local text = U.Color(color, info.name)
+  local text = U.Color(color, ns.Reputation:FactionName() or info.name)
   if d then
     text = text .. "  " .. U.Color(U.COLOR.gold, d.standing)
     if d.need and d.need > 0 then
       text = text .. ("  %s / %s"):format(U.Commas(d.cur), U.Commas(d.need))
     end
   else
-    text = text .. "  " .. U.Color(U.COLOR.gray, "(not met yet)")
+    text = text .. "  " .. U.Color(U.COLOR.gray, L["(not met yet)"])
   end
   return text, d
 end
@@ -53,9 +54,9 @@ function MW:UpdateHeader()
   local reset = U.SecondsUntilDailyReset()
   local today = ns.Reputation:GainedToday()
   local parts = {}
-  parts[#parts + 1] = "Merchant's Favor: " .. U.Color(U.COLOR.white, favor and U.Commas(favor) or "?")
-  parts[#parts + 1] = "Rep today: " .. U.Color(U.COLOR.green, "+" .. U.Commas(today))
-  if reset then parts[#parts + 1] = "Daily reset in " .. U.Color(U.COLOR.white, U.Duration(reset)) end
+  parts[#parts + 1] = ns.Reputation:FavorName() .. ": " .. U.Color(U.COLOR.white, favor and U.Commas(favor) or "?")
+  parts[#parts + 1] = L["Rep today: "] .. U.Color(U.COLOR.green, "+" .. U.Commas(today))
+  if reset then parts[#parts + 1] = L["Daily reset in "] .. U.Color(U.COLOR.white, U.Duration(reset)) end
   frame.infoText:SetText(table.concat(parts, "   "))
 end
 
@@ -90,11 +91,11 @@ local function SetWaypointToCamp()
     local ok = pcall(C_Map.SetUserWaypoint, point)
     if ok then
       if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
-      ns:Print(("waypoint set: %s (%.1f, %.1f)"):format(info.camp, info.x, info.y))
+      ns:Print((L["waypoint set: %s (%.1f, %.1f)"]):format(info.camp, info.x, info.y))
       return
     end
   end
-  ns:Print(("%s: %s at %.1f, %.1f"):format(info.name, info.camp, info.x, info.y))
+  ns:Print((L["%s: %s at %.1f, %.1f"]):format(ns.Reputation:FactionName() or info.name, info.camp, info.x, info.y))
 end
 
 function MW:Create()
@@ -138,7 +139,7 @@ function MW:Create()
   frame.infoText = W.Text(frame, "GameFontHighlightSmall")
   frame.infoText:SetPoint("TOPLEFT", 12, -52)
 
-  local camp = W.Button(frame, "Waypoint to camp", 130, 20, SetWaypointToCamp)
+  local camp = W.Button(frame, L["Waypoint to camp"], 130, 20, SetWaypointToCamp)
   camp:SetPoint("TOPRIGHT", -34, -30)
 
   -- tabs
@@ -206,6 +207,6 @@ local function QueueRefresh()
 end
 MW.QueueRefresh = QueueRefresh
 for _, msg in ipairs({ "INVENTORY_UPDATED", "WRITS_UPDATED", "PRICES_UPDATED", "RECIPES_UPDATED",
-                       "REPUTATION_UPDATED", "FAVOR_UPDATED", "ITEM_ID_LEARNED" }) do
+                       "REPUTATION_UPDATED", "FAVOR_UPDATED", "ITEM_ID_LEARNED", "ITEM_NAMES_LOADED" }) do
   ns:Subscribe(msg, QueueRefresh)
 end

@@ -1,6 +1,7 @@
 -- Small UI kit built from plain frames and textures, so it doesn't depend on Blizzard templates
 -- that Forever's interface may not ship.
 local _, ns = ...
+local L = ns.L
 local U = ns.U
 
 local W = {}
@@ -66,8 +67,17 @@ function W.Button(parent, text, width, height, onClick)
   end
   b:SetSize(width or 100, height or 22)
   b:SetText(text or "")
+  b.minWidth = width or 100
+  W.FitButton(b)
   if onClick then b:SetScript("OnClick", ns.Safe("button " .. tostring(text), onClick)) end
   return b
+end
+
+-- Widen a button to fit its label (translations run longer), never below its designed width.
+function W.FitButton(b)
+  local fs = b.GetFontString and b:GetFontString()
+  local w = fs and fs.GetStringWidth and fs:GetStringWidth()
+  if type(w) == "number" and w > 0 then b:SetWidth(math.max(b.minWidth or 0, w + 20)) end
 end
 
 -- Flat tab button used in the main window and the auction house fallback.
@@ -138,7 +148,7 @@ function W.SearchBox(parent, width, onChange)
   eb:SetFontObject("GameFontHighlightSmall")
   eb:SetTextInsets(6, 6, 0, 0)
   W.Skin(eb, { 0, 0, 0, 0.6 }, { 0.35, 0.35, 0.4, 1 })
-  local hint = W.Text(eb, "GameFontDisableSmall", "Search")
+  local hint = W.Text(eb, "GameFontDisableSmall", L["Search"])
   hint:SetPoint("LEFT", 6, 0)
   eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -372,7 +382,7 @@ function W.Table(parent, columns, opts)
   t.body:EnableMouseWheel(true)
   t.body:SetScript("OnMouseWheel", function(_, delta) t:Scroll(-delta * 3) end)
 
-  t.empty = W.Text(t.body, "GameFontDisable", opts.emptyText or "Nothing to show.", "CENTER")
+  t.empty = W.Text(t.body, "GameFontDisable", opts.emptyText or L["Nothing to show."], "CENTER")
   t.empty:SetPoint("CENTER")
   t.empty:Hide() -- shown by Render once the table knows its size and has no rows
 

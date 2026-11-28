@@ -13,7 +13,6 @@ local crateState = {}    -- [crateKey] = { unfilled = n, sealed = n, progress = 
 local unreadCrates = 0
 local writCounts = {}    -- [writItemID] = count
 local sealedWrits = {}   -- [itemID] = count
-local crateByShort = {}  -- [short name] = crate
 
 function Inventory:BagCount(itemID)
   return itemID and bagCounts[itemID] or 0
@@ -67,7 +66,8 @@ local function ReadCrateProgress(bag, slot, crate, state)
     local text = line.leftText
     if type(text) == "string" and not U.IsSecret(text) then
       for i, opt in ipairs(crate.options) do
-        if text:find(opt.name, 1, true) then
+        local localName = not ns.isEnglish and U.LocalItemName(ns.Items:GetID(opt.name), nil) -- the line is in the client's language
+        if text:find(opt.name, 1, true) or (localName and text:find(localName, 1, true)) then
           local have = text:match("(%d+)%s*/%s*%d+")
           if have then
             local n = tonumber(have)
@@ -109,30 +109,24 @@ function Inventory:Scan()
               if q and q.questID then ns.Writs:LearnQuestID(itemID, q.questID) end
             end
           end
-          -- Crates
-          if name == "Waylaid Crate" then
-            unreadCrates = unreadCrates + count
-          elseif U.StartsWith(name, ns.Data.CRATE_PREFIX) then
-            local crate = crateByShort[name:sub(#ns.Data.CRATE_PREFIX + 1)]
-            if crate then
-              local state = crateState[crate.key] or { unfilled = 0, sealed = 0, progress = {} }
-              crateState[crate.key] = state
-              state.unfilled = state.unfilled + count
-              ReadCrateProgress(bag, slot, crate, state)
-            end
-          elseif name:find("Sealed", 1, true) then
-            for short, crate in pairs(crateByShort) do
-              if name:find(short, 1, true) then
-                local state = crateState[crate.key] or { unfilled = 0, sealed = 0, progress = {} }
-                crateState[crate.key] = state
-                state.sealed = state.sealed + count
-                ns.Items:Learn(name, itemID, "bags")
-                break
-              end
-            end
-          end
         else
           ns.Items:Load(itemID) -- name arrives later; next scan picks it up
+        end
+        -- Crates: by item ID in any client language, by the English name until the ID is known
+        local crate, kind = ns.Crates:FromItem(itemID, name)
+        if kind == "unread" then
+          unreadCrates = unreadCrates + count
+          if name and ns.isEnglish then ns.Items:Learn(name, itemID, "bags") end
+        elseif crate then
+          local state = crateState[crate.key] or { unfilled = 0, sealed = 0, progress = {} }
+          crateState[crate.key] = state
+          if kind == "sealed" then
+            state.sealed = state.sealed + count
+            if name and ns.isEnglish then ns.Items:Learn(name, itemID, "bags") end
+          else
+            state.unfilled = state.unfilled + count
+            ReadCrateProgress(bag, slot, crate, state)
+          end
         end
       end
     end
@@ -155,9 +149,6 @@ function Inventory:QueueScan(delay)
   end)
 end
 
-ns:Subscribe("DB_READY", function()
-  for _, crate in ipairs(ns.Data.Crates) do crateByShort[crate.short] = crate end
-end)
 ns:Subscribe("LOGIN", function() Inventory:QueueScan(2) end)
 ns:On("BAG_UPDATE_DELAYED", function() Inventory:QueueScan() end)
 ns:On("PLAYERBANKSLOTS_CHANGED", function() Inventory:QueueScan() end)

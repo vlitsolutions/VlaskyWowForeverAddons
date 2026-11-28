@@ -4,6 +4,7 @@
 -- we only hook the bottom tabs' clicks to hide our panel again.
 -- Without the modern AuctionHouseFrame the panels dock beside the AH window instead.
 local _, ns = ...
+local L = ns.L
 local U, W = ns.U, ns.UI.W
 
 local AT = {}
@@ -20,37 +21,37 @@ AT.tabs, AT.panels = tabs, panels -- read by /hcraft diag and the tests
 local function TopBar(parent, getRefreshIDs)
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetHeight(24)
-  local full = W.Button(bar, "Full scan", 110, 22, function()
+  local full = W.Button(bar, L["Full scan"], 110, 22, function()
     local ok, why = ns.AH:StartFullScan()
     if not ok and why then ns.AH:SetStatus(why) end
   end)
   full:SetPoint("LEFT", 0, 0)
   full:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Full scan", 1, 0.82, 0)
-    GameTooltip:AddLine("Reads every auction once and keeps prices for all writ items, recipes, crates and bundle materials. It also finds item IDs for things the addon hasn't seen yet. Blizzard allows one full scan every 15 minutes.", 1, 1, 1, true)
+    GameTooltip:SetText(L["Full scan"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Reads every auction once and keeps prices for all writ items, recipes, crates and bundle materials. It also finds item IDs for things the addon hasn't seen yet. Blizzard allows one full scan every 15 minutes."], 1, 1, 1, true)
     GameTooltip:Show()
   end)
   full:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  local refresh = W.Button(bar, "Refresh shown", 120, 22, function()
+  local refresh = W.Button(bar, L["Refresh shown"], 120, 22, function()
     local ids = getRefreshIDs()
     if ns.AH:IsManualMode() then
       ns.AH:QueueSearch(ids)
       ns.AH:Pump(true) -- one search per click
     else
       local added = ns.AH:QueueSearch(ids)
-      if added == 0 then ns.AH:SetStatus("Nothing to refresh: run a full scan first so item IDs are known.") end
+      if added == 0 then ns.AH:SetStatus(L["Nothing to refresh: run a full scan first so item IDs are known."]) end
     end
   end)
   refresh:SetPoint("LEFT", full, "RIGHT", 4, 0)
   refresh:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Refresh shown", 1, 0.82, 0)
-    GameTooltip:AddLine("Searches the rows you can see one item at a time for current listings (well under Blizzard's 100 searches a minute). Use it right before buying: listings sell and prices change.", 1, 1, 1, true)
+    GameTooltip:SetText(L["Refresh shown"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Searches the rows you can see one item at a time for current listings (well under Blizzard's 100 searches a minute). Use it right before buying: listings sell and prices change."], 1, 1, 1, true)
     GameTooltip:Show()
   end)
   refresh:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  local stop = W.Button(bar, "Stop", 60, 22, function() ns.AH:ClearQueue() end)
+  local stop = W.Button(bar, L["Stop"], 60, 22, function() ns.AH:ClearQueue() end)
   stop:SetPoint("LEFT", refresh, "RIGHT", 4, 0)
   local status = W.Text(bar, "GameFontHighlightSmall")
   status:SetPoint("LEFT", stop, "RIGHT", 10, 0)
@@ -61,18 +62,19 @@ local function TopBar(parent, getRefreshIDs)
   function bar:Update()
     local wait = ns.AH:FullScanCooldown()
     if wait > 0 then
-      full:SetText("Full scan " .. U.Duration(wait))
+      full:SetText(L["Full scan %s"]:format(U.Duration(wait)))
       full:SetEnabled(false)
     else
-      full:SetText("Full scan")
+      full:SetText(L["Full scan"])
       full:SetEnabled(ns.AH:IsOpen())
     end
+    W.FitButton(full)
     local text = ns.AH:GetStatus()
     if text == "" then
-      text = "Last full scan: " .. U.Ago(ns.Pricing:LastFullScan())
+      text = L["Last full scan: %s"]:format(U.Ago(ns.Pricing:LastFullScan()))
     end
     local q = ns.AH:QueueLength()
-    if q > 0 then text = text .. U.Color(U.COLOR.gray, ("   (%d queued)"):format(q)) end
+    if q > 0 then text = text .. U.Color(U.COLOR.gray, (L["   (%d queued)"]):format(q)) end
     status:SetText(text)
   end
   bar.elapsed = 0
@@ -84,29 +86,29 @@ local function TopBar(parent, getRefreshIDs)
 end
 
 local function AgeText(t)
-  if not t then return U.Color(U.COLOR.dim, "not scanned") end
+  if not t then return U.Color(U.COLOR.dim, L["not scanned"]) end
   local fresh = ns.Pricing:Freshness(t)
   local color = fresh == "old" and U.COLOR.red or (fresh == "stale" and U.COLOR.gray or U.COLOR.white)
   return U.Color(color, U.Ago(t))
 end
 
-local NOTE = "Click a row to buy what it needs (prices are searched again first). Shift-click an item to search it in Blizzard's Buy tab. Red = prices older than a day, * = fewer listed than you need."
+local NOTE = L["Click a row to buy what it needs (prices are searched again first). Shift-click an item to search it in Blizzard's Buy tab. Red = prices older than a day, * = fewer listed than you need."]
 
 ---------------------------------------------------------------------------
 -- Craftsman panel
 ---------------------------------------------------------------------------
-local Craftsman = { id = "craftsman", title = "Craftsman" }
+local Craftsman = { id = "craftsman", title = L["Craftsman"] }
 
 local CRAFTSMAN_COLUMNS = {
   { key = "status", title = "", width = 24, align = "CENTER" },
-  { key = "name", title = "Order", width = 160 },
-  { key = "zone", title = "Turn-in zone", width = 100 },
-  { key = "rep", title = "Rep", width = 38, align = "RIGHT", number = true },
-  { key = "writ", title = "Writ", width = 106, align = "RIGHT", money = true, tooltip = "Cheapest single listing of the writ (blank if you carry one)." },
-  { key = "item", title = "Item", width = 112, align = "RIGHT", money = true, tooltip = "Cheapest way to buy the crafted item(s) you're missing. Gear with random suffixes (of the Bear...) counts the cheapest suffix." },
-  { key = "total", title = "You pay", width = 96, align = "RIGHT", money = true, tooltip = "Writ (if not carried) + missing items." },
-  { key = "rpg", title = "Rep/g", width = 42, align = "RIGHT", number = true, tooltip = "Reputation per gold spent." },
-  { key = "age", title = "Prices", width = 0, align = "RIGHT" },
+  { key = "name", title = L["Order"], width = 160 },
+  { key = "zone", title = L["Turn-in zone"], width = 100 },
+  { key = "rep", title = L["Rep"], width = 38, align = "RIGHT", number = true },
+  { key = "writ", title = L["Writ"], width = 106, align = "RIGHT", money = true, tooltip = L["Cheapest single listing of the writ (blank if you carry one)."] },
+  { key = "item", title = L["Item"], width = 112, align = "RIGHT", money = true, tooltip = L["Cheapest way to buy the crafted item(s) you're missing. Gear with random suffixes (of the Bear...) counts the cheapest suffix."] },
+  { key = "total", title = L["You pay"], width = 96, align = "RIGHT", money = true, tooltip = L["Writ (if not carried) + missing items."] },
+  { key = "rpg", title = L["Rep/g"], width = 42, align = "RIGHT", number = true, tooltip = L["Reputation per gold spent."] },
+  { key = "age", title = L["Prices"], width = 0, align = "RIGHT" },
 }
 
 function Craftsman:Create(parent)
@@ -131,7 +133,7 @@ function Craftsman:Create(parent)
   self.collapsed = ns.db.window.ahWritsCollapsed or {}
   ns.db.window.ahWritsCollapsed = self.collapsed
   self.table = W.Table(parent, CRAFTSMAN_COLUMNS, { name = "AH craftsman", sortKey = "rpg", sortAsc = false, collapsed = self.collapsed,
-    emptyText = "No writs match these filters." })
+    emptyText = L["No writs match these filters."] })
   self.table:SetPoint("TOPLEFT", checks, "BOTTOMLEFT", 0, -4)
   self.table:SetPoint("BOTTOMRIGHT", -6, 22)
 end
@@ -163,7 +165,7 @@ local function CraftsmanRow(writ)
   -- each price cell: the item's icon on the left, the money in aligned gold/silver/copper slots
   local writText = U.IconText(writ.itemID, 14)
   if c.carried then
-    writText = writText .. " " .. U.Color(U.COLOR.green, "in bags")
+    writText = writText .. " " .. U.Color(U.COLOR.green, L["in bags"])
   elseif c.writPrice then
     money.writ = P:Cell(c.writPrice, c.writAge, c.writEnough)
   else
@@ -171,9 +173,9 @@ local function CraftsmanRow(writ)
   end
   local itemText
   if not c.itemID then
-    itemText = U.Color(U.COLOR.dim, "ID not found yet")
+    itemText = U.Color(U.COLOR.dim, L["ID not found yet"])
   elseif c.missingQty == 0 then
-    itemText = U.IconText(c.itemID, 14) .. " " .. U.Color(U.COLOR.green, "have it")
+    itemText = U.IconText(c.itemID, 14) .. " " .. U.Color(U.COLOR.green, L["have it"])
   else
     itemText = U.IconText(c.itemID, 14)
     if c.itemMissing then money.item = P:Cell(c.itemMissing, c.itemAge, c.itemEnough) else itemText = itemText .. " " .. P:Format(nil, c.itemAge) end
@@ -196,7 +198,7 @@ local function CraftsmanRow(writ)
       rpg = c.repPerGold and ("%.0f"):format(c.repPerGold) or "", age = AgeText(c.oldest),
     },
     sort = {
-      status = statusSort, name = writ.name or "~", zone = writ.zone or "~", rep = repValue,
+      status = statusSort, name = writ.name and U.LocalItemName(ns.Items:GetID(writ.name), writ.name) or "~", zone = writ.zone or "~", rep = repValue,
       writ = c.carried and 0 or (c.writPrice or math.huge), item = c.missingQty == 0 and 0 or (c.itemMissing or math.huge),
       total = c.complete and c.total or math.huge, rpg = c.complete and c.repPerGold or -1, age = c.oldest or 0,
     },
@@ -225,26 +227,26 @@ function Craftsman:Refresh()
     out[#out + 1] = { key = g.key, title = g.title and ns.UI.WritView.GroupTitle(g, st.group) or nil, rows = rows }
   end
   self.table:SetGroups(out)
-  self.summary:SetText(("%d writs shown, %s rep if you delivered them all"):format(#writs, U.Color(U.COLOR.green, "+" .. U.Commas(repTotal))))
+  self.summary:SetText((L["%d writs shown, %s rep if you delivered them all"]):format(#writs, U.Color(U.COLOR.green, "+" .. U.Commas(repTotal))))
   self.top:Update()
 end
 
 ---------------------------------------------------------------------------
 -- Waylaid panel
 ---------------------------------------------------------------------------
-local Waylaid = { id = "waylaid", title = "Waylaid" }
+local Waylaid = { id = "waylaid", title = L["Waylaid"] }
 
 local WAYLAID_COLUMNS = {
   { key = "status", title = "", width = 26, align = "CENTER" },
-  { key = "name", title = "Crate", width = 110 },
-  { key = "favor", title = "Favor", width = 46, align = "RIGHT", number = true, tooltip = "Merchant's Favor for the sealed crate. Grey: not confirmed yet." },
-  { key = "coin", title = "Coin", width = 70, align = "RIGHT", money = true },
-  { key = "crate", title = "Crate", width = 105, align = "RIGHT", money = true, tooltip = "Cheapest listing of this crate type (blank if you carry one)." },
-  { key = "bundle", title = "Cheapest bundle", width = 90, tooltip = "The bundle that costs least to finish, counting what you have." },
-  { key = "bundleCost", title = "Bundle", width = 90, align = "RIGHT", money = true },
-  { key = "total", title = "Total", width = 92, align = "RIGHT", money = true, tooltip = "Crate (if not carried) + cheapest bundle." },
-  { key = "perFavor", title = "Per Favor", width = 70, align = "RIGHT", money = true, tooltip = "Total divided by the crate's Merchant's Favor." },
-  { key = "age", title = "Prices", width = 0, align = "RIGHT" },
+  { key = "name", title = L["Crate"], width = 110 },
+  { key = "favor", title = L["Favor"], width = 46, align = "RIGHT", number = true, tooltip = L["Merchant's Favor for the sealed crate. Grey: not confirmed yet."] },
+  { key = "coin", title = L["Coin"], width = 70, align = "RIGHT", money = true },
+  { key = "crate", title = L["Crate"], width = 105, align = "RIGHT", money = true, tooltip = L["Cheapest listing of this crate type (blank if you carry one)."] },
+  { key = "bundle", title = L["Cheapest bundle"], width = 90, tooltip = L["The bundle that costs least to finish, counting what you have."] },
+  { key = "bundleCost", title = L["Bundle"], width = 90, align = "RIGHT", money = true },
+  { key = "total", title = L["Total"], width = 92, align = "RIGHT", money = true, tooltip = L["Crate (if not carried) + cheapest bundle."] },
+  { key = "perFavor", title = L["Per Favor"], width = 70, align = "RIGHT", money = true, tooltip = L["Total divided by the crate's Merchant's Favor."] },
+  { key = "age", title = L["Prices"], width = 0, align = "RIGHT" },
 }
 
 function Waylaid:Create(parent)
@@ -261,7 +263,7 @@ function Waylaid:Create(parent)
   self.note:SetPoint("BOTTOMRIGHT", -8, 6)
   self.collapsed = ns.db.window.ahCratesCollapsed or {}
   ns.db.window.ahCratesCollapsed = self.collapsed
-  self.table = W.Table(parent, WAYLAID_COLUMNS, { name = "AH waylaid", sortKey = "perFavor", collapsed = self.collapsed, emptyText = "No crates match these filters." })
+  self.table = W.Table(parent, WAYLAID_COLUMNS, { name = "AH waylaid", sortKey = "perFavor", collapsed = self.collapsed, emptyText = L["No crates match these filters."] })
   self.table:SetPoint("TOPLEFT", filters, "BOTTOMLEFT", 0, -4)
   self.table:SetPoint("BOTTOMRIGHT", -6, 22)
 end
@@ -289,22 +291,22 @@ local function WaylaidRow(crate, st)
   local money = { coin = { crate.silver } }
   local crateText = cost.crateID and U.IconText(cost.crateID, 14) or ""
   if carried then
-    crateText = crateText .. " " .. U.Color(U.COLOR.green, "in bags")
+    crateText = crateText .. " " .. U.Color(U.COLOR.green, L["in bags"])
   elseif cost.cratePrice then
     money.crate = P:Cell(cost.cratePrice, cost.age)
   else
     crateText = crateText .. " " .. P:Format(nil, cost.age)
   end
   local i = cost.cheapestMissingIndex
-  local bundleText, bundleCost, oldest = U.Color(U.COLOR.dim, "scan the AH"), nil, nil
+  local bundleText, bundleCost, oldest = U.Color(U.COLOR.dim, L["scan the AH"]), nil, nil
   if st.state == "full" or st.state == "sealed" then
     local best = crate.options[st.bestIndex]
-    bundleText = U.IconText(st.options[st.bestIndex].itemID, 14) .. " " .. U.Color(U.COLOR.green, ("%d %s (have)"):format(best.qty, best.name))
+    bundleText = U.IconText(st.options[st.bestIndex].itemID, 14) .. " " .. U.Color(U.COLOR.green, L["%d %s (have)"]:format(best.qty, U.LocalItemName(st.options[st.bestIndex].itemID, best.name)))
     bundleCost = 0
   elseif i then
     local opt, o = crate.options[i], st.options[i]
     local color = o.state == "partial" and U.COLOR.yellow or U.COLOR.white
-    bundleText = U.IconText(o.itemID, 14) .. " " .. U.Color(color, ("%d %s"):format(opt.qty, opt.name) .. (o.have > 0 and (" (%d)"):format(o.have) or ""))
+    bundleText = U.IconText(o.itemID, 14) .. " " .. U.Color(color, ("%d %s"):format(opt.qty, U.LocalItemName(o.itemID, opt.name)) .. (o.have > 0 and (" (%d)"):format(o.have) or ""))
     bundleCost = cost.cheapestMissing
     oldest = cost.options[i].age
   end
@@ -319,7 +321,7 @@ local function WaylaidRow(crate, st)
   if not carried and rec and rec.t and (not oldest or rec.t < oldest) then oldest = rec.t end
   local bundleCostText = ""
   if bundleCost == 0 then
-    bundleCostText = U.Color(U.COLOR.green, "have it")
+    bundleCostText = U.Color(U.COLOR.green, L["have it"])
   elseif bundleCost then
     money.bundleCost = P:Cell(bundleCost, oldest, i and cost.options[i].enough)
   end
@@ -666,7 +668,7 @@ local function QueueRefresh()
     end
   end, "AH refresh")
 end
-for _, msg in ipairs({ "PRICES_UPDATED", "INVENTORY_UPDATED", "WRITS_UPDATED", "ITEM_ID_LEARNED", "AH_QUEUE" }) do
+for _, msg in ipairs({ "PRICES_UPDATED", "INVENTORY_UPDATED", "WRITS_UPDATED", "ITEM_ID_LEARNED", "AH_QUEUE", "ITEM_NAMES_LOADED" }) do
   ns:Subscribe(msg, QueueRefresh)
 end
 ns:Subscribe("AH_STATUS", function()
@@ -684,7 +686,7 @@ local BD = { parts = {} }
 AT.BuyDialog = BD
 local dlg
 
-local PART_LABEL = { writ = "Writ", item = "Item", crate = "Crate", bundle = "Bundle" }
+local PART_LABEL = { writ = L["Writ"], item = L["Item"], crate = L["Crate"], bundle = L["Bundle"] }
 
 local function Fresh(itemID)
   local rec = ns.Pricing:Get(itemID)
@@ -704,7 +706,7 @@ function BD:BuildParts()
       if c.itemID then
         parts[#parts + 1] = { key = "item", itemID = c.itemID, qty = c.missingQty, name = writ.name }
       else
-        note = "The crafted item's ID isn't known yet, so it can't be bought here."
+        note = L["The crafted item's ID isn't known yet, so it can't be bought here."]
       end
     end
   else
@@ -715,7 +717,7 @@ function BD:BuildParts()
       if cost.crateID then
         parts[#parts + 1] = { key = "crate", itemID = cost.crateID, qty = 1, name = crate.name }
       else
-        note = "This crate's item ID isn't known yet, so it can't be bought here."
+        note = L["This crate's item ID isn't known yet, so it can't be bought here."]
       end
     end
     if st.state ~= "full" and st.state ~= "sealed" then
@@ -811,7 +813,7 @@ local function CreateDialog()
   dlg.status:SetPoint("TOPLEFT", 10, -140)
   dlg.status:SetPoint("RIGHT", -10, 0)
   dlg.status:SetWordWrap(true)
-  dlg.buyAll = Button(dlg, "Buy all", 140, function()
+  dlg.buyAll = Button(dlg, L["Buy all"], 140, function()
     if BD.queue and #BD.queue > 0 then BD:Next() else BD:BuyAll() end
   end)
   dlg.buyAll:SetPoint("BOTTOMLEFT", 10, 40)
@@ -819,9 +821,9 @@ local function CreateDialog()
   dlg.buyA:SetPoint("LEFT", dlg.buyAll, "RIGHT", 6, 0)
   dlg.buyB = Button(dlg, "", 145, function() BD:BuyKey(BD.kind == "writ" and "item" or "bundle") end)
   dlg.buyB:SetPoint("LEFT", dlg.buyA, "RIGHT", 6, 0)
-  dlg.confirm = Button(dlg, "Confirm", 300, function() ns.Buy:Confirm() end)
+  dlg.confirm = Button(dlg, L["Confirm"], 300, function() ns.Buy:Confirm() end)
   dlg.confirm:SetPoint("BOTTOMLEFT", 10, 10)
-  dlg.cancel = Button(dlg, "Cancel", 140, function() BD.queue = nil; ns.Buy:Cancel() end)
+  dlg.cancel = Button(dlg, L["Cancel"], 140, function() BD.queue = nil; ns.Buy:Cancel() end)
   dlg.cancel:SetPoint("LEFT", dlg.confirm, "RIGHT", 6, 0)
   dlg:SetScript("OnHide", function() if ns.Buy:IsBusy() then ns.Buy:Cancel() end end)
   dlg:Hide()
@@ -838,13 +840,13 @@ function BD:Open(kind, obj)
   if kind == "writ" then
     dlg.icon:SetTexture(U.ItemIcon(obj.itemID))
     dlg.title:SetText(ns.UI.WritView.Name(obj))
-    dlg.buyA:SetText("Buy writ")
-    dlg.buyB:SetText("Buy item")
+    dlg.buyA:SetText(L["Buy writ"])
+    dlg.buyB:SetText(L["Buy item"])
   else
     dlg.icon:SetTexture(ns.UI.CrateView.Icon(obj))
     dlg.title:SetText(ns.UI.CrateView.Name(obj))
-    dlg.buyA:SetText("Buy crate")
-    dlg.buyB:SetText("Buy cheapest bundle")
+    dlg.buyA:SetText(L["Buy crate"])
+    dlg.buyB:SetText(L["Buy cheapest bundle"])
   end
   self:SearchAll()
   dlg:Show()
@@ -904,19 +906,19 @@ function BD:Refresh()
     if part then
       r:Show()
       local qtyText = part.qty > 1 and (" x" .. part.qty) or ""
-      r.left:SetText(("%s  %s %s%s"):format(U.Color(U.COLOR.gray, PART_LABEL[part.key] or ""), U.IconText(part.itemID, 16), part.name or "?", qtyText))
+      r.left:SetText(("%s  %s %s%s"):format(U.Color(U.COLOR.gray, PART_LABEL[part.key] or ""), U.IconText(part.itemID, 16), U.LocalItemName(part.itemID, part.name) or "?", qtyText))
       local text
       if Remaining(part) == 0 then
-        text = U.ICON_CHECK .. " " .. U.Color(U.COLOR.green, "bought " .. U.Money(part.spent or 0))
+        text = U.ICON_CHECK .. " " .. U.Color(U.COLOR.green, L["bought %s"]:format(U.Money(part.spent or 0)))
       else
         local cost, enough = self:Quote(part)
         local rec = ns.Pricing:Get(part.itemID)
         if cost then
-          text = U.Money(cost) .. (enough == false and U.Color(U.COLOR.red, " (not enough listed)") or "")
+          text = U.Money(cost) .. (enough == false and U.Color(U.COLOR.red, L[" (not enough listed)"]) or "")
           total = total + cost
           pending = pending + 1
         elseif rec and rec.src == "search" and rec.t >= (self.openedAt or 0) then
-          text = U.Color(U.COLOR.red, "none listed")
+          text = U.Color(U.COLOR.red, L["none listed"])
         else
           text = U.Color(U.COLOR.gray, "searching...")
           allFresh = false
@@ -927,8 +929,8 @@ function BD:Refresh()
       r:Hide()
     end
   end
-  dlg.sub:SetText(allFresh and U.Color(U.COLOR.green, "Prices searched just now") or U.Color(U.COLOR.gray, "Searching current prices..."))
-  dlg.total:SetText(pending > 0 and ("Total: " .. U.Money(total)) or "")
+  dlg.sub:SetText(allFresh and U.Color(U.COLOR.green, L["Prices searched just now"]) or U.Color(U.COLOR.gray, L["Searching current prices..."]))
+  dlg.total:SetText(pending > 0 and (L["Total: %s"]:format(U.Money(total))) or "")
   -- status / current purchase
   local B = ns.Buy
   local status = self.note and U.Color(U.COLOR.yellow, self.note) or ""
@@ -936,10 +938,10 @@ function BD:Refresh()
     local color = (B.state == "failed" or B.state == "unknown") and U.COLOR.red or (B.state == "done" and U.COLOR.green or U.COLOR.white)
     status = U.Color(color, B.message)
     if B.state == "confirm" and B.increase and B.increase > 0 then
-      status = status .. U.Color(U.COLOR.orange, ("\nThat's %s more than the search showed."):format(U.Money(B.increase)))
+      status = status .. U.Color(U.COLOR.orange, (L["\nThat's %s more than the search showed."]):format(U.Money(B.increase)))
     end
   end
-  if #self.list == 0 and not self.note then status = U.Color(U.COLOR.green, "You have everything this needs.") end
+  if #self.list == 0 and not self.note then status = U.Color(U.COLOR.green, L["You have everything this needs."]) end
   dlg.status:SetText(status)
   local busy = B:IsBusy()
   local function CanBuy(key)
@@ -949,17 +951,17 @@ function BD:Refresh()
   local nextKey = self.queue and self.queue[1]
   if nextKey and not busy then
     local p = self.parts[nextKey]
-    dlg.buyAll:SetText("Buy next: " .. (PART_LABEL[nextKey] or nextKey))
+    dlg.buyAll:SetText(L["Buy next: %s"]:format(PART_LABEL[nextKey] or nextKey))
     dlg.buyAll:SetEnabled(p ~= nil)
   else
-    dlg.buyAll:SetText("Buy all")
+    dlg.buyAll:SetText(L["Buy all"])
     dlg.buyAll:SetEnabled(not busy and pending > 0)
   end
   dlg.buyA:SetEnabled(CanBuy(self.kind == "writ" and "writ" or "crate"))
   dlg.buyB:SetEnabled(CanBuy(self.kind == "writ" and "item" or "bundle"))
   dlg.confirm:SetShown(B.state == "confirm")
   dlg.cancel:SetShown(busy)
-  if B.state == "confirm" then dlg.confirm:SetText("Confirm: " .. U.Money(B.price or 0)) end
+  if B.state == "confirm" then dlg.confirm:SetText(L["Confirm: %s"]:format(U.Money(B.price or 0))) end
 end
 
 ns:Subscribe("PRICES_UPDATED", function() if BD:IsShown() then BD:Refresh() end end)

@@ -1,6 +1,7 @@
 -- Craftsman's Writs: data index, daily completion, and learning (quest ID, customer, zone,
 -- reputation and coin) from your own turn-ins. Learned data is shared by all your characters.
 local _, ns = ...
+local L = ns.L
 local U = ns.U
 
 local Writs = {}
@@ -311,6 +312,9 @@ function Writs:Filter(opts)
     if ok and opts.hideDone then ok = not self:IsDoneToday(writ) end
     if ok and search then
       local hay = ((writ.name or "") .. " " .. (writ.npc or "") .. " " .. (writ.zone or "") .. " " .. (writ.prof or "")):lower()
+      if not ns.isEnglish then -- the names the player sees, too
+        hay = hay .. " " .. ((U.LocalItemName(ns.Items:GetID(writ.name), "") or "") .. " " .. (writ.prof and L[writ.prof] or "")):lower()
+      end
       ok = hay:find(search, 1, true) ~= nil
     end
     if ok then out[#out + 1] = writ end
@@ -339,13 +343,13 @@ function Writs:Group(writs, mode)
     if mode == "rep" then
       local tier = writ.tier or "?"
       local rep = ns.Data.WRIT_REP[tier]
-      g = Get("rep:" .. tier, rep and (U.TIER_NAME[tier] .. " - " .. rep .. " rep") or "Unknown tier", U.TIER_ORDER[tier] or 9)
+      g = Get("rep:" .. tier, rep and L["%s - %d rep"]:format(U.TIER_NAME[tier], rep) or L["Unknown tier"], U.TIER_ORDER[tier] or 9)
     elseif mode == "prof" then
-      g = Get("prof:" .. (writ.prof or "?"), writ.prof or "Unknown profession", writ.prof or "zzz")
+      g = Get("prof:" .. (writ.prof or "?"), writ.prof and L[writ.prof] or L["Unknown profession"], writ.prof or "zzz")
     else
       local continent = self:Continent(writ)
       local zone = writ.zone or "Unknown zone"
-      g = Get("zone:" .. zone, zone, ("%d %s"):format(CONTINENT_ORDER[continent] or 9, zone))
+      g = Get("zone:" .. zone, writ.zone or L["Unknown zone"], ("%d %s"):format(CONTINENT_ORDER[continent] or 9, zone))
       g.continent = continent
     end
     g.writs[#g.writs + 1] = writ
@@ -446,7 +450,7 @@ ns:On("QUEST_TURNED_IN", function(_, questID, _, money)
   ns.char.turnins[writ.itemID] = U.Now()
   if pending and pending.writ == writ and pending.npc and not U.IsSecret(pending.npc) then l.npc = pending.npc end
   local zone = CurrentZone()
-  if zone then l.zone = zone end
+  if zone and (ns.isEnglish or not writ.zone) then l.zone = zone end -- keep the English zone names on other clients
   if writ.tier then l.tier = writ.tier end
   if writ.prof then l.prof = writ.prof end
   ApplyLearned(writ)
@@ -521,9 +525,9 @@ ns:Subscribe("LOGIN", function()
   ns.After(3, function() Writs:VerifyQuestIDs() end, "writ quest check")
 end)
 
-ns:AddCommand("writs", "print today's writ summary", function()
+ns:AddCommand("writs", L["print today's writ summary"], function()
   local s = Writs:Summary()
-  ns:Print(("today: %d writs turned in (+%d rep). In bags: %d ready (+%d rep), %d waiting for reset.")
+  ns:Print((L["today: %d writs turned in (+%d rep). In bags: %d ready (+%d rep), %d waiting for reset."])
     :format(s.doneToday, s.repToday, s.ready, s.readyRep, s.blocked))
 end)
 

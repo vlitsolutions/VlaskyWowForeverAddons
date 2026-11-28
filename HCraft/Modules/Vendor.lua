@@ -11,6 +11,7 @@
 --   built-in   - ns.Data.RecipeDetails, from an earlier scan (tools/bake_saved_data.py)
 -- Saved account-wide in ns.db.recipeInfo["Profession:Recipe"].
 local _, ns = ...
+local L = ns.L
 local U = ns.U
 
 local Vendor = {}
@@ -293,7 +294,9 @@ function RI:Get(prof, name)
   local live = ns.db and ns.db.recipeInfo[key]
   local base = (ns.Data.RecipeDetails and ns.Data.RecipeDetails[key])
     or (ns.Data.ApiRecipeDetails and ns.Data.ApiRecipeDetails[key]) -- tools/build_data.py, if it found any
-  if live and (live.reagents or not base) then return live, key end
+  -- ...unless the built-in data came from a better source (the profession window's exact IDs
+  -- beat reagent names read off a tooltip, which needs an English client to match anything).
+  if live and (live.reagents or not base) and (not base or (RANK[live.src] or 0) >= (RANK[base.src] or 0)) then return live, key end
   return base or live, key
 end
 
@@ -395,24 +398,29 @@ local GENERIC = { Consumable = true, Other = true, Miscellaneous = true, Junk = 
 -- key, label, order
 function RI:Slot(prof, name)
   local id, cname, enchant = self:Created(prof, name)
-  if enchant then return "enchant", "Enchants", 60 end
-  if not id then return "unknown", "Made item not known yet", 99 end
-  local itemType, subType, equipLoc
+  if enchant then return "enchant", L["Enchants"], 60 end
+  if not id then return "unknown", L["Made item not known yet"], 99 end
+  local itemType, subType, equipLoc, classID, subClassID
   if GetInstant then
-    local ok, _, t, st, loc = pcall(GetInstant, id)
-    if ok then itemType, subType, equipLoc = t, st, loc end
+    local ok, _, t, st, loc, _, cls, sub = pcall(GetInstant, id)
+    if ok then itemType, subType, equipLoc, classID, subClassID = t, st, loc, cls, sub end
   end
   if type(equipLoc) == "string" and equipLoc ~= "" and SLOTS[equipLoc] then
     local s = SLOTS[equipLoc]
     local label = (type(_G[s[3] or equipLoc]) == "string" and _G[s[3] or equipLoc]) or s[2]
     return s[3] or equipLoc, label, s[1]
   end
-  if type(subType) == "string" and subType ~= "" and not GENERIC[subType] then return "type:" .. subType, subType, 40 end
-  for _, k in ipairs(KINDS) do
-    if cname and cname:find(k[1], 1, true) then return "type:" .. k[2], k[2], 41 end
+  local generic = GENERIC[subType]
+  if not ns.isEnglish and classID then -- the client's type names aren't English: go by class
+    generic = (classID == 0 and (subClassID == 0 or subClassID == 8)) or classID == 5 or classID == 7
+      or (classID == 15 and (subClassID == 0 or subClassID == 4))
+  end
+  if type(subType) == "string" and subType ~= "" and not generic then return "type:" .. subType, subType, 40 end
+  for _, k in ipairs(KINDS) do -- English names from the built-in data, on every client
+    if cname and cname:find(k[1], 1, true) then return "type:" .. k[2], L[k[2]], 41 end
   end
   if type(itemType) == "string" and itemType ~= "" then return "type:" .. itemType, itemType, 50 end
-  return "other", "Other", 55
+  return "other", L["Other"], 55
 end
 
 ---------------------------------------------------------------------------
@@ -663,8 +671,8 @@ function RI:Identify(done)
     local _, now = self:MissingCreated()
     ns:Log("I", ("identify: %d made items by the ID pattern, %d by reading %d IDs around the recipes; %d of %d recipes know what they make (was %d)"):format(
       byPattern, around, read, now, total, before))
-    ns:Print(("%d of %d recipes know what they make%s."):format(now, total,
-      now > before and (" (" .. (now - before) .. " new)") or ""))
+    ns:Print(L["%d of %d recipes know what they make%s."]:format(now, total,
+      now > before and L[" (%d new)"]:format(now - before) or ""))
     self:Changed()
     if done then done(now, total) end
   end
@@ -678,8 +686,8 @@ function RI:Identify(done)
   return true
 end
 
-ns:AddCommand("identify", "find what every Merchant's Favor recipe makes (loads item data, about a minute)", function()
-  if RI:Identify() then ns:Print("looking up what each recipe makes, about a minute...") else ns:Print("already looking, give it a minute.") end
+ns:AddCommand("identify", L["find what every Merchant's Favor recipe makes (loads item data, about a minute)"], function()
+  if RI:Identify() then ns:Print(L["looking up what each recipe makes, about a minute..."]) else ns:Print(L["already looking, give it a minute."]) end
 end)
 
 -- The profession window (yours, or one linked in chat): exact item IDs for every recipe it lists.
@@ -694,16 +702,22 @@ function RI:ReadTradeSkill()
     or (T.IsNPCCrafting and T.IsNPCCrafting())
   local base = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
   local profName = base and not U.IsSecret(base.professionName) and base.professionName or nil
-  local wanted = {}
+  local wanted, bySpell = {}, {} -- by name (English clients) and by recipe spell ID (any language)
   for _, prof in ipairs(ns.Data.PROFESSIONS) do
     if not profName or profName == prof or not ns.Data.RECIPE_PREFIX[profName] then
-      for _, r in ipairs(Vendor:GetRecipes(prof, true)) do wanted[Norm(r.name)] = { prof = prof, name = r.name, itemID = r.itemID } end
+      for _, r in ipairs(Vendor:GetRecipes(prof, true)) do
+        local w = { prof = prof, name = r.name, itemID = r.itemID }
+        wanted[Norm(r.name)] = w
+        local info = self:Get(prof, r.name)
+        local spellID = (info and info.spellID) or r.spellID
+        if spellID then bySpell[spellID] = w end
+      end
     end
   end
   local listed, read, known = #ids, 0, 0
   for _, recipeID in ipairs(ids) do
     local ok, info = pcall(T.GetRecipeInfo, recipeID)
-    local w = ok and info and type(info.name) == "string" and not U.IsSecret(info.name) and wanted[Norm(info.name)]
+    local w = bySpell[recipeID] or (ok and info and type(info.name) == "string" and not U.IsSecret(info.name) and wanted[Norm(info.name)])
     if w then
       if self:FromSpell(w.prof, w.name, recipeID, w.itemID, "tradeskill") then read = read + 1 end
       if info.learned and not notMine then
@@ -995,15 +1009,15 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and
   end)
 end
 
-ns:AddCommand("tip", "write an item's tooltip lines to the log: /hcraft tip <itemID>", function(rest)
+ns:AddCommand("tip", L["write an item's tooltip lines to the log: /hcraft tip <itemID>"], function(rest)
   local id = tonumber(rest)
-  if not id then ns:Print("usage: /hcraft tip <itemID>"); return end
+  if not id then ns:Print(L["usage: /hcraft tip <itemID>"]); return end
   ns.Items:Load(id, function()
     local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
     if ok and data then
       loggedLines = 0
       LogLines("item " .. id, data.lines)
-      ns:Print("tooltip lines written to the log (/hcraft save writes it to disk).")
+      ns:Print(L["tooltip lines written to the log (/hcraft save writes it to disk)."])
     end
   end)
 end)

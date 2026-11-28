@@ -1,5 +1,6 @@
 -- Minimap button and addon-compartment entry. Hover for a summary, click to open the window.
 local _, ns = ...
+local L = ns.L
 local U, W = ns.U, ns.UI.W
 
 local MB = {}
@@ -18,30 +19,30 @@ function MB:FillTooltip(tt)
     local color = info.side == "Alliance" and { 0.3, 0.56, 1 } or { 1, 0.25, 0.25 }
     if d then
       local progress = (d.need and d.need > 0) and ("%s / %s"):format(U.Commas(d.cur), U.Commas(d.need)) or ""
-      tt:AddDoubleLine(info.name, d.standing .. "  " .. progress, color[1], color[2], color[3], 1, 1, 1)
+      tt:AddDoubleLine(ns.Reputation:FactionName() or info.name, d.standing .. "  " .. progress, color[1], color[2], color[3], 1, 1, 1)
     else
-      tt:AddDoubleLine(info.name, "not met yet", color[1], color[2], color[3], 0.6, 0.6, 0.6)
+      tt:AddDoubleLine(ns.Reputation:FactionName() or info.name, L["not met yet"], color[1], color[2], color[3], 0.6, 0.6, 0.6)
     end
   else
-    tt:AddLine("No supply faction until you choose Alliance or Horde.", 0.6, 0.6, 0.6, true)
+    tt:AddLine(L["No supply faction until you choose Alliance or Horde."], 0.6, 0.6, 0.6, true)
   end
   local favor = ns.Reputation:GetFavor()
-  W.DoubleLine(tt, "Merchant's Favor", favor and U.Commas(favor) or "?")
-  W.DoubleLine(tt, "Reputation gained today", "+" .. U.Commas(ns.Reputation:GainedToday()))
+  W.DoubleLine(tt, ns.Reputation:FavorName(), favor and U.Commas(favor) or "?")
+  W.DoubleLine(tt, L["Reputation gained today"], "+" .. U.Commas(ns.Reputation:GainedToday()))
 
   local s = ns.Writs:Summary()
   tt:AddLine(" ")
-  tt:AddLine("Craftsman's Writs", 1, 0.82, 0)
-  W.DoubleLine(tt, "Delivered today", ("%d  (+%d rep)"):format(s.doneToday, s.repToday))
-  W.DoubleLine(tt, "Ready in your bags", ("%d  (+%d rep)"):format(s.ready, s.readyRep))
-  if s.blocked > 0 then W.DoubleLine(tt, "Waiting for the daily reset", tostring(s.blocked)) end
+  tt:AddLine(L["Craftsman's Writs"], 1, 0.82, 0)
+  W.DoubleLine(tt, L["Delivered today"], (L["%d  (+%d rep)"]):format(s.doneToday, s.repToday))
+  W.DoubleLine(tt, L["Ready in your bags"], (L["%d  (+%d rep)"]):format(s.ready, s.readyRep))
+  if s.blocked > 0 then W.DoubleLine(tt, L["Waiting for the daily reset"], tostring(s.blocked)) end
   local sealedText = ("%d / %d / %d"):format(s.sealed.J or 0, s.sealed.E or 0, s.sealed.A or 0)
-  W.DoubleLine(tt, "Sealed writs (J / E / A)", sealedText)
+  W.DoubleLine(tt, L["Sealed writs (J / E / A)"], sealedText)
   -- Top ready writs with their reputation, grouped by zone
   local readyByZone, zones = {}, {}
   for _, writ in ipairs(ns.Writs:All()) do
     if ns.Inventory:GetWritCount(writ.itemID) > 0 and not ns.Writs:IsDoneToday(writ) then
-      local zone = writ.zone or "Unknown zone"
+      local zone = writ.zone or L["Unknown zone"]
       if not readyByZone[zone] then readyByZone[zone] = {}; zones[#zones + 1] = zone end
       table.insert(readyByZone[zone], writ)
     end
@@ -53,8 +54,8 @@ function MB:FillTooltip(tt)
       if lines < 8 then
         local rep = ns.Writs:GetRep(writ) or 0
         local have = ns.Writs:HaveItemCount(writ)
-        local item = (have >= (writ.qty or 1)) and U.Color(U.COLOR.green, "item ready") or U.Color(U.COLOR.yellow, "need item")
-        tt:AddDoubleLine("  " .. (writ.name or "?") .. U.Color(U.COLOR.gray, " - " .. zone), ("+%d  %s"):format(rep, item), 1, 1, 1, 0.4, 1, 0.4)
+        local item = (have >= (writ.qty or 1)) and U.Color(U.COLOR.green, L["item ready"]) or U.Color(U.COLOR.yellow, L["need item"])
+        tt:AddDoubleLine("  " .. (writ.name and U.LocalItemName(ns.Items:GetID(writ.name), writ.name) or "?") .. U.Color(U.COLOR.gray, " - " .. zone), ("+%d  %s"):format(rep, item), 1, 1, 1, 0.4, 1, 0.4)
         lines = lines + 1
       end
     end
@@ -62,17 +63,17 @@ function MB:FillTooltip(tt)
 
   local c = ns.Crates:Summary()
   tt:AddLine(" ")
-  tt:AddLine("Waylaid Crates", 1, 0.82, 0)
-  W.DoubleLine(tt, "Sealed, ready to hand in", ("%d  (+%d Favor)"):format(c.sealed, c.sealedFavor))
-  W.DoubleLine(tt, "To fill / fillable now", ("%d / %d"):format(c.unfilled, c.fillable))
-  if c.unread > 0 then W.DoubleLine(tt, "Unread crates (read the label)", tostring(c.unread)) end
+  tt:AddLine(L["Waylaid Crates"], 1, 0.82, 0)
+  W.DoubleLine(tt, L["Sealed, ready to hand in"], (L["%d  (+%d Favor)"]):format(c.sealed, c.sealedFavor))
+  W.DoubleLine(tt, L["To fill / fillable now"], ("%d / %d"):format(c.unfilled, c.fillable))
+  if c.unread > 0 then W.DoubleLine(tt, L["Unread crates (read the label)"], tostring(c.unread)) end
 
   local reset = U.SecondsUntilDailyReset()
   local scan = ns.Pricing:LastFullScan()
   tt:AddLine(" ")
-  if reset then W.DoubleLine(tt, "Daily reset in", U.Duration(reset)) end
-  W.DoubleLine(tt, "Last AH full scan", U.Ago(scan))
-  tt:AddLine("Left-click: open   Right-click: Waylaid Crates   Drag: move", 0.5, 0.5, 0.5)
+  if reset then W.DoubleLine(tt, L["Daily reset in"], U.Duration(reset)) end
+  W.DoubleLine(tt, L["Last AH full scan"], U.Ago(scan))
+  tt:AddLine(L["Left-click: open   Right-click: Waylaid Crates   Drag: move"], 0.5, 0.5, 0.5)
 end
 
 local function UpdatePosition()
@@ -158,9 +159,9 @@ end
 
 ns:Subscribe("LOGIN", function() MB:Create() end)
 
-ns:AddCommand("minimap", "show or hide the minimap button", function()
+ns:AddCommand("minimap", L["show or hide the minimap button"], function()
   MB:SetShown(ns.db.minimap.hide)
-  ns:Print("minimap button", ns.db.minimap.hide and "hidden" or "shown")
+  ns:Print(L["minimap button"], ns.db.minimap.hide and L["hidden"] or L["shown"])
 end)
 
 -- Addon compartment (the minimap's addon list) - names are set in the .toc

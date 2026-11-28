@@ -3,9 +3,16 @@ local ADDON, ns = ...
 
 ns.name = ADDON
 ns.title = "HCraft"
-ns.BUILD = "0.2.1" -- code version; the .toc's Version is only re-read after a client restart
+ns.BUILD = "0.3.0" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
+
+-- Translations: L["English text"] is this client's translation, or the English text itself.
+-- Locales\<locale>.lua fill it in for their client language. The log stays in English.
+ns.locale = (GetLocale and GetLocale()) or "enUS"
+ns.isEnglish = ns.locale == "enUS" or ns.locale == "enGB"
+ns.L = setmetatable({}, { __index = function(_, key) return key end })
+local L = ns.L
 
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 ns.version = (GetMeta and GetMeta(ADDON, "Version")) or ns.BUILD
@@ -360,8 +367,8 @@ local function RunCommand(msg)
     ns:Log("I", "/hcraft " .. msg)
     entry.fn(rest)
   else
-    ns:Print("commands:")
-    print("  /hcraft - open or close the window")
+    ns:Print(L["commands:"])
+    print(L["  /hcraft - open or close the window"])
     local names = {}
     for name in pairs(commands) do names[#names + 1] = name end
     table.sort(names)
@@ -373,26 +380,26 @@ end
 
 SlashCmdList.HCRAFT = function(msg) ns.Call("/hcraft", RunCommand, msg) end
 
-ns:AddCommand("debug", "toggle debug messages", function()
+ns:AddCommand("debug", L["toggle debug messages"], function()
   ns.db.settings.debug = not ns.db.settings.debug
   ns:Print("debug", ns.db.settings.debug and "on" or "off")
 end)
 
-ns:AddCommand("log", "how big the log is; '/hcraft log clear' empties it", function(rest)
+ns:AddCommand("log", L["how big the log is; '/hcraft log clear' empties it"], function(rest)
   if rest == "clear" then
     for i = #logLines, 1, -1 do logLines[i] = nil end
-    ns:Print("log cleared")
+    ns:Print(L["log cleared"])
     return
   end
-  ns:Print(("log: %d lines. /reload or /hcraft save writes it to disk."):format(#logLines))
+  ns:Print((L["log: %d lines. /reload or /hcraft save writes it to disk."]):format(#logLines))
 end)
 
-ns:AddCommand("diag", "write a diagnostics report to the log", function()
+ns:AddCommand("diag", L["write a diagnostics report to the log"], function()
   ns:Diagnostics()
-  ns:Print("diagnostics written to the log. Type /hcraft save to write it to disk.")
+  ns:Print(L["diagnostics written to the log. Type /hcraft save to write it to disk."])
 end)
 
-ns:AddCommand("save", "write the log and saved data to disk now (reloads the UI)", function()
+ns:AddCommand("save", L["write the log and saved data to disk now (reloads the UI)"], function()
   ns:Log("I", "reloading the UI to save")
   local reload = (C_UI and C_UI.Reload) or ReloadUI
   if reload then reload() end

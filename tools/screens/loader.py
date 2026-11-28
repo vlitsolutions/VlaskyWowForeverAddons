@@ -20,7 +20,7 @@ def toc_files(toc_path):
     return files
 
 
-def load(measure, faction="Alliance"):
+def load(measure, faction="Alliance", locale="enUS"):
     """A Lua runtime with the mock, the instrumentation and the addon loaded (not logged in yet)."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     run = lua.eval(
@@ -32,6 +32,7 @@ def load(measure, faction="Alliance"):
     lua.execute((TEST_DIR / "wow_mock.lua").read_text(encoding="utf-8"))
     mock = lua.globals().__mock
     mock.faction = faction
+    mock.locale = locale  # the client language (Locales/*.lua)
     mock.templates = False  # draw our own widget skins (the client's templates aren't in the mock)
     lua.globals().__measure = measure
     run((HERE / "pre.lua").read_text(encoding="utf-8"), "pre.lua", ADDON, None)

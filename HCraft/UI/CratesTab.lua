@@ -1,6 +1,7 @@
 -- Waylaid Crates tab: every crate type with its bundles, what you carry (yellow = partial,
 -- green = full, blue check = sealed crate ready to hand in), rewards and AH cost.
 local _, ns = ...
+local L = ns.L
 local U, W = ns.U, ns.UI.W
 
 local V = {}
@@ -22,9 +23,21 @@ function V.Quality(crate)
   return crate.kind == "crafted" and 2 or 1, false
 end
 
+-- The crate's name after the "Waylaid Crate:" part, in the client's language once the item is known.
+function V.ShortName(crate)
+  if ns.isEnglish then return crate.short end
+  local full = U.LocalItemName(ns.Items:GetID(crate.name), nil)
+  return full and (full:match("^[^:]+:%s*(.+)$") or full) or crate.short
+end
+
+-- A bundle's item, in the client's language.
+local function OptName(opt, itemID)
+  return U.LocalItemName(itemID or ns.Items:GetID(opt.name), opt.name)
+end
+
 function V.Name(crate)
   local q = V.Quality(crate)
-  return U.Color(U.QUALITY_COLOR[q] or U.COLOR.white, crate.short)
+  return U.Color(U.QUALITY_COLOR[q] or U.COLOR.white, V.ShortName(crate))
 end
 
 -- Sorts by quality (best first), then Favor, then name.
@@ -57,7 +70,7 @@ function V.Bundles(crate, status)
   local parts = {}
   for i, opt in ipairs(crate.options) do
     local o = status.options[i]
-    local text = ("%d %s"):format(opt.qty, opt.name)
+    local text = ("%d %s"):format(opt.qty, OptName(opt, o.itemID))
     if o.have > 0 then text = text .. (" (%d)"):format(o.have) end
     parts[#parts + 1] = U.IconText(o.itemID, 14) .. " " .. U.Color(OPTION_COLOR[o.state], text)
   end
@@ -72,12 +85,12 @@ function V.AddDetails(tt, crate, kind)
   local status = ns.Crates:Status(crate)
   local cost = ns.Crates:Cost(crate, status)
   local info = ns.Reputation:GetFactionInfo()
-  W.DoubleLine(tt, "Rewards", ("%d Merchant's Favor%s  +  %s"):format(crate.favor,
-    crate.favorConfirmed and "" or U.Color(U.COLOR.gray, " (not confirmed)"), U.Money(crate.silver)))
+  W.DoubleLine(tt, L["Rewards"], ("%d %s%s  +  %s"):format(crate.favor, ns.Reputation:FavorName(),
+    crate.favorConfirmed and "" or U.Color(U.COLOR.gray, L[" (not confirmed)"]), U.Money(crate.silver)))
   if kind == "sealed" then
-    tt:AddLine(("Sealed and ready: hand it to %s, %s."):format(info and info.crateNPC or "the crate officer",
-      info and info.camp or "your supply camp"), 0.29, 0.64, 1, true)
-    W.DoubleLine(tt, "Sealed crates in bags", tostring(status.sealed))
+    tt:AddLine((L["Sealed and ready: hand it to %s, %s."]):format(info and info.crateNPC or L["the crate officer"],
+      info and info.camp or L["your supply camp"]), 0.29, 0.64, 1, true)
+    W.DoubleLine(tt, L["Sealed crates in bags"], tostring(status.sealed))
     return
   end
   local oldest
@@ -86,18 +99,18 @@ function V.AddDetails(tt, crate, kind)
     if age and (not oldest or age < oldest) then oldest = age end
   end
   tt:AddLine(" ")
-  tt:AddLine(("Fill with ONE bundle%s"):format(oldest and ("  (AH " .. U.Ago(oldest) .. ")") or ""), 1, 0.82, 0)
+  tt:AddLine(L["Fill with ONE bundle%s"]:format(oldest and L["  (AH %s)"]:format(U.Ago(oldest)) or ""), 1, 0.82, 0)
   for i, opt in ipairs(crate.options) do
     local o, c = status.options[i], cost.options[i]
-    local left = "  " .. U.IconText(o.itemID, 14) .. " " .. U.Color(OPTION_COLOR[o.state], ("%d %s"):format(opt.qty, opt.name))
+    local left = "  " .. U.IconText(o.itemID, 14) .. " " .. U.Color(OPTION_COLOR[o.state], ("%d %s"):format(opt.qty, OptName(opt, o.itemID)))
     local right
     if o.state == "full" then
-      right = U.Color(U.COLOR.green, ("%d/%d  ready"):format(math.min(o.have, o.need), o.need))
+      right = U.Color(U.COLOR.green, (L["%d/%d  ready"]):format(math.min(o.have, o.need), o.need))
     else
       local missingQty = o.need - o.have
       local price
       if c.missing then
-        price = P:Format(c.missing, c.age, c.enough) .. U.Color(U.COLOR.gray, ("  (%s each)"):format(U.Money(c.missing / missingQty)))
+        price = P:Format(c.missing, c.age, c.enough) .. U.Color(U.COLOR.gray, (L["  (%s each)"]):format(U.Money(c.missing / missingQty)))
       else
         price = P:Format(nil, c.age)
       end
@@ -107,20 +120,20 @@ function V.AddDetails(tt, crate, kind)
   end
   local carried = status.unfilled > 0
   if status.state == "full" then
-    tt:AddLine("You have a full bundle: put it in the crate to seal it.", 0.25, 1, 0.25, true)
+    tt:AddLine(L["You have a full bundle: put it in the crate to seal it."], 0.25, 1, 0.25, true)
   elseif cost.cheapestMissingIndex then
     local i = cost.cheapestMissingIndex
     local total, note = cost.cheapestMissing, ""
     if not carried then
-      if cost.cratePrice then total, note = total + cost.cratePrice, " incl. the crate" else note = " + a crate" end
+      if cost.cratePrice then total, note = total + cost.cratePrice, L[" incl. the crate"] else note = L[" + a crate"] end
     end
-    W.DoubleLine(tt, "Cheapest to finish", ("%s: %s%s"):format(crate.options[i].name, U.Money(total), note))
-    W.DoubleLine(tt, "Per Favor", U.Money(total / crate.favor))
+    W.DoubleLine(tt, L["Cheapest to finish"], ("%s: %s%s"):format(OptName(crate.options[i]), U.Money(total), note))
+    W.DoubleLine(tt, L["Per Favor"], U.Money(total / crate.favor))
   elseif not oldest then
-    tt:AddLine("Auction house: no prices yet. Open the AH and press Full scan.", 0.6, 0.6, 0.6, true)
+    tt:AddLine(L["Auction house: no prices yet. Open the AH and press Full scan."], 0.6, 0.6, 0.6, true)
   end
-  if not carried and cost.cratePrice then W.DoubleLine(tt, "Crate on the AH", P:Format(cost.cratePrice, P:Get(cost.crateID).t)) end
-  if info then tt:AddLine(("Sealed crates go to %s, %s."):format(info.crateNPC, info.camp), 0.6, 0.6, 0.6, true) end
+  if not carried and cost.cratePrice then W.DoubleLine(tt, L["Crate on the AH"], P:Format(cost.cratePrice, P:Get(cost.crateID).t)) end
+  if info then tt:AddLine((L["Sealed crates go to %s, %s."]):format(info.crateNPC, info.camp), 0.6, 0.6, 0.6, true) end
 end
 
 function V.Tooltip(owner, crate)
@@ -128,8 +141,8 @@ function V.Tooltip(owner, crate)
   local id = ns.Items:GetID(crate.name)
   local function Extra(tt)
     if not id then tt:AddLine(crate.name, 1, 0.82, 0) end
-    tt:AddLine(("%s crate, level %d. Fill it with ONE complete bundle."):format(ns.Data.CRATE_TIERS[crate.tier], crate.level), 1, 1, 1, true)
-    W.DoubleLine(tt, "In bags", ("%d to fill, %d sealed"):format(status.unfilled, status.sealed))
+    tt:AddLine(L["%s crate, level %d. Fill it with ONE complete bundle."]:format(L[ns.Data.CRATE_TIERS[crate.tier]], crate.level), 1, 1, 1, true)
+    W.DoubleLine(tt, L["In bags"], (L["%d to fill, %d sealed"]):format(status.unfilled, status.sealed))
     V.AddDetails(tt, crate, "crate")
   end
   if id then
@@ -144,29 +157,29 @@ end
 -- The crate item's own tooltip (unfilled, sealed or not yet read), wherever it's shown.
 W.OnItemTooltip(function(tt, itemID)
   if not ns.Crates then return end
-  local crate, kind = ns.Crates:FromItemName(U.ItemName(itemID))
+  local crate, kind = ns.Crates:FromItem(itemID, U.ItemName(itemID))
   if kind == "unread" then
     tt:AddLine(" ")
     tt:AddLine(ns.title, 1, 0.82, 0)
-    tt:AddLine("Read the label (right-click) to see which supplies this crate wants.", 0.8, 0.8, 0.8, true)
+    tt:AddLine(L["Read the label (right-click) to see which supplies this crate wants."], 0.8, 0.8, 0.8, true)
     return
   end
   if not crate then return end
   tt:AddLine(" ")
-  tt:AddLine(ns.title .. U.Color(U.COLOR.gray, ("  %s crate, level %d"):format(ns.Data.CRATE_TIERS[crate.tier] or "", crate.level)), 1, 0.82, 0)
+  tt:AddLine(ns.title .. U.Color(U.COLOR.gray, L["  %s crate, level %d"]:format(L[ns.Data.CRATE_TIERS[crate.tier] or ""], crate.level)), 1, 0.82, 0)
   V.AddDetails(tt, crate, kind)
 end)
 
 function V.TierOptions()
-  local items = { { value = "all", text = "Tier: All" } }
-  for i, name in ipairs(ns.Data.CRATE_TIERS) do items[#items + 1] = { value = i, text = name } end
+  local items = { { value = "all", text = L["Tier: All"] } }
+  for i, name in ipairs(ns.Data.CRATE_TIERS) do items[#items + 1] = { value = i, text = L[name] } end
   return items
 end
 
 function V.GoodsOptions()
-  local items = { { value = "all", text = "Goods: All" } }
+  local items = { { value = "all", text = L["Goods: All"] } }
   for _, g in ipairs({ "Herbs", "Ore", "Ingots", "Textiles", "Fabrics", "Parts", "Curiosities" }) do
-    items[#items + 1] = { value = g, text = g }
+    items[#items + 1] = { value = g, text = L[g] }
   end
   return items
 end
@@ -219,18 +232,18 @@ function V.Groups(crates, makeRow)
   table.sort(groups, function(a, b) return a.tier < b.tier end)
   for _, g in ipairs(groups) do
     local level = ({ 10, 10, 20, 35 })[g.tier]
-    local parts = { U.Color(U.COLOR.gold, ns.Data.CRATE_TIERS[g.tier] .. " (level " .. level .. ")"),
-                    U.Color(U.COLOR.white, g.count .. " crates") }
+    local parts = { U.Color(U.COLOR.gold, L["%s (level %d)"]:format(L[ns.Data.CRATE_TIERS[g.tier]], level)),
+                    U.Color(U.COLOR.white, L["%d crates"]:format(g.count)) }
     local costText
     if g.cost and g.cost > 0 then
       costText = U.Money(g.cost) .. (g.unpriced and U.Color(U.COLOR.gray, " +?") or "")
     elseif g.unpriced then
-      costText = U.Color(U.COLOR.gray, "cost ?")
+      costText = U.Color(U.COLOR.gray, L["cost ?"])
     else
-      costText = U.Color(U.COLOR.green, "nothing to buy")
+      costText = U.Color(U.COLOR.green, L["nothing to buy"])
     end
     parts[#parts + 1] = U.Color(U.COLOR.green, "+") .. U.Favor(g.favor or 0) .. "  " .. costText
-    if g.sealed > 0 then parts[#parts + 1] = U.Color(U.COLOR.blue, g.sealed .. " sealed, ready to hand in") end
+    if g.sealed > 0 then parts[#parts + 1] = U.Color(U.COLOR.blue, L["%d sealed, ready to hand in"]:format(g.sealed)) end
     g.title = table.concat(parts, U.Color(U.COLOR.dim, "  -  "))
   end
   return groups
@@ -241,14 +254,14 @@ function V.FilterBar(parent, state, onChange)
   bar:SetHeight(24)
   local tier = W.Dropdown(bar, 140, V.TierOptions, function(v) state.tier = v ~= "all" and v or nil; onChange() end)
   tier:SetPoint("LEFT", 0, 0)
-  tier:SetValue(state.tier or "all", state.tier and ns.Data.CRATE_TIERS[state.tier] or "Tier: All")
+  tier:SetValue(state.tier or "all", state.tier and L[ns.Data.CRATE_TIERS[state.tier]] or L["Tier: All"])
   local goods = W.Dropdown(bar, 140, V.GoodsOptions, function(v) state.goods = v ~= "all" and v or nil; onChange() end)
   goods:SetPoint("LEFT", tier, "RIGHT", 4, 0)
-  goods:SetValue(state.goods or "all", state.goods or "Goods: All")
-  local carried = W.Check(bar, "Only crates I carry", function(v) state.carried = v; onChange() end)
+  goods:SetValue(state.goods or "all", state.goods and L[state.goods] or L["Goods: All"])
+  local carried = W.Check(bar, L["Only crates I carry"], function(v) state.carried = v; onChange() end)
   carried:SetPoint("LEFT", goods, "RIGHT", 10, 0)
   carried:SetChecked(state.carried and true or false)
-  local fillable = W.Check(bar, "Only bundles I can fill", function(v) state.fillable = v; onChange() end)
+  local fillable = W.Check(bar, L["Only bundles I can fill"], function(v) state.fillable = v; onChange() end)
   fillable:SetPoint("LEFT", carried, "RIGHT", carried.label:GetStringWidth() + 14, 0)
   fillable:SetChecked(state.fillable and true or false)
   return bar
@@ -257,17 +270,17 @@ end
 ---------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
-local Tab = { id = "crates", title = "Waylaid Crates" }
+local Tab = { id = "crates", title = L["Waylaid Crates"] }
 
 local COLUMNS = {
-  { key = "status", title = "", width = 34, align = "CENTER", tooltip = "Blue check + number: sealed crates in your bags, ready to hand in. Green: you have a full bundle. Yellow: part of a bundle." },
-  { key = "name", title = "Crate", width = 190 },
-  { key = "level", title = "Lvl", width = 32, align = "CENTER", number = true },
-  { key = "favor", title = "Favor", width = 58, align = "RIGHT", number = true, tooltip = "Merchant's Favor per sealed crate. Grey: not confirmed yet (Artisan)." },
-  { key = "silver", title = "Coin", width = 70, align = "RIGHT", money = true },
-  { key = "carried", title = "Bags", width = 40, align = "CENTER", number = true, tooltip = "Unfilled crates of this type in your bags." },
-  { key = "bundles", title = "Bundles (fill with one)", width = 0 },
-  { key = "cost", title = "AH cost", width = 100, align = "RIGHT", money = true, tooltip = "Cheapest way to finish a bundle on the AH, counting what you already have. Grey = old prices." },
+  { key = "status", title = "", width = 34, align = "CENTER", tooltip = L["Blue check + number: sealed crates in your bags, ready to hand in. Green: you have a full bundle. Yellow: part of a bundle."] },
+  { key = "name", title = L["Crate"], width = 190 },
+  { key = "level", title = L["Lvl"], width = 32, align = "CENTER", number = true },
+  { key = "favor", title = L["Favor"], width = 58, align = "RIGHT", number = true, tooltip = L["Merchant's Favor per sealed crate. Grey: not confirmed yet (Artisan)."] },
+  { key = "silver", title = L["Coin"], width = 70, align = "RIGHT", money = true },
+  { key = "carried", title = L["Bags"], width = 40, align = "CENTER", number = true, tooltip = L["Unfilled crates of this type in your bags."] },
+  { key = "bundles", title = L["Bundles (fill with one)"], width = 0 },
+  { key = "cost", title = L["AH cost"], width = 100, align = "RIGHT", money = true, tooltip = L["Cheapest way to finish a bundle on the AH, counting what you already have. Grey = old prices."] },
 }
 
 function Tab:Create(parent)
@@ -281,7 +294,7 @@ function Tab:Create(parent)
   self.summary:SetPoint("TOPRIGHT", filters, "BOTTOMRIGHT", 0, -6)
   self.collapsed = ns.db.window.cratesCollapsed or {}
   ns.db.window.cratesCollapsed = self.collapsed
-  self.table = W.Table(parent, COLUMNS, { name = "crates", sortKey = "level", collapsed = self.collapsed, emptyText = "No crates match these filters." })
+  self.table = W.Table(parent, COLUMNS, { name = "crates", sortKey = "level", collapsed = self.collapsed, emptyText = L["No crates match these filters."] })
   self.table:SetPoint("TOPLEFT", filters, "BOTTOMLEFT", 0, -24)
   self.table:SetPoint("BOTTOMRIGHT", 0, 0)
 end
@@ -289,9 +302,9 @@ end
 local function Row(crate, st)
   local cost = ns.Crates:Cost(crate, st)
   local status, statusSort = V.Status(st)
-  local costText, costCell = U.Color(U.COLOR.dim, "scan the AH"), nil
+  local costText, costCell = U.Color(U.COLOR.dim, L["scan the AH"]), nil
   if st.state == "full" or st.state == "sealed" then
-    costText = U.Color(U.COLOR.green, "have it")
+    costText = U.Color(U.COLOR.green, L["have it"])
   elseif cost.cheapestMissing then
     local i = cost.cheapestMissingIndex
     costText, costCell = "", ns.Pricing:Cell(cost.cheapestMissing, cost.options[i].age, cost.options[i].enough)
@@ -326,12 +339,12 @@ function Tab:Refresh()
   self.table:SetGroups(V.Groups(crates, Row))
   local s = ns.Crates:Summary()
   local parts = {
-    ("Sealed, ready to hand in: %s (%s)"):format(U.Color(U.COLOR.blue, s.sealed), U.Color(U.COLOR.white, "+" .. s.sealedFavor .. " Favor")),
-    ("To fill: %s"):format(U.Color(U.COLOR.white, s.unfilled)),
-    ("Fillable now: %s"):format(U.Color(U.COLOR.green, s.fillable)),
+    L["Sealed, ready to hand in: %s (%s)"]:format(U.Color(U.COLOR.blue, s.sealed), U.Color(U.COLOR.white, L["+%d Favor"]:format(s.sealedFavor))),
+    (L["To fill: %s"]):format(U.Color(U.COLOR.white, s.unfilled)),
+    (L["Fillable now: %s"]):format(U.Color(U.COLOR.green, s.fillable)),
   }
   if s.unread > 0 then
-    parts[#parts + 1] = U.Color(U.COLOR.yellow, ("%d unread Waylaid Crate%s: right-click to read the label"):format(s.unread, s.unread == 1 and "" or "s"))
+    parts[#parts + 1] = U.Color(U.COLOR.yellow, (s.unread == 1 and L["%d unread Waylaid Crate: right-click to read the label"] or L["%d unread Waylaid Crates: right-click to read the label"]):format(s.unread))
   end
   self.summary:SetText(table.concat(parts, "   |   "))
 end

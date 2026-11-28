@@ -37,8 +37,8 @@ def py(value):
 
 
 class Session:
-    def __init__(self):
-        self.lua, self.run = loader.load(render.measure)
+    def __init__(self, locale="enUS"):
+        self.lua, self.run = loader.load(render.measure, locale=locale)
         self.run((HERE / "collect.lua").read_text(encoding="utf-8"), "collect.lua", "HCraft", None)
         self.run((HERE / "scene.lua").read_text(encoding="utf-8"), "scene.lua", "HCraft", None)
         self.names = {int(k): v["name"] for k, v in py(self.lua.globals()["__mock"]["items"]).items() if isinstance(v, dict) and v.get("name")}

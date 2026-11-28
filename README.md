@@ -35,6 +35,7 @@ pip install lupa
 python3 tools/test/run_tests.py       # scenario tests: Alliance and Horde, with and without Blizzard templates
 python3 tools/test/globals_check.py   # every global read or written, taken from Lua 5.1 bytecode
 python3 tools/test/test_tools.py      # the data build scripts below, on fixtures (no WoW, no network)
+python3 tools/test/test_locales.py    # every translation key is used, translated and keeps its format specifiers
 ```
 
 **`run_tests.py`** loads the files in `.toc` order, like the client does. It covers:
@@ -105,12 +106,26 @@ python3 tools/build_data.py --namespace <ns> --write      # recipes, what they m
 
 It sends one request per recipe and one name search per made item, at most 10 a second. It never crawls ID ranges: the item search stops at 1,000 results, and the forum workaround for that isn't something Blizzard has said is fine. In game, item IDs from either script are still checked against the client's item names.
 
+## Translations
+
+`HCraft/Locales/<locale>.lua` holds HCraft's own words in German, French, Spanish (also used by Latin American clients) and Russian. The code writes `L["English text"]`, and anything not translated falls back to the English text. Names from the game (items, recipes, the faction, standings) aren't in these files: the client supplies them in its own language, and game data is matched by item, spell and faction ID.
+
+To add or change a string, wrap it in `L["..."]`, add it to every locale file, then check:
+
+```
+python3 tools/l10n/keys.py --check            # keys the code no longer uses
+python3 tools/test/test_locales.py            # every key translated, format specifiers kept in order
+python3 tools/test/run_tests.py               # also runs each language through every window (tests_locale.lua)
+python3 tools/screens/locale_review.py deDE   # renders the UI in that language, to check that labels fit
+```
+
 ## Layout
 
 ```
 HCraft/
   HCraft.toc
   Core/      namespace, events, saved variables, helpers
+  Locales/   translations (deDE, frFR, esES for esES and esMX, ruRU)
   Data/      seed data: factions, items, writs, crates, recipes
   Modules/   inventory, reputation, writs, crates, vendor scan, pricing, AH scanner
   UI/        widgets, main window and tabs, minimap button, AH tabs
@@ -118,6 +133,7 @@ tools/read_log.py         print an addon's log from its SavedVariables file
 tools/bake_saved_data.py  build an in-game scan into the addon's data
 tools/build_data.py       look items up in Blizzard's Game Data API (needs your own API client)
 tools/test/               WoW API mock and test runners
+tools/l10n/keys.py        lists every translation key the code uses
 tools/screens/            page screenshots rendered from the addon's UI
 tools/package.py          builds the uploadable zip (dist/)
 public/                   CurseForge / Wago page kit: name, summary, description, logo, screenshots

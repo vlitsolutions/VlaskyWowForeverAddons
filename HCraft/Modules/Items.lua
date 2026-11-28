@@ -2,6 +2,7 @@
 -- (crafted writ items, recipes, typed crates, coin pouches) is learned by name in game from
 -- bags, the auction house scan, vendors and quest rewards, then saved account-wide.
 local _, ns = ...
+local L = ns.L
 local U = ns.U
 
 local Items = {}
@@ -27,6 +28,14 @@ function Items:GetID(name)
   if id then return id end
   local learned = ns.db and ns.db.items[name]
   return learned
+end
+
+-- Every name with a known ID, built in and learned: fn(name, itemID).
+function Items:EachKnown(fn)
+  for name, id in pairs(staticIDs) do fn(name, id) end
+  for name, id in pairs(ns.db and ns.db.items or {}) do
+    if staticIDs[name] == nil then fn(name, id) end
+  end
 end
 
 function Items:GetExpectedName(itemID)
@@ -188,30 +197,30 @@ end
 ---------------------------------------------------------------------------
 -- /hcraft validate: compare static IDs with the item names the client reports
 ---------------------------------------------------------------------------
-ns:AddCommand("validate", "check built-in item IDs against item names (English client)", function()
+ns:AddCommand("validate", L["check built-in item IDs against item names (English client)"], function()
   local total, done, bad = 0, 0, {}
   local list = {}
   for name, id in pairs(staticIDs) do list[#list + 1] = { name = name, id = id } end
   total = #list
-  ns:Print(("checking %d item IDs..."):format(total))
+  ns:Print((L["checking %d item IDs..."]):format(total))
   local function finish()
     if #bad == 0 then
-      ns:Print("all item IDs match their names.")
+      ns:Print(ns.isEnglish and L["all item IDs match their names."] or L["all item IDs exist (names are only compared on an English client)."])
     else
-      ns:Print(("%d mismatches:"):format(#bad))
-      for _, b in ipairs(bad) do print(("  %d: expected %q, got %q"):format(b.id, b.name, b.got or "?")) end
+      ns:Print((L["%d mismatches:"]):format(#bad))
+      for _, b in ipairs(bad) do print((L["  %d: expected %q, got %q"]):format(b.id, b.name, b.got or "?")) end
     end
   end
   for _, entry in ipairs(list) do
     Items:Load(entry.id, function(_, gotName)
       done = done + 1
-      if gotName ~= entry.name then bad[#bad + 1] = { id = entry.id, name = entry.name, got = gotName } end
+      if gotName ~= entry.name and (ns.isEnglish or not gotName) then bad[#bad + 1] = { id = entry.id, name = entry.name, got = gotName } end
       if done == total then finish() end
     end)
   end
   ns.After(10, function()
     if done < total then
-      ns:Print(("%d of %d items didn't load (invalid IDs?)"):format(total - done, total))
+      ns:Print((L["%d of %d items didn't load (invalid IDs?)"]):format(total - done, total))
       finish()
     end
   end)

@@ -67,6 +67,39 @@ function Crates:Cost(crate, status)
   return out
 end
 
+-- Which crate an item is, by item ID: works in any client language once the IDs are known
+-- (unfilled crates are built in; sealed and unread ones are learned by name on English clients).
+local byID
+ns:Subscribe("ITEM_ID_LEARNED", function() byID = nil end)
+function Crates:FromItem(itemID, name)
+  if itemID then
+    if not byID then
+      byID = {}
+      local byShortName = {}
+      for _, c in ipairs(ns.Data.Crates) do
+        byShortName[c.short] = c
+        local id = ns.Items:GetID(c.name)
+        if id then byID[id] = { c, "crate" } end
+      end
+      local unread = ns.Items:GetID("Waylaid Crate")
+      if unread then byID[unread] = { false, "unread" } end
+      ns.Items:EachKnown(function(n, id)
+        if not byID[id] and n:find("Sealed", 1, true) then
+          local best -- the longest crate name it contains ("Earthly Expert Herbs" over "Expert Herbs")
+          for short, c in pairs(byShortName) do
+            if n:find(short, 1, true) and (not best or #short > #best.short) then best = c end
+          end
+          if best then byID[id] = { best, "sealed" } end
+        end
+      end)
+    end
+    local hit = byID[itemID]
+    if hit then return hit[1] or nil, hit[2] end
+  end
+  if ns.isEnglish then return self:FromItemName(name) end
+  return nil
+end
+
 -- Which crate an item is, by name: crate, "crate" | "sealed"; or nil, "unread" for a plain
 -- "Waylaid Crate" whose label hasn't been read yet.
 local byShort

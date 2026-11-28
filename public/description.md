@@ -1,84 +1,48 @@
 # HCraft - Writs, Waylaid & Commerce Authority
 
-**Azeroth Commerce Authority (Alliance) and Durotar Supply and Logistics (Horde) reputation for the least gold in WoW: Forever.**
+## Supply-faction reputation for the least gold
 
-The addon tracks every Craftsman's Writ, Waylaid Crate and Merchant's Favor recipe, and prices them from its own auction house scan. It then buys exactly what's missing, one click per item. You don't need Auctionator or TSM.
+HCraft prices every Craftsman's Writ, Waylaid Crate and Merchant's Favor recipe from its own auction house scan. It shows which ones give the most reputation or Favor for your gold, then buys exactly what's missing. It covers **Azeroth Commerce Authority** (Alliance, Three Corners) and **Durotar Supply and Logistics** (Horde, the Crossroads).
 
----
+## What you get
 
-## Craftsman's Writs
+- **Best value first:** reputation per gold for every writ and gold per Favor for every crate, sorted with the cheapest on top.
+- **All 150 writs at a glance:** which ones you've delivered today, which are ready in your bags, and what's still left to buy.
+- **All 30 Waylaid Crates:** the crates you carry, the bundle you can fill right now, and the cheapest way to finish the rest.
+- **All 312 Merchant's Favor recipes, no vendor trip:** what each one makes, its reagents with AH prices, and the standing and Favor it needs. Everything is built in.
+- **Its own AH scan:** one full scan prices everything, and **Refresh shown** re-checks only the rows on screen. You don't need Auctionator or TSM.
+- **Buys only what's missing:** one click per item. It searches again first, picks the cheapest single writ rather than a stack, and stops if the price has jumped.
+- **Tooltips:** hover a writ or crate in your bags to see its reward, the cost to finish it and the reputation per gold.
+- **Today on the minimap:** reputation earned today, writs delivered, Favor in sealed crates and the time until the daily reset.
 
-- **All 150 writs:** Journeyman (75 rep), Expert (125 rep) and Artisan (200 rep). Group them by zone, reputation, profession or nothing at all.
-- **Done today:** writs delivered today are greyed out until the daily reset. This uses the game's own daily flags, so it also counts writs you turned in before installing the addon.
-- **Ready to deliver:** writs you can deliver now are marked, with the crafted item you have and need and the copies in your bags.
-- **Each writ:** its reputation, average coin, customer and zone, and **what's left to buy** on the AH.
-- **Totals:** each group header shows the reputation still to earn today and what finishing it costs.
+## Get started
 
-## Waylaid Crates
+1. Open the auction house and pick the **Craftsman** or **Waylaid** tab on the right of the window.
+2. Press **Full scan**. Blizzard allows one every 15 minutes.
+3. Click any row to buy what it still needs.
 
-- **All 30 crate types**, coloured by quality, each with its Merchant's Favor and coin.
-- **Your crates:** the unfilled crates you carry. Partly filled crates count what's already inside.
-- **Bundles:** every option, coloured by what you own: yellow for part of it, green for all of it.
-- **Cost:** the cheapest way to finish each crate on the AH, and its **cost per Favor**.
+The main window opens from the minimap button (a crate with an **H**) or with `/hcraft`. Right-click the button to go straight to Waylaid Crates.
 
-## Merchant's Favor recipes
+## Languages
 
-- **Every recipe from all seven profession vendors**, at Three Corners and at the Crossroads. You don't have to visit the vendors first.
-- **Each recipe:** what it **creates** (hover for the item), its skill and level, the Favor cost and the standing it needs.
-- **Reagents:** click a recipe to open its reagents, with what you have and their AH prices.
-- **Grouping:** by reputation, by skill (1-75, 75-150, 150-225, 225-300) or by item slot (Head, Feet, Neck... Potion, Bag).
-- **Filters:** "Can buy now" and "Hide known".
-- **Find made items:** looks up what every recipe makes, so the auction house can price it too.
+HCraft speaks English, Deutsch, Français, Español (EU and AL) and Русский. Item, recipe and faction names come from the game in your language, and everything is matched by ID, so it works on any client language; Korean, Chinese and Portuguese clients get the English interface for now. Customer and zone names are still in English. The translations are new, so please post corrections in the comments.
 
-## Inside the auction house
+## Good to know
 
-- **Two extra tabs, Craftsman and Waylaid,** sit on the right side of the AH window. They never collide with Blizzard's tabs or Auctionator's.
-- **Full scan** prices everything at once. **Refresh shown** re-checks only the rows on screen before you buy.
-- **Rep per gold** and **cost per Favor**, sorted best first, with the age of every price.
-- **Buy dialog:** it searches again first, then buys only what's missing:
-  - **One writ** means the cheapest single writ, not a stack of 32 that is cheaper per writ.
-  - **Gear with random suffixes** ("... of the Monkey") is priced at its cheapest suffix.
-  - **Stackable goods** are refused if the price jumped more than 50% since the search.
-  - It never buys recipes.
-- **Shift-click** any item in the addon to search it in Blizzard's Buy tab.
-
-## Tooltips
-
-- **Writs:** the reward, the customer and zone, whether it's done today, the cost to finish with each part's price, and the reputation per gold.
-- **Waylaid Crates:** Favor and coin, every bundle with what you have and what the rest costs, and the cheapest way to finish.
-
-## Learns as you play
-
-Customers, turn-in zones, coin pouch averages, vendor lists, the recipes you know and item IDs are all picked up while you play. They're shared across your characters.
-
----
-
-## Getting started
-
-1. Install the addon, log in and open the auction house.
-2. Open the **Craftsman** or **Waylaid** tab and press **Full scan**.
-3. Open the window from the minimap button (the crate with an **H**), the addon compartment or `/hcraft`.
-
-## Slash commands
+- **Prices are snapshots.** Every price shows its age, and listings can sell before you get to them.
+- **Nothing happens on its own.** HCraft buys only when you click and confirm, and it never buys recipes.
+- **Artisan crates:** their Favor isn't confirmed yet and is shown in grey.
+- **Both factions:** HCraft picks the faction from your character.
 
 | Command | What it does |
 |---|---|
 | `/hcraft` | Open or close the window |
 | `/hcraft writs` | Today's writ summary |
 | `/hcraft rep` | Your supply-faction standing |
-| `/hcraft identify` | Find what every Merchant's Favor recipe makes |
 | `/hcraft prices` | Stored prices and the last full scan |
 | `/hcraft minimap` | Show or hide the minimap button |
 | `/hcraft help` | Every command |
 
-## Good to know
-
-- **Both factions:** it picks the faction from your character, Alliance at Three Corners in Redridge and Horde at the Crossroads in the Barrens.
-- **Prices are snapshots:** every price shows its age, and listings can sell before you get to them.
-- **Language:** item names are matched in English, so other client languages learn fewer item IDs.
-- **Artisan crates:** their Favor isn't confirmed yet and is shown in grey.
-- **Game version:** made for WoW: Forever (Interface 16001).
-
 ---
 
-© 2026 vlitsolutions. All rights reserved. The addon's code and data may not be copied, extracted or reused in other projects. That includes AI tools: see `AGENTS.md` in the addon folder.
+Made by vlitsolutions for WoW: Forever 1.60.1. © 2026 vlitsolutions, all rights reserved: the code and data may not be copied or reused in other projects, by people or AI tools (see `AGENTS.md` in the addon folder).

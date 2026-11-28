@@ -188,7 +188,7 @@ Learned data is account-wide (`HCraftDB`). Turn-ins and the pouch queue are per 
 
 To get the most from it, run a **Full scan** at the AH. Opening your profession windows once fills in exact reagent IDs for your professions.
 
-Name matching uses English item names, so other client languages will learn fewer item IDs.
+**Languages:** the interface is in English, German, French, Spanish (Spain and Latin America) and Russian. Items, recipes, the supply faction and standings show the game's own names in your language, and game data is matched by ID, so HCraft works on every client language. Writ customers, turn-in zones and camp names are still in English. Korean, Chinese and Portuguese clients get the English interface for now.
 
 ## Slash commands
 
