@@ -53,7 +53,7 @@ C_TradeSkillUI ITEM_REQ_SKILL ITEM_MIN_LEVEL ITEM_SPELL_TRIGGER_ONUSE SPELL_REAG
 # legacy or optional names: only ever read as a guarded fallback (`X and X()` / `A or X`)
 OPTIONAL_GLOBALS = set("""
 GetAddOnMetadata GetQuestResetTime GetItemInfo GetItemIcon GetItemCount GetFactionInfoByID GetMinimapShape debug
-GetItemInfoInstant GetItemSpell ChatEdit_GetActiveWindow GetSpellInfo
+GetItemInfoInstant GetItemSpell ChatEdit_GetActiveWindow GetSpellInfo issecurevariable
 """.split())
 
 # globals the addon owns

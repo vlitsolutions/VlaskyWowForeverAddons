@@ -361,12 +361,32 @@ function Methods:Disable() self.__enabled = false end
 function Methods:IsEnabled() return self.__enabled ~= false end
 
 -- run a script handler plus hooks, as the client would
-function M.Click(frame, button)
+local function RunClick(frame, button)
   local s = frame.__scripts.OnClick
   if s then s(frame, button or "LeftButton") end
   for _, h in ipairs(frame.__hooks.OnClick or {}) do h(frame, button or "LeftButton") end
 end
-function Methods:Click(button) M.Click(self, button) end -- Button:Click() runs its OnClick, as in the client
+-- A click by the player is a hardware event. WoW's restricted calls (PlaceBid,
+-- StartCommoditiesPurchase) need one: one call per click, made before the clicked button is
+-- hidden or disabled. Anything else fires ADDON_ACTION_BLOCKED, as the client does.
+local hw
+M.blocked = {}
+function M.HardwareEvent(fname)
+  if hw and not hw.used and hw.frame:IsVisible() and hw.frame:IsEnabled() then
+    hw.used = true
+    return true
+  end
+  M.blocked[#M.blocked + 1] = fname
+  M.FireEvent("ADDON_ACTION_BLOCKED", "HCraft", fname .. "()")
+  return false
+end
+function M.Click(frame, button)
+  local outer = hw
+  hw = { frame = frame }
+  RunClick(frame, button)
+  hw = outer
+end
+function Methods:Click(button) RunClick(self, button) end -- from code: runs OnClick, but isn't a click by the player
 function M.Script(frame, name, ...)
   local s = frame.__scripts[name]
   if s then s(frame, ...) end
@@ -710,15 +730,19 @@ function C_AuctionHouse.GetCommoditySearchResultsQuantity(id)
   return n
 end
 function C_AuctionHouse.GetNumItemSearchResults(key) local r = Results(key); return r and #r.list or 0 end
+-- Item rows as Forever sends them: identical one-item auctions grouped, { price each, how many }.
+-- PlaceBid on a row's auctionID buys one of them.
+local function AuctionID(key, i) return key.itemID * 10 + i + (key.itemSuffix or 0) * 1000 end
 function C_AuctionHouse.GetItemSearchResultInfo(key, i)
   local e = Results(key).list[i]
-  return { buyoutAmount = e[1], quantity = e[2], auctionID = key.itemID * 10 + i + (key.itemSuffix or 0) * 1000 }
+  return { buyoutAmount = e[1], quantity = e[2], auctionID = AuctionID(key, i), containsOwnerItem = false }
 end
 
 -- purchases: every call is recorded; the AH answers a moment later
 M.purchases = {}
 M.quoteFactor = 1
 function C_AuctionHouse.StartCommoditiesPurchase(itemID, qty, unit)
+  if not M.HardwareEvent("StartCommoditiesPurchase") then return end
   table.insert(M.purchases, { "start", itemID, qty, unit })
   local r = M.searchResults[itemID]
   C_Timer.After(0.2, function()
@@ -733,15 +757,36 @@ function C_AuctionHouse.StartCommoditiesPurchase(itemID, qty, unit)
     M.FireEvent("COMMODITY_PRICE_UPDATED", math.ceil(total / qty), total)
   end)
 end
-function C_AuctionHouse.ConfirmCommoditiesPurchase(itemID, qty)
+function C_AuctionHouse.ConfirmCommoditiesPurchase(itemID, qty) -- no click needed (not restricted)
   table.insert(M.purchases, { "confirm", itemID, qty })
+  local r, left = M.searchResults[itemID], qty
+  for _, e in ipairs(r and r.list or {}) do -- the cheapest units are gone
+    local take = math.min(left, e[2])
+    e[2], left = e[2] - take, left - take
+  end
+  if r then
+    for i = #r.list, 1, -1 do if r.list[i][2] <= 0 then table.remove(r.list, i) end end
+  end
   C_Timer.After(0.2, function() M.FireEvent("COMMODITY_PURCHASE_SUCCEEDED") end)
 end
 function C_AuctionHouse.CancelCommoditiesPurchase() table.insert(M.purchases, { "cancel" }) end
 function C_AuctionHouse.PlaceBid(auctionID, amount)
+  if not M.HardwareEvent("PlaceBid") then return end
   table.insert(M.purchases, { "bid", auctionID, amount })
+  for id, r in pairs(M.searchResults) do -- one auction of that row is gone
+    local itemID, suffix = tostring(id):match("^(%d+):?(%d*)$")
+    local key = { itemID = tonumber(itemID), itemSuffix = tonumber(suffix) or 0 }
+    for i, e in ipairs(type(r) == "table" and not r.commodity and r.list or {}) do
+      if AuctionID(key, i) == auctionID then
+        e[2] = e[2] - 1
+        if e[2] <= 0 then table.remove(r.list, i) end
+        break
+      end
+    end
+  end
   C_Timer.After(0.2, function() M.FireEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", auctionID) end)
 end
+function issecurevariable() return true end
 function M.CountPurchases(kind)
   local n = 0
   for _, pch in ipairs(M.purchases) do if pch[1] == kind then n = n + 1 end end

@@ -678,15 +678,18 @@ ns:Subscribe("AH_STATUS", function()
 end)
 
 ---------------------------------------------------------------------------
--- Buy dialog. Opens from a row in the Craftsman or Waylaid tab, searches the parts again, then
--- buys on your clicks: everything, the writ / crate, or the item / cheapest bundle. Each purchase
--- shows the AH's current price and waits for Confirm; nothing is bought without a click.
+-- Buy dialog. Opens from a row in the Craftsman or Waylaid tab and searches the parts again.
+-- Each part has a button with its price on it: Buy Writ / Buy Item, or Buy Crate / Buy Bundle.
+-- A click buys at that price at once (ns.Buy); WoW needs one click per purchase. Items sold per
+-- auction (writs, gear, crates) are bought one per click, commodities all at once.
 ---------------------------------------------------------------------------
 local BD = { parts = {} }
 AT.BuyDialog = BD
 local dlg
 
 local PART_LABEL = { writ = L["Writ"], item = L["Item"], crate = L["Crate"], bundle = L["Bundle"] }
+local BUY_LABEL = { writ = L["Buy Writ"], item = L["Buy Item"], crate = L["Buy Crate"], bundle = L["Buy Bundle"] }
+local BUY_AT = { writ = L["Buy Writ: %s"], item = L["Buy Item: %s"], crate = L["Buy Crate: %s"], bundle = L["Buy Bundle: %s"] }
 
 local function Fresh(itemID)
   local rec = ns.Pricing:Get(itemID)
@@ -765,14 +768,40 @@ function BD:SearchAll()
   ns.AH:QueueSearch(list, true)
 end
 
-local function Button(parent, text, w, fn)
-  local b = W.Button(parent, text, w, 22, fn)
-  return b
+local function Remaining(part) return math.max(0, part.qty - (part.bought or 0)) end
+
+-- Cost of what's still missing, from this dialog's fresh search (nil until it arrives).
+function BD:Quote(part)
+  if not Fresh(part.itemID) then return nil end
+  return ns.Pricing:Cost(part.itemID, Remaining(part))
+end
+
+-- What a click on this part's button buys now (see ns.Buy:Offer), or nil and why.
+function BD:Offer(part)
+  if not part or Remaining(part) == 0 then return nil, "done" end
+  if not Fresh(part.itemID) then return nil, "searching" end
+  local offer, why = ns.Buy:Offer(part.itemID, Remaining(part))
+  if offer then offer.key, offer.name = part.key, part.name end
+  return offer, why
+end
+
+-- A buy button's click. WoW's purchase call has to come first, straight from the click, so this
+-- handler isn't wrapped and changes nothing before it (ns.Buy:Send).
+local function BuyClick(self)
+  local offer = self.offer
+  if offer and not ns.Buy:IsBusy() then ns.Buy:Send(offer) end
+end
+
+local function RowEnter(self)
+  if not self.itemID then return end
+  W.TooltipItem(self, self.itemID, function(tt)
+    tt:AddLine(L["Shift-click: search it in Blizzard's Buy tab"], 0.6, 0.6, 0.6)
+  end)
 end
 
 local function CreateDialog()
-  dlg = CreateFrame("Frame", "HCraftBuyDialog", UIParent)
-  dlg:SetSize(470, 250)
+  dlg = CreateFrame("Frame", "HCraftBuyDialog", (integrated and host) or UIParent)
+  dlg:SetSize(500, 190)
   dlg:SetFrameStrata("DIALOG")
   dlg:SetToplevel(true)
   dlg:SetClampedToScreen(true)
@@ -794,38 +823,39 @@ local function CreateDialog()
   dlg.sub:SetPoint("TOPLEFT", dlg.title, "BOTTOMLEFT", 0, -3)
   W.CloseButton(dlg, function() BD:Close() end)
   dlg.rows = {}
-  for i = 1, 3 do
+  for i = 1, 2 do
     local r = CreateFrame("Frame", nil, dlg)
-    r:SetSize(450, 20)
+    r:SetSize(480, 20)
     r:SetPoint("TOPLEFT", 10, -48 - (i - 1) * 22)
+    r:EnableMouse(true)
+    r:SetScript("OnEnter", ns.Safe("buy dialog row", RowEnter))
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnMouseUp", ns.Safe("buy dialog row", function(self)
+      if self.itemID and IsShiftKeyDown() then AT:SearchFor(U.ItemName(self.itemID)) end
+    end))
     r.left = W.Text(r, "GameFontHighlight")
     r.left:SetPoint("LEFT", 0, 0)
-    r.left:SetWidth(280)
+    r.left:SetWidth(320)
     r.left:SetWordWrap(false)
     r.right = W.Text(r, "GameFontHighlight", nil, "RIGHT")
     r.right:SetPoint("RIGHT", 0, 0)
-    r.right:SetWidth(170)
+    r.right:SetWidth(160)
     dlg.rows[i] = r
   end
   dlg.total = W.Text(dlg, "GameFontNormal", nil, "RIGHT")
-  dlg.total:SetPoint("TOPRIGHT", -10, -118)
+  dlg.total:SetPoint("TOPRIGHT", -10, -96)
   dlg.status = W.Text(dlg, "GameFontHighlightSmall")
-  dlg.status:SetPoint("TOPLEFT", 10, -140)
+  dlg.status:SetPoint("TOPLEFT", 10, -116)
   dlg.status:SetPoint("RIGHT", -10, 0)
   dlg.status:SetWordWrap(true)
-  dlg.buyAll = Button(dlg, L["Buy all"], 140, function()
-    if BD.queue and #BD.queue > 0 then BD:Next() else BD:BuyAll() end
-  end)
-  dlg.buyAll:SetPoint("BOTTOMLEFT", 10, 40)
-  dlg.buyA = Button(dlg, "", 145, function() BD:BuyKey(BD.kind == "writ" and "writ" or "crate") end)
-  dlg.buyA:SetPoint("LEFT", dlg.buyAll, "RIGHT", 6, 0)
-  dlg.buyB = Button(dlg, "", 145, function() BD:BuyKey(BD.kind == "writ" and "item" or "bundle") end)
-  dlg.buyB:SetPoint("LEFT", dlg.buyA, "RIGHT", 6, 0)
-  dlg.confirm = Button(dlg, L["Confirm"], 300, function() ns.Buy:Confirm() end)
-  dlg.confirm:SetPoint("BOTTOMLEFT", 10, 10)
-  dlg.cancel = Button(dlg, L["Cancel"], 140, function() BD.queue = nil; ns.Buy:Cancel() end)
-  dlg.cancel:SetPoint("LEFT", dlg.confirm, "RIGHT", 6, 0)
-  dlg:SetScript("OnHide", function() if ns.Buy:IsBusy() then ns.Buy:Cancel() end end)
+  -- no ns.Safe around these clicks: see BuyClick
+  dlg.buyA = W.Button(dlg, "", 160, 26)
+  dlg.buyA:SetScript("OnClick", BuyClick)
+  dlg.buyA:SetPoint("BOTTOMLEFT", 10, 10)
+  dlg.buyB = W.Button(dlg, "", 160, 26)
+  dlg.buyB:SetScript("OnClick", BuyClick)
+  dlg.buyB:SetPoint("LEFT", dlg.buyA, "RIGHT", 8, 0)
+  dlg:SetScript("OnHide", function() if ns.Buy.state == "quoting" then ns.Buy:Cancel() end end)
   dlg:Hide()
   return dlg
 end
@@ -833,68 +863,49 @@ end
 function BD:Open(kind, obj)
   if not ns.AH:IsOpen() then return end
   dlg = dlg or CreateDialog()
-  if ns.Buy:IsBusy() then ns.Buy:Cancel() end
-  self.kind, self.obj, self.parts, self.queue = kind, obj, {}, nil
+  if not ns.Buy:IsBusy() or ns.Buy.state == "quoting" then ns.Buy:Cancel() end -- clears an old message too
+  self.kind, self.obj, self.parts = kind, obj, {}
   dlg:ClearAllPoints()
   if host and host:IsShown() then dlg:SetPoint("TOP", host, "TOP", 0, -80) else dlg:SetPoint("CENTER") end
   if kind == "writ" then
     dlg.icon:SetTexture(U.ItemIcon(obj.itemID))
     dlg.title:SetText(ns.UI.WritView.Name(obj))
-    dlg.buyA:SetText(L["Buy writ"])
-    dlg.buyB:SetText(L["Buy item"])
   else
     dlg.icon:SetTexture(ns.UI.CrateView.Icon(obj))
     dlg.title:SetText(ns.UI.CrateView.Name(obj))
-    dlg.buyA:SetText(L["Buy crate"])
-    dlg.buyB:SetText(L["Buy cheapest bundle"])
   end
+  dlg.buyA.key = kind == "writ" and "writ" or "crate"
+  dlg.buyB.key = kind == "writ" and "item" or "bundle"
   self:SearchAll()
   dlg:Show()
   self:Refresh()
 end
 
 function BD:Close()
-  self.queue = nil
   if dlg then dlg:Hide() end
 end
 
 function BD:IsShown() return dlg and dlg:IsShown() end
 
--- Quote for a part from this dialog's fresh search (nil until it arrives).
-function BD:Quote(part)
-  if not Fresh(part.itemID) then return nil end
-  local cost, enough = ns.Pricing:Cost(part.itemID, part.qty)
-  return cost, enough
-end
-
-local function Remaining(part) return math.max(0, part.qty - (part.bought or 0)) end
-
-function BD:BuyKey(key)
-  if ns.Buy:IsBusy() then return end
-  local part = self.parts[key]
-  if not part or Remaining(part) == 0 then return end
-  local quote = self:Quote(part)
-  if not quote then return end
-  local p = { itemID = part.itemID, qty = Remaining(part), name = part.name, quote = quote, key = key }
-  self.current = part
-  ns.Buy:Begin(p)
-  self:Refresh()
-end
-
--- Everything still missing, one purchase per click (WoW needs a click for each AH purchase).
-function BD:BuyAll()
-  if ns.Buy:IsBusy() then return end
-  self.queue = {}
-  for _, p in ipairs(self.list or {}) do
-    if Remaining(p) > 0 and self:Quote(p) then self.queue[#self.queue + 1] = p.key end
+function BD:UpdateButton(b, busy)
+  local part = self.parts[b.key]
+  b.offer = nil
+  if not part then b:Hide() return end
+  b:Show()
+  local text, enabled = BUY_LABEL[b.key], false
+  if busy then
+    if ns.Buy.offer and ns.Buy.offer.key == b.key then text = L["Buying..."] end
+  else
+    local offer = self:Offer(part)
+    if offer then
+      b.offer, enabled = offer, true
+      text = BUY_AT[b.key]:format(U.Money(offer.price))
+      if offer.auctionID and offer.left > 1 then text = text .. " " .. L["(%d left)"]:format(offer.left) end
+    end
   end
-  self:Next()
-end
-
-function BD:Next()
-  local key = self.queue and table.remove(self.queue, 1)
-  if not key then self.queue = nil; self:Refresh(); return end
-  self:BuyKey(key)
+  b:SetText(text)
+  W.FitButton(b)
+  b:SetEnabled(enabled)
 end
 
 function BD:Refresh()
@@ -903,6 +914,7 @@ function BD:Refresh()
   local pending, total, allFresh = 0, 0, true
   for i, r in ipairs(dlg.rows) do
     local part = self.list[i]
+    r.itemID = part and part.itemID
     if part then
       r:Show()
       local qtyText = part.qty > 1 and (" x" .. part.qty) or ""
@@ -910,18 +922,17 @@ function BD:Refresh()
       local text
       if Remaining(part) == 0 then
         text = U.ICON_CHECK .. " " .. U.Color(U.COLOR.green, L["bought %s"]:format(U.Money(part.spent or 0)))
+      elseif not Fresh(part.itemID) then
+        text = U.Color(U.COLOR.gray, L["searching..."])
+        allFresh = false
       else
         local cost, enough = self:Quote(part)
-        local rec = ns.Pricing:Get(part.itemID)
         if cost then
           text = U.Money(cost) .. (enough == false and U.Color(U.COLOR.red, L[" (not enough listed)"]) or "")
           total = total + cost
           pending = pending + 1
-        elseif rec and rec.src == "search" and rec.t >= (self.openedAt or 0) then
-          text = U.Color(U.COLOR.red, L["none listed"])
         else
-          text = U.Color(U.COLOR.gray, "searching...")
-          allFresh = false
+          text = U.Color(U.COLOR.red, L["none listed"])
         end
       end
       r.right:SetText(text)
@@ -931,51 +942,30 @@ function BD:Refresh()
   end
   dlg.sub:SetText(allFresh and U.Color(U.COLOR.green, L["Prices searched just now"]) or U.Color(U.COLOR.gray, L["Searching current prices..."]))
   dlg.total:SetText(pending > 0 and (L["Total: %s"]:format(U.Money(total))) or "")
-  -- status / current purchase
   local B = ns.Buy
   local status = self.note and U.Color(U.COLOR.yellow, self.note) or ""
   if B.state ~= "idle" and B.message then
-    local color = (B.state == "failed" or B.state == "unknown") and U.COLOR.red or (B.state == "done" and U.COLOR.green or U.COLOR.white)
+    local color = (B.state == "failed" or B.state == "unknown") and U.COLOR.red
+      or (B.state == "repriced" and U.COLOR.orange) or (B.state == "done" and U.COLOR.green) or U.COLOR.white
     status = U.Color(color, B.message)
-    if B.state == "confirm" and B.increase and B.increase > 0 then
-      status = status .. U.Color(U.COLOR.orange, (L["\nThat's %s more than the search showed."]):format(U.Money(B.increase)))
-    end
   end
   if #self.list == 0 and not self.note then status = U.Color(U.COLOR.green, L["You have everything this needs."]) end
   dlg.status:SetText(status)
   local busy = B:IsBusy()
-  local function CanBuy(key)
-    local p = self.parts[key]
-    return not busy and p and Remaining(p) > 0 and self:Quote(p) ~= nil
-  end
-  local nextKey = self.queue and self.queue[1]
-  if nextKey and not busy then
-    local p = self.parts[nextKey]
-    dlg.buyAll:SetText(L["Buy next: %s"]:format(PART_LABEL[nextKey] or nextKey))
-    dlg.buyAll:SetEnabled(p ~= nil)
-  else
-    dlg.buyAll:SetText(L["Buy all"])
-    dlg.buyAll:SetEnabled(not busy and pending > 0)
-  end
-  dlg.buyA:SetEnabled(CanBuy(self.kind == "writ" and "writ" or "crate"))
-  dlg.buyB:SetEnabled(CanBuy(self.kind == "writ" and "item" or "bundle"))
-  dlg.confirm:SetShown(B.state == "confirm")
-  dlg.cancel:SetShown(busy)
-  if B.state == "confirm" then dlg.confirm:SetText(L["Confirm: %s"]:format(U.Money(B.price or 0))) end
+  self:UpdateButton(dlg.buyA, busy)
+  self:UpdateButton(dlg.buyB, busy)
 end
 
 ns:Subscribe("PRICES_UPDATED", function() if BD:IsShown() then BD:Refresh() end end)
 ns:Subscribe("BUY_UPDATE", function() if BD:IsShown() then BD:Refresh() end end)
--- The purchase engine counts on its own copy of the part; add the result to the dialog's part.
--- ("Buy all": the next part then waits for its own click; the button reads "Buy next".)
-ns:Subscribe("BUY_DONE", function(_, p)
-  if not BD:IsShown() or not p or not p.key then return end
-  local part = BD.parts[p.key]
-  if part and part.itemID == p.itemID then
-    part.bought = (part.bought or 0) + (p.bought or 0)
-    part.spent = (part.spent or 0) + (p.spent or 0)
+-- Count a purchase on the dialog's part (the engine works on its own copy, the offer).
+ns:Subscribe("BUY_DONE", function(_, o)
+  if not BD:IsShown() or not o or not o.key then return end
+  local part = BD.parts[o.key]
+  if part and part.itemID == o.itemID then
+    part.bought = (part.bought or 0) + (o.qty or 1)
+    part.spent = (part.spent or 0) + (o.price or 0)
   end
-  if BD.queue and #BD.queue == 0 then BD.queue = nil end -- "Buy all" finished
   BD:Refresh()
 end)
 ns:Subscribe("AH_CLOSED", function() BD:Close() end)

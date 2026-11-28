@@ -2,6 +2,23 @@
 
 What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called VlaskyCommerce, and 0.1.6 to 0.1.7 HClerk.
 
+## 0.3.1 - 2026-11-28
+
+### Changed
+- The buy dialog has two buttons with their prices on them: Buy Writ and Buy Item, or Buy Crate and Buy Bundle for a crate. One click buys at that price; there's no Confirm step any more.
+- Stackable goods are bought at once if the auction house's price isn't above the button's. If it is, nothing is bought, the button shows the new price, and a second click buys at it.
+- Writs, gear and crates are bought one per click. If you need more than one, the button shows how many are left.
+
+### Added
+- Shift-click an item's line in the buy dialog to search for it in Blizzard's Buy tab.
+
+### Removed
+- Buy all and the separate Confirm button.
+
+### Fixed
+- WoW blocked purchases ("Interface action failed because of an AddOn"). The purchase is now the first thing a click does, as WoW requires.
+- Writ, gear and crate prices from a search were far too low. The auction house shows identical auctions as one row ("x14"), and the row's price is for each one, not for all of them. The buy dialog no longer shows "x14" as if it were buying a stack.
+
 ## 0.3.0 - 2026-11-28
 
 **Updating from 0.2.x:** restart WoW once. `/reload` doesn't load the new language files.

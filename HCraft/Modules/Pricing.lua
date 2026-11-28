@@ -1,7 +1,8 @@
 -- Price memory per auction house. A record keeps the cheapest listings two ways:
---   ladder   - unit prices, for commodities, which the AH sells per unit (cheapest units first)
---   auctions - whole listings { buyout, qty }, for items, which the AH sells per auction: one
---              writ costs the cheapest single listing, not 1/32 of a stack of 32.
+--   ladder   - unit prices, cheapest units first (commodities sell per unit)
+--   auctions - whole auctions { buyout, qty }, for items (writs, gear, crates), which sell per
+--              auction. In Forever each item auction holds one item; the AH's item search shows
+--              identical ones as one row ("x7"), and each of them is still bought on its own.
 -- Prices are a snapshot: listings sell or change, so every value carries its scan time.
 local _, ns = ...
 local L = ns.L
@@ -25,7 +26,8 @@ local function House()
   return prices, key
 end
 
--- listings: array of { unit = copper per item, qty = n, buyout = copper for the whole listing }.
+-- listings: array of { unit = copper per item, qty = n, buyout = copper for the whole listing },
+-- or { unit, qty, single = true } for qty one-item auctions at unit each (an item search row).
 -- Bid-only listings must be filtered out.
 function Pricing:Store(itemID, listings, source)
   if not itemID then return end
@@ -47,7 +49,11 @@ function Pricing:Store(itemID, listings, source)
   -- the cheapest whole listings, for items bought per auction
   local whole = {}
   for _, l in ipairs(listings) do
-    whole[#whole + 1] = { l.buyout or math.floor(l.unit * l.qty + 0.5), l.qty }
+    if l.single then
+      for _ = 1, math.min(l.qty, MAX_AUCTIONS) do whole[#whole + 1] = { l.unit, 1 } end
+    else
+      whole[#whole + 1] = { l.buyout or math.floor(l.unit * l.qty + 0.5), l.qty }
+    end
   end
   table.sort(whole, function(a, b)
     if a[1] ~= b[1] then return a[1] < b[1] end

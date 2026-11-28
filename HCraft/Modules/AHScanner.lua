@@ -8,8 +8,8 @@
 -- one AH entry per suffix, so it's found with a name search (SendBrowseQuery, as Blizzard's
 -- search box does), then the cheapest suffix's listings are read.
 --
--- Prices are information only: the addon never buys. Listings can sell or change at any time,
--- so every price shows when it was read.
+-- Prices are a snapshot: listings can sell or change at any time, so every price shows when it
+-- was read. Buying happens only on a click in the buy dialog (see the end of this file).
 local ADDON, ns = ...
 local L = ns.L
 local U = ns.U
@@ -375,27 +375,29 @@ local function ReadCommodity(itemID)
   return listings, total
 end
 
+-- Items (writs, gear, crates): every auction holds one item, and the item search shows identical
+-- ones as one row, `quantity` auctions at `buyoutAmount` EACH (the full scan lists each of them as
+-- its own auction of 1). PlaceBid on the row's auctionID buys one of them, at that price.
 local function ReadItem(itemKey)
   local api = C()
-  local listings, list = {}, {}
+  local listings, list, total = {}, {}, 0
   for i = 1, api.GetNumItemSearchResults(itemKey) or 0 do
     local r = api.GetItemSearchResultInfo(itemKey, i)
-    if r and r.buyoutAmount and r.buyoutAmount > 0 then
+    local price = r and r.buyoutAmount
+    if price and price > 0 then
       local qty = (r.quantity and r.quantity > 0) and r.quantity or 1
-      listings[#listings + 1] = { unit = r.buyoutAmount / qty, qty = qty, buyout = r.buyoutAmount }
+      total = total + qty
+      listings[#listings + 1] = { unit = price, qty = qty, single = true }
       if r.auctionID and not r.containsOwnerItem then
-        list[#list + 1] = { auctionID = r.auctionID, buyout = r.buyoutAmount, qty = qty, itemKey = itemKey }
+        list[#list + 1] = { auctionID = r.auctionID, price = price, qty = qty, itemKey = itemKey }
       end
     end
   end
-  table.sort(list, function(a, b)
-    if a.buyout ~= b.buyout then return a.buyout < b.buyout end
-    return a.qty > b.qty
-  end)
+  table.sort(list, function(a, b) return a.price < b.price end)
   isCommodity[itemKey.itemID] = false
   auctions[itemKey.itemID] = list
   ns.Pricing:SetKind(itemKey.itemID, "item")
-  return listings
+  return listings, total
 end
 
 ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, itemID)
@@ -420,7 +422,7 @@ ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(_, itemKey)
   if not c or c.waiting or c.step ~= "item" or not itemKey or itemKey.itemID ~= c.itemID then return end
   if c.key and (itemKey.itemSuffix or 0) ~= (c.key.itemSuffix or 0) then return end -- another suffix
   local api = C()
-  local listings = ReadItem(itemKey)
+  local listings, total = ReadItem(itemKey)
   if api.HasFullItemSearchResults and not api.HasFullItemSearchResults(itemKey) and #listings == 0 then
     return
   end
@@ -442,7 +444,7 @@ ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(_, itemKey)
       return
     end
   end
-  FinishCurrent(listings)
+  FinishCurrent(listings, total)
 end)
 
 local function OnBrowseResults()
@@ -532,18 +534,21 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
 end)
 
 ---------------------------------------------------------------------------
--- Buying, only from a click in our buy dialog: one AH purchase call per click, the same calls
--- Blizzard's own buy frames make.
---   commodity: Begin (click) -> StartCommoditiesPurchase -> COMMODITY_PRICE_UPDATED (quote)
---              Confirm (click) -> ConfirmCommoditiesPurchase -> COMMODITY_PURCHASE_SUCCEEDED / FAILED
---   item:      Begin -> the cheapest listing from the latest search, shown to confirm
---              Confirm (click) -> PlaceBid(auctionID, buyout) -> AUCTION_HOUSE_PURCHASE_COMPLETED / SHOW_ERROR
--- A quote far above the price we just searched is refused, as Blizzard's buy dialog does.
+-- Buying, only from a click on one of the buy dialog's buttons. WoW needs a click (a hardware
+-- event) for PlaceBid and StartCommoditiesPurchase, so Send makes that call first, straight from
+-- the click, before anything else runs; otherwise WoW blocks it ("Interface action failed because
+-- of an AddOn").
+--   item (writs, gear, crates): PlaceBid(auctionID, price) buys one auction, so one item, at the
+--     price on the button -> AUCTION_HOUSE_PURCHASE_COMPLETED / AUCTION_HOUSE_SHOW_ERROR
+--   commodity: StartCommoditiesPurchase -> COMMODITY_PRICE_UPDATED, the AH's price. If it isn't
+--     above the price on the button, ConfirmCommoditiesPurchase follows at once (it needs no
+--     click); if it is, the purchase is cancelled and the button shows the new price.
+-- After each purchase the item is searched again, so the next price is current.
 ---------------------------------------------------------------------------
-local Buy = { state = "idle" } -- idle | quoting | confirm | buying | done | failed | unknown
+local Buy = { state = "idle", requote = {} } -- idle | quoting | buying | done | failed | repriced | unknown
 ns.Buy = Buy
-local MAX_QUOTE_JUMP = 1.5
 local BUY_TIMEOUT = 12
+local REQUOTE_FOR = 120 -- seconds a higher price from the AH stays on the button
 
 local function SetBuy(state, message)
   Buy.state, Buy.message = state, message
@@ -551,122 +556,150 @@ local function SetBuy(state, message)
   ns:Fire("BUY_UPDATE", Buy)
 end
 
-function Buy:IsBusy() return self.state == "quoting" or self.state == "confirm" or self.state == "buying" end
+function Buy:IsBusy() return self.state == "quoting" or self.state == "buying" end
 
--- part = { itemID, qty, name, quote = total copper from a fresh search }
-function Buy:Begin(part)
-  if self:IsBusy() then return false end
-  if not isOpen or not C() then SetBuy("failed", L["the auction house is closed"]); return false end
-  self.part, self.price, self.unit, self.auction, self.increase = part, nil, nil, nil, nil
-  if self.timer then self.timer:Cancel() end
-  local name = U.LocalItemName(part.itemID, part.name) or tostring(part.itemID)
-  if isCommodity[part.itemID] then
-    local unit = part.quote and math.ceil(part.quote / part.qty) or 0
-    SetBuy("quoting", (L["asking the AH for %d x %s"]):format(part.qty, name))
-    C().StartCommoditiesPurchase(part.itemID, part.qty, unit)
-    self.timer = ns.NewTimer(BUY_TIMEOUT, function()
-      if Buy.state == "quoting" then SetBuy("failed", L["the AH didn't answer with a price; try again"]) end
-    end, "buy quote timeout")
-  elseif isCommodity[part.itemID] == false then
-    -- items are sold per listing: buy the cheapest listing(s) covering what's needed, so one
-    -- writ is the cheapest single one, not a stack of 32 that's cheaper per unit
-    local list = auctions[part.itemID]
-    local a, picks
-    if list and #list > 0 then
-      picks = select(3, ns.Pricing:CheapestCover(list, part.qty))
-      for _, i in ipairs(picks or {}) do
-        if not a or list[i].buyout < a.buyout then a = list[i] end
-      end
-    end
-    if not a then SetBuy("failed", (L["no %s listed any more"]):format(name)); return false end
-    self.auction, self.price = a, a.buyout
-    if #picks == 1 and part.quote and a.buyout > part.quote then self.increase = a.buyout - part.quote end
-    SetBuy("confirm", L["%s x%d for %s"]:format(name, a.qty, U.Money(a.buyout)))
-  else
-    SetBuy("failed", (L["search %s again first"]):format(name))
-    return false
-  end
-  return true
+local function OfferName(o) return U.LocalItemName(o.itemID, o.name) or tostring(o.itemID) end
+
+local function SearchAgain(itemID)
+  if itemID and isOpen then AH:QueueSearch({ itemID }, true) end
 end
 
-function Buy:Confirm()
-  if self.state ~= "confirm" or not self.part then return false end
-  local part = self.part
-  local name = U.LocalItemName(part.itemID, part.name) or tostring(part.itemID)
-  if self.auction then
-    SetBuy("buying", (L["buying %s for %s"]):format(name, U.Money(self.price)))
-    C().PlaceBid(self.auction.auctionID, self.auction.buyout)
-  else
-    SetBuy("buying", (L["buying %d x %s for %s"]):format(part.qty, name, U.Money(self.price)))
-    C().ConfirmCommoditiesPurchase(part.itemID, part.qty)
+-- What one click buys now, from the latest search: { itemID, qty, price = total copper,
+-- each = copper per item, auctionID (items), left = items still wanted }, or nil and why:
+-- "searching" (no search yet), "none" (none listed), "short" (fewer listed than wanted).
+-- Items are bought one auction (one item) per click; commodities all at once.
+function Buy:Offer(itemID, qty)
+  local kind = isCommodity[itemID]
+  if kind == nil then return nil, "searching" end
+  if kind == false then
+    local a = auctions[itemID] and auctions[itemID][1]
+    if not a then return nil, "none" end
+    return { itemID = itemID, qty = 1, price = a.price, each = a.price, auctionID = a.auctionID, left = qty }
   end
+  local cost, enough = ns.Pricing:Cost(itemID, qty)
+  if not cost then return nil, "none" end
+  if enough == false then return nil, "short" end
+  local rq = self.requote[itemID]
+  if rq and rq.qty == qty and GetTime() - rq.t < REQUOTE_FOR and rq.total > cost then cost = rq.total end
+  return { itemID = itemID, qty = qty, price = cost, each = math.ceil(cost / qty), left = qty }
+end
+
+-- The click's purchase. Nothing may come before the AH call: no logging, no UI change.
+function Buy:Send(offer)
+  self.sending, self.blocked = offer, nil
+  if offer.auctionID then
+    C_AuctionHouse.PlaceBid(offer.auctionID, offer.price)
+  else
+    C_AuctionHouse.StartCommoditiesPurchase(offer.itemID, offer.qty, offer.each)
+  end
+  self.sending = nil
+  ns.Call("buy", self.Sent, self, offer)
+end
+
+function Buy:Sent(offer)
+  self.offer, self.price = offer, offer.price
   if self.timer then self.timer:Cancel() end
+  if self.blocked then self:Blocked(self.blocked) return end
+  if offer.auctionID then
+    SetBuy("buying", (L["buying %s for %s"]):format(OfferName(offer), U.Money(offer.price)))
+  else
+    SetBuy("quoting", (L["asking the AH for %d x %s"]):format(offer.qty, OfferName(offer)))
+  end
   self.timer = ns.NewTimer(BUY_TIMEOUT, function()
-    if Buy.state == "buying" then SetBuy("unknown", L["no answer from the AH: check your mailbox before buying again"]) end
+    if Buy.state == "quoting" then
+      SetBuy("failed", L["the AH didn't answer with a price; try again"])
+    elseif Buy.state == "buying" then
+      SetBuy("unknown", L["no answer from the AH: check your mailbox before buying again"])
+    end
   end, "buy timeout")
-  return true
+end
+
+-- WoW refused the call. Log whether the AH function is still Blizzard's own (another addon may
+-- have replaced it), and point to Blizzard's Buy tab, which always works.
+function Buy:Blocked(func)
+  self.blocked = nil
+  if self.timer then self.timer:Cancel() end
+  local fn = tostring(func):match("([%a_]+)%(") or tostring(func)
+  local secure, by = true, nil
+  if issecurevariable and C_AuctionHouse[fn] then secure, by = issecurevariable(C_AuctionHouse, fn) end
+  ns:Log("W", ("purchase blocked: %s; C_AuctionHouse.%s is %s"):format(tostring(func), fn,
+    secure and "Blizzard's own" or ("replaced by " .. tostring(by))))
+  SetBuy("failed", L["WoW blocked the purchase (%s). Shift-click the item above to buy it in Blizzard's Buy tab."]:format(tostring(func)))
 end
 
 function Buy:Cancel()
-  if (self.state == "quoting" or self.state == "confirm") and not self.auction then
+  if self.state == "quoting" then
     local api = C()
     if api and api.CancelCommoditiesPurchase then api.CancelCommoditiesPurchase() end
   end
   if self.timer then self.timer:Cancel() end
-  self.part, self.auction = nil, nil
+  self.offer = nil
   if self.state ~= "idle" then SetBuy("idle") end
 end
 
 local function Bought()
-  local part = Buy.part
+  local o = Buy.offer
   if Buy.timer then Buy.timer:Cancel() end
-  part.bought = (part.bought or 0) + (Buy.auction and Buy.auction.qty or part.qty)
-  part.spent = (part.spent or 0) + (Buy.price or 0)
-  if Buy.auction then -- that listing is gone; the next click takes the next-cheapest one
-    local list = auctions[part.itemID]
+  Buy.requote[o.itemID] = nil
+  if o.auctionID then -- that auction is gone; the next click takes the next-cheapest one
+    local list = auctions[o.itemID]
     for i, a in ipairs(list or {}) do
-      if a.auctionID == Buy.auction.auctionID then table.remove(list, i) break end
+      if a.auctionID == o.auctionID then table.remove(list, i) break end
     end
   end
-  SetBuy("done", L["bought %s for %s; it arrives in your mailbox"]:format(U.LocalItemName(part.itemID, part.name) or tostring(part.itemID), U.Money(Buy.price or 0)))
-  ns:Fire("BUY_DONE", part)
+  SetBuy("done", L["bought %s for %s; it arrives in your mailbox"]:format(OfferName(o), U.Money(o.price)))
+  ns:Fire("BUY_DONE", o)
+  SearchAgain(o.itemID)
+end
+
+local function Failed(message)
+  local o = Buy.offer
+  if Buy.timer then Buy.timer:Cancel() end
+  SetBuy("failed", message)
+  if o then SearchAgain(o.itemID) end
 end
 
 ns:On("COMMODITY_PRICE_UPDATED", function(_, unit, total)
-  if Buy.state ~= "quoting" or not Buy.part then return end
+  local o = Buy.offer
+  if Buy.state ~= "quoting" or not o or o.auctionID then return end
   if Buy.timer then Buy.timer:Cancel() end
-  local part = Buy.part
-  Buy.unit, Buy.price = unit, total
-  if part.quote and part.quote > 0 and total > part.quote * MAX_QUOTE_JUMP then
-    local api = C()
+  local api = C()
+  if total > o.price then
+    -- never more than the button showed: cancel, and let the next click take the new price
     if api.CancelCommoditiesPurchase then api.CancelCommoditiesPurchase() end
-    SetBuy("failed", (L["the price jumped to %s (searched %s): refresh and try again"]):format(U.Money(total), U.Money(part.quote)))
+    Buy.requote[o.itemID] = { qty = o.qty, total = total, t = GetTime() }
+    SetBuy("repriced", (L["the price rose to %s (the button showed %s): click again to buy at the new price"]):format(U.Money(total), U.Money(o.price)))
     return
   end
-  Buy.increase = part.quote and total > part.quote and (total - part.quote) or nil
-  SetBuy("confirm", L["%d x %s for %s (%s each)"]:format(part.qty, U.LocalItemName(part.itemID, part.name) or tostring(part.itemID), U.Money(total), U.Money(unit)))
+  o.price, Buy.price = total, total
+  SetBuy("buying", (L["buying %d x %s for %s"]):format(o.qty, OfferName(o), U.Money(total)))
+  api.ConfirmCommoditiesPurchase(o.itemID, o.qty)
+  Buy.timer = ns.NewTimer(BUY_TIMEOUT, function()
+    if Buy.state == "buying" then SetBuy("unknown", L["no answer from the AH: check your mailbox before buying again"]) end
+  end, "buy timeout")
 end)
 ns:On("COMMODITY_PRICE_UNAVAILABLE", function()
-  if Buy.state == "quoting" then SetBuy("failed", L["not enough listed at that price any more: refresh and try again"]) end
+  if Buy.state == "quoting" then Failed(L["not enough listed any more: searching again"]) end
 end)
 ns:On("COMMODITY_PURCHASE_SUCCEEDED", function()
-  if Buy.state == "buying" and not Buy.auction then Bought() end
+  if Buy.state == "buying" and Buy.offer and not Buy.offer.auctionID then Bought() end
 end)
 ns:On("COMMODITY_PURCHASE_FAILED", function()
-  if Buy.state == "buying" then SetBuy("failed", L["the purchase failed (prices changed?): refresh and try again"]) end
+  if Buy.state == "buying" then Failed(L["the purchase failed (prices changed?): searching again"]) end
 end)
 ns:On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID)
-  if Buy.state == "buying" and Buy.auction and Buy.auction.auctionID == auctionID then Bought() end
+  if Buy.state == "buying" and Buy.offer and Buy.offer.auctionID == auctionID then Bought() end
 end)
 ns:On("AUCTION_HOUSE_SHOW_ERROR", function()
-  if Buy.state == "buying" or Buy.state == "quoting" then
-    SetBuy("failed", L["the auction house refused it (sold already?): refresh and try again"])
-  end
+  if Buy:IsBusy() then Failed(L["the auction house refused it (sold already?): searching again"]) end
 end)
 ns:On("ADDON_ACTION_BLOCKED", function(_, addonName, func)
-  if addonName == ADDON and Buy:IsBusy() and type(func) == "string"
-    and (func:find("Commodities", 1, true) or func:find("PlaceBid", 1, true)) then
-    SetBuy("failed", L["WoW blocked the purchase call (%s)"]:format(func))
+  if addonName ~= ADDON or type(func) ~= "string" then return end
+  if not (func:find("Commodit", 1, true) or func:find("PlaceBid", 1, true)) then return end
+  if Buy.sending then
+    Buy.blocked = func -- during the call itself: Sent reports it
+  elseif Buy:IsBusy() then
+    Buy:Blocked(func)
   end
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function() Buy:Cancel() end)

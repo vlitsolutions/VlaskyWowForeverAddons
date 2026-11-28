@@ -132,22 +132,21 @@ Writs delivered today are greyed out.
 
 **Blizzard's view:** while one of our tabs is open, Blizzard's Buy (or Sell / Auctions) view is switched off with Blizzard's own display-mode call, and no Blizzard tab shows as selected. Clicking our open tab again brings the previous view back; clicking a Blizzard or other addon tab shows that view.
 
-**Buying:** click a row in either tab to open the buy dialog. It searches every part again first ("Prices searched just now"), then offers:
-- **Buy all** - everything still missing;
-- **Buy writ** / **Buy crate**;
-- **Buy item** / **Buy cheapest bundle**.
+**Buying:** click a row in either tab to open the buy dialog. It searches every part again first ("Prices searched just now"), then shows two buttons with their prices on them:
+- **Buy Writ** and **Buy Item** (Craftsman);
+- **Buy Crate** and **Buy Bundle**, the cheapest bundle to finish the crate (Waylaid).
 
-The dialog never buys recipes.
+A click buys at the price on the button straight away. WoW allows one AH purchase per click. The dialog never buys recipes.
+- **Writs, gear and crates** are sold one per auction. The AH shows identical auctions as one row ("x7"), but each one is still bought separately: a click buys one, at that row's price. If you need more than one, the button says how many are left.
+- **Stackable goods** (herbs, cloth, potions) are bought all at once. The AH first quotes its current price. If that isn't more than the button showed, the purchase goes through at once. If it is, it's cancelled and the button shows the new price, so a second click buys at that price. HCraft never pays more than the button showed.
 
-Each purchase works the way Blizzard's own buy frames do, one AH call per click:
-- **Stackable goods:** the AH quotes the current price, and **Confirm** buys at that price. If the quote is more than 50% above what the search showed, it's refused and cancelled. A smaller rise is shown before you confirm.
-- **Listings sold whole** (writs, gear): Confirm buys the cheapest listing that covers what you need, by its auction ID. One writ means the cheapest single writ, not a stack of 32 that is cheaper per writ.
+After each purchase the item is searched again, so the button shows the next price. Bought items arrive in your mailbox.
 
-"Buy all" then moves on part by part. Each one needs its own click ("Buy next"), because WoW requires a click for every AH purchase. Bought items arrive in your mailbox.
+If WoW ever blocks a purchase ("Interface action failed because of an AddOn"), the dialog says so. Shift-click the item's line in the dialog to search for it in Blizzard's Buy tab, and buy it there.
 
 **How prices are handled:**
 - **Prices are snapshots.** Every price shows its age. Prices older than 2 hours are marked stale and older than 24 hours old. Listings can sell before you get to them, so check before buying.
-- **Costs follow how the AH sells.** Stackable goods sell per unit, so 20 Silverleaf costs the cheapest 20 units listed. Writs and gear sell per listing, so their cost is the cheapest set of whole listings that covers what you need. Rows say when not enough is listed.
+- **Costs follow how the AH sells.** Stackable goods sell per unit, so 20 Silverleaf costs the cheapest 20 units listed. Writs, gear and crates sell one per auction at the price the row shows, so three writs cost the three cheapest ones. Rows say when not enough is listed.
 - **Gear with random suffixes** ("Wild Leather Helmet of the Monkey") has one AH entry per suffix. It's searched by name, the way Blizzard's search box does, and priced at its cheapest suffix. The full scan already counts every suffix.
 - **Items with no listings** show "none listed", and are not treated as free.
 - **Searches:**

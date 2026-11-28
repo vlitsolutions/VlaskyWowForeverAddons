@@ -11,7 +11,7 @@ HCraft prices every Craftsman's Writ, Waylaid Crate and Merchant's Favor recipe 
 - **All 30 Waylaid Crates:** the crates you carry, the bundle you can fill right now, and the cheapest way to finish the rest.
 - **All 312 Merchant's Favor recipes, no vendor trip:** what each one makes, its reagents with AH prices, and the standing and Favor it needs. Everything is built in.
 - **Its own AH scan:** one full scan prices everything, and **Refresh shown** re-checks only the rows on screen. You don't need Auctionator or TSM.
-- **Buys only what's missing:** one click per item. It searches again first, picks the cheapest single writ rather than a stack, and stops if the price has jumped.
+- **Buys only what's missing:** Buy Writ and Buy Item show their prices. Every price is searched again first, and one click buys at the price shown, never more.
 - **Tooltips:** hover a writ or crate in your bags to see its reward, the cost to finish it and the reputation per gold.
 - **Today on the minimap:** reputation earned today, writs delivered, Favor in sealed crates and the time until the daily reset.
 
@@ -30,7 +30,7 @@ HCraft speaks English, Deutsch, Français, Español (EU and AL) and Русски
 ## Good to know
 
 - **Prices are snapshots.** Every price shows its age, and listings can sell before you get to them.
-- **Nothing happens on its own.** HCraft buys only when you click and confirm, and it never buys recipes.
+- **Nothing happens on its own.** HCraft buys only when you click a Buy button, one purchase per click, and it never buys recipes.
 - **Artisan crates:** their Favor isn't confirmed yet and is shown in grey.
 - **Both factions:** HCraft picks the faction from your character.
 

@@ -42,7 +42,8 @@ python3 tools/test/test_locales.py    # every translation key is used, translate
 - data counts, filters and grouping;
 - bag scanning and crate states;
 - turn-in, reputation and coin-pouch learning;
-- price ladders and whole-listing costs (one writ = the cheapest single listing);
+- price ladders and whole-listing costs, and item search rows read the way Forever sends them (a row of "x7" is seven one-item auctions at that price);
+- buying: one click per purchase, with WoW's purchase call made first in the click (the mock blocks it otherwise, as WoW does), commodity prices confirmed only if they aren't above the button's price;
 - the AH full scan and targeted searches, including timeouts, retries and random-suffix gear (name searches);
 - vendor scans, recipe tooltips, recipe schematics and the profession window;
 - finding what recipes make: the ID step of known pairs, then the IDs around each recipe;

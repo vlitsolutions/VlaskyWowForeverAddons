@@ -387,7 +387,8 @@ def buy(session):
       local M, ns = __mock, __ns
       local writ = ns.Writs:Get(264031) -- Moonsight Rifle: the writ and the item to buy
       local item = ns.Items:GetID(writ.name)
-      M.searchResults[writ.itemID] = { commodity = false, list = { { 1480, 1 }, { 2150, 1 }, { 23040, 20 } } }
+      -- item rows as the AH sends them: { price each, how many one-item auctions at that price }
+      M.searchResults[writ.itemID] = { commodity = false, list = { { 1480, 1 }, { 1495, 6 }, { 2150, 1 } } }
       M.searchResults[item] = { commodity = false, list = { { 1890, 1 }, { 2400, 1 } } }
       ns.UI.AuctionTabs.BuyDialog:Open("writ", writ)
       M.Advance(8)
@@ -395,20 +396,20 @@ def buy(session):
     shot = UIShot(session, ["AuctionHouseFrame", "HCraftBuyDialog"], pad=30,
                   extra=lambda l, b, w, h: (l, b - 30, w + 130, h + 30))
     page = page_with(shot, "Buys only what's missing",
-                     "Prices are searched again first. Then one click per item, as WoW requires.",
+                     "Every part is searched again first. Then one click buys it, at the price on the button.",
                      ui_box=UI_LEFT)
     dlg = session.rect("HCraftBuyDialog")
     dlg_box = shot.box({"l": dlg[0], "b": dlg[1], "w": dlg[2], "h": dlg[3]}, pad=6)
     ImageDraw.Draw(page)  # the dialog itself stands out: no frame around it
     writ_row = shot.text_box(shot.find("Craftsman's Writ: Moonsight Rifle"), pad=4)
-    writ_price = shot.box(shot.find("Craftsman's Writ: Moonsight Rifle"))
-    buttons = shot.box(shot.find("Buy all", exact=True))
-    buttons = (dlg_box[0] + 14, buttons[1] - 10, dlg_box[2] - 30, buttons[3] + 10)
+    buy_writ = shot.box(shot.find("Buy Writ:"))
+    buy_item = shot.box(shot.find("Buy Item:"))
+    buttons = (dlg_box[0] + 14, min(buy_writ[1], buy_item[1]) - 6, max(buy_writ[2], buy_item[2]) + 6, max(buy_writ[3], buy_item[3]) + 6)
     writ_line = (dlg_box[0] + 14, writ_row[1] - 2, dlg_box[2] - 26, writ_row[3] + 2)
     highlight(page, writ_line)
     highlight(page, buttons)
-    bubble(page, (RIGHT_X, writ_line[1] - 60), "One writ, not a stack", "The cheapest single writ is bought, not a stack of 20 that's cheaper per writ.", target=writ_line, side="left", width=RIGHT_W)
-    bubble(page, (RIGHT_X, buttons[1] + 60), "Buy all, or one part", "Each purchase is its own click, as WoW requires. It never buys recipes.", target=buttons, side="left", width=RIGHT_W)
+    bubble(page, (RIGHT_X, writ_line[1] - 60), "Searched just now", "Each part's price comes from a fresh auction house search.", target=writ_line, side="left", width=RIGHT_W)
+    bubble(page, (RIGHT_X, buttons[1] + 60), "One click, at that price", "Buy Writ and Buy Item buy at once, one click per purchase as WoW requires. It never pays more than the button shows.", target=buttons, side="left", width=RIGHT_W)
     footer(page)
     return page, shot.img
 

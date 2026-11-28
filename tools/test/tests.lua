@@ -248,6 +248,9 @@ local cc4, ce4 = P:CheapestCover({ { 1000, 1 } }, 3)
 check(cc4 == 1000 and ce4 == false, "not enough listed")
 P:Store(264019, { { unit = 125000 / 32, qty = 32, buyout = 125000 }, { unit = 3000, qty = 1, buyout = 3000 } }, "test")
 check(P:Cost(264019, 1) == 3000, "a writ costs its cheapest single listing (writs sell per auction)")
+P:Store(264020, { { unit = 2000, qty = 32, single = true }, { unit = 3000, qty = 1, single = true } }, "test")
+check(P:Cost(264020, 1) == 2000 and P:Cost(264020, 3) == 6000 and P:Get(264020).total == 33,
+  "an item search row of 32 is 32 auctions of one, each at the row's price")
 
 ---------------------------------------------------------------------------
 section("auction house: full scan, name learning, refresh, timeouts")
@@ -315,7 +318,7 @@ ns.AH:QueueSearch({ 8214 })
 M.Advance(10)
 check(M.sentBrowses[#M.sentBrowses] == "Wild Leather Helmet", "suffix gear searched by name")
 check(ns.Pricing:Get(8214) and ns.Pricing:Get(8214).min == 7000, "priced at its cheapest suffix")
-check(ns.AH:GetAuctions(8214)[1].buyout == 7000 and ns.AH:GetAuctions(8214)[1].itemKey.itemSuffix == 1021, "that suffix's listings kept for buying")
+check(ns.AH:GetAuctions(8214)[1].price == 7000 and ns.AH:GetAuctions(8214)[1].itemKey.itemSuffix == 1021, "that suffix's listings kept for buying")
 check(ns.Pricing:Cost(8214, 1) == 7000, "costs the cheapest suffix")
 -- gear that turns out to have suffixes: nothing under the plain item, so a name search
 M.AddItem(3484, "Green Iron Boots")
@@ -843,7 +846,12 @@ check(unconfirmed:find("45", 1, true) and unconfirmed:find(ns.U.FavorIcon(), 1, 
   "unconfirmed Favor is grey, with no ? to push it out of line")
 
 -- buy dialog --------------------------------------------------------------------
-M.searchResults[264017] = { commodity = false, list = { { 12000, 1 }, { 13000, 1 }, { 64000, 32 } } } -- the stack is cheaper per unit
+local function LogHas(text)
+  for _, line in ipairs(ns.db.log) do if line:find(text, 1, true) then return true end end
+  return false
+end
+-- item rows as Forever sends them: { price each, how many one-item auctions at that price }
+M.searchResults[264017] = { commodity = false, list = { { 2000, 32 }, { 12000, 1 }, { 13000, 1 } } }
 M.searchResults[3388] = { commodity = false, list = { { 2100, 1 }, { 2600, 1 } } }
 M.searchResults[765] = { commodity = true, list = { { 18, 50 }, { 22, 100 } } }
 M.searchResults[248682] = { commodity = false, list = { { 500, 1 } } }
@@ -851,57 +859,71 @@ M.SetBag(0, {})
 M.FireEvent("BAG_UPDATE_DELAYED")
 M.Advance(1)
 local BD = AT.BuyDialog
-local D
+local Money = ns.U.Money
 BD:Open("writ", ns.Writs:Get(264017))
-D = _G.HCraftBuyDialog
+local D = _G.HCraftBuyDialog
 M.Advance(6)
 check(BD:IsShown() and BD.parts.writ and BD.parts.item and not BD.parts.recipe, "dialog lists the writ and the item (recipe known)")
-check(BD:Quote(BD.parts.writ) == 12000 and BD:Quote(BD.parts.item) == 2100, "prices searched again for the dialog")
+check(BD:Quote(BD.parts.writ) == 2000 and BD:Quote(BD.parts.item) == 2100, "prices searched again: a writ costs its row's price, not 1/32 of it")
+check(D.buyA:IsEnabled() and D.buyA:GetText() == ns.L["Buy Writ: %s"]:format(Money(2000)), "Buy Writ shows its price (" .. tostring(D.buyA:GetText()) .. ")")
+check(D.buyB:IsEnabled() and D.buyB:GetText() == ns.L["Buy Item: %s"]:format(Money(2100)), "Buy Item shows its price")
 local bought0 = #M.purchases
 M.Click(D.buyA)
-check(ns.Buy.state == "confirm" and #M.purchases == bought0, "buying an item listing waits for Confirm; nothing bought yet")
-M.Click(D.confirm)
-check(M.CountPurchases("bid") == 1 and M.purchases[#M.purchases][2] == 264017 * 10 + 1 and M.purchases[#M.purchases][3] == 12000, "Confirm buys one writ, the cheapest single listing (not the stack of 32)")
+local last = M.purchases[#M.purchases]
+check(#M.purchases == bought0 + 1 and last[1] == "bid" and last[2] == 264017 * 10 + 1 and last[3] == 2000,
+  "one click buys one writ at the price on the button")
+check(#M.blocked == 0, "WoW doesn't block it: the purchase call comes first in the click")
+check(ns.Buy.state == "buying" and not D.buyA:IsEnabled() and not D.buyB:IsEnabled(), "both buttons wait while the AH answers")
 M.Advance(1)
-check(ns.Buy.state == "done" and BD.parts.writ.bought == 1 and D.buyA.__enabled == false, "bought, and its button is off")
+check(ns.Buy.state == "done" and BD.parts.writ.bought == 1 and BD.parts.writ.spent == 2000 and not D.buyA:IsEnabled(),
+  "bought; the writ's button is off")
+check(M.searchResults[264017].list[1][2] == 31 and LogHas("bought Craftsman's Writ"), "one writ of the row of 32 sold")
+M.Advance(3)
+check(ns.Pricing:Get(264017).t >= BD.openedAt and ns.Pricing:Cost(264017, 1) == 2000, "searched again after buying")
+M.Click(D.buyB)
+M.Advance(1)
+check(M.CountPurchases("bid") == 2 and M.purchases[#M.purchases][3] == 2100 and BD.parts.item.bought == 1, "Buy Item: one click")
+local two = ns.Buy:Offer(3388, 2)
+check(two and two.qty == 1 and two.left == 2 and two.auctionID, "items needed twice are bought one auction per click")
+-- a purchase that isn't made straight from a click: WoW blocks it, and the dialog says what to do
+ns.Buy:Send({ itemID = 3388, qty = 1, price = 2600, each = 2600, auctionID = 33882, key = "item" })
+check(#M.blocked == 1 and ns.Buy.state == "failed" and ns.Buy.message:find("PlaceBid()", 1, true), "a purchase without a click is blocked and reported")
+check(LogHas("purchase blocked: PlaceBid(); C_AuctionHouse.PlaceBid is Blizzard's own"), "the block is logged")
+-- crate dialog: a commodity bundle is bought in one click when the AH's price is the button's
 local herbsCrate
 for _, c in ipairs(ns.Data.Crates) do if c.short == "Apprentice Herbs" then herbsCrate = c end end
 BD:Open("crate", herbsCrate)
 M.Advance(8)
 check(BD.parts.crate and BD.parts.bundle and BD.parts.bundle.itemID == 765 and BD:Quote(BD.parts.bundle) == 360, "crate dialog: the crate and the cheapest bundle, freshly priced")
+check(D.buyA:GetText() == ns.L["Buy Crate: %s"]:format(Money(500)) and D.buyB:GetText() == ns.L["Buy Bundle: %s"]:format(Money(360)), "Buy Crate and Buy Bundle show their prices")
+check(ns.Buy.state == "idle", "a new dialog starts without the old message")
 M.Click(D.buyB)
-check(ns.Buy.state == "quoting" and M.CountPurchases("start") == 1, "a commodity purchase asks the AH for a quote")
+check(ns.Buy.state == "quoting" and M.CountPurchases("start") == 1 and #M.blocked == 1, "the click asks the AH for its price")
 M.Advance(1)
-check(ns.Buy.state == "confirm" and ns.Buy.price == 360 and D.confirm:IsShown(), "the quote waits for Confirm")
-M.Click(D.confirm)
-M.Advance(1)
-check(M.CountPurchases("confirm") == 1 and ns.Buy.state == "done", "confirmed and bought")
+check(M.CountPurchases("confirm") == 1 and ns.Buy.state == "done" and BD.parts.bundle.bought == 20, "the AH's price is the button's: bought without a second click")
+-- the AH's price is higher than the button: cancelled, and the button shows the new price
 M.quoteFactor = 3
 BD:Open("crate", herbsCrate)
 M.Advance(8)
+local before = BD:Quote(BD.parts.bundle)
 M.Click(D.buyB)
 M.Advance(1)
-check(ns.Buy.state == "failed" and M.CountPurchases("cancel") >= 1 and M.CountPurchases("confirm") == 1, "a quote far above the search is refused and cancelled")
+check(ns.Buy.state == "repriced" and M.CountPurchases("cancel") >= 1 and M.CountPurchases("confirm") == 1, "a higher price from the AH is cancelled, not paid")
+check(D.buyB:GetText() == ns.L["Buy Bundle: %s"]:format(Money(before * 3)), "the button shows the AH's new price (" .. tostring(D.buyB:GetText()) .. ")")
+M.Click(D.buyB)
+M.Advance(1)
+check(M.CountPurchases("confirm") == 2 and ns.Buy.state == "done", "a second click buys at the price it showed")
 M.quoteFactor = 1
-BD:Open("crate", herbsCrate)
-M.Advance(8)
-M.Click(D.buyAll)
-check(ns.Buy.state == "confirm", "Buy all starts with the first part")
-M.Click(D.confirm)
+M.Click(D.buyA)
 M.Advance(1)
-check(BD.queue and #BD.queue == 1 and D.buyAll:GetText():find("Buy next", 1, true), "then the next part waits for its own click")
-M.Click(D.buyAll)
-M.Advance(1)
-check(ns.Buy.state == "confirm", "next part quoted")
-M.Click(D.confirm)
-M.Advance(1)
-check(ns.Buy.state == "done" and BD.queue == nil, "Buy all done")
+check(BD.parts.crate.bought == 1 and M.purchases[#M.purchases][3] == 500, "Buy Crate: one click")
+-- shift-click a row: Blizzard's Buy tab searches it (where buying always works)
+M.shift = true
+M.Script(D.rows[2], "OnMouseUp", "LeftButton")
+M.shift = false
+check(ahf.searched == ns.U.ItemName(765), "shift-click on a row searches it in Blizzard's Buy tab")
 BD:Close()
 check(not D:IsShown(), "dialog closes")
-local function LogHas(text)
-  for _, line in ipairs(ns.db.log) do if line:find(text, 1, true) then return true end end
-  return false
-end
 check(LogHas("other tab TestAHOther1 'Shopping'") and LogHas("our tab HCraftAHTab1"), "AH layout written to the log")
 
 -- slash commands

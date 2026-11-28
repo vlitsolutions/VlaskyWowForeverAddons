@@ -111,8 +111,7 @@ local function List(id, name, count, unit)
 end
 for _, w in ipairs(writs) do
   local p = Between(TIER_WRIT[w.tier][1], TIER_WRIT[w.tier][2])
-  List(w.itemID, ns.Data.WRIT_PREFIX .. w.name, 1, p)
-  List(w.itemID, ns.Data.WRIT_PREFIX .. w.name, 20, math.floor(p * 0.72)) -- a stack: cheaper per writ
+  for k = 0, 2 do List(w.itemID, ns.Data.WRIT_PREFIX .. w.name, 1, p + k * 15) end -- item auctions hold one writ each
   local item = ns.Items:GetID(w.name)
   local ip = Between(TIER_ITEM[w.tier][1], TIER_ITEM[w.tier][2])
   if IsGear(w.name) then List(item, w.name, 1, ip) else List(item, w.name, 5, math.floor(ip / 3)) end
