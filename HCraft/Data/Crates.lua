@@ -5,6 +5,7 @@
 -- Seed data: Method.gg, Conquest Capped and outof.games WoW: Forever guides (Nov 2026).
 -- Favor per crate (player reports): gathered goods 5/10/15/20, crafted goods 10/20/30/40 by tier.
 -- Artisan values are not confirmed yet. Silver paid is half the Favor amount, in silver.
+-- Modules/Crates.lua replaces these with what your own turn-ins paid.
 local _, ns = ...
 
 ns.Data.CRATE_PREFIX = "Waylaid Crate: "
@@ -19,9 +20,10 @@ local crates = {}
 ns.Data.Crates = crates
 
 -- tier (1-4), short name, goods kind, group, required level, { {item, qty}, ... }
+-- A bundle marked unusable is listed but never suggested (players report the crate refuses it).
 local function C(tier, short, kind, group, level, options)
   local opts = {}
-  for i, o in ipairs(options) do opts[i] = { name = o[1], qty = o[2] } end
+  for i, o in ipairs(options) do opts[i] = { name = o[1], qty = o[2], unusable = o.unusable } end
   crates[#crates + 1] = {
     key = short:gsub("[^%w]", ""),
     short = short,
@@ -38,7 +40,7 @@ end
 C(1, "Apprentice Herbs", "gathered", "Herbs", 10, { {"Peacebloom", 20}, {"Silverleaf", 20}, {"Earthroot", 10}, {"Mageroyal", 10}, {"Briarthorn", 10} })
 C(1, "Apprentice Ore", "gathered", "Ore", 10, { {"Copper Ore", 20}, {"Tin Ore", 20} })
 C(1, "Apprentice Ingots", "crafted", "Ingots", 10, { {"Copper Bar", 20}, {"Tin Bar", 20}, {"Bronze Bar", 10} })
-C(1, "Apprentice Textiles", "gathered", "Textiles", 10, { {"Linen Cloth", 40}, {"Light Leather", 20} })
+C(1, "Apprentice Textiles", "gathered", "Textiles", 10, { {"Linen Cloth", 40, unusable = true}, {"Light Leather", 20} })
 C(1, "Apprentice Fabrics", "crafted", "Fabrics", 10, { {"Cured Light Hide", 2}, {"Bolt of Linen Cloth", 20} })
 C(1, "Apprentice Parts", "crafted", "Parts", 10, { {"Handful of Copper Bolts", 16}, {"Copper Tube", 16}, {"Copper Modulator", 4} })
 C(1, "Apprentice Curiosities", "gathered", "Curiosities", 10, { {"Strange Dust", 20}, {"Greater Magic Essence", 4}, {"Small Glimmering Shard", 6}, {"Large Glimmering Shard", 2} })
@@ -73,7 +75,9 @@ C(4, "Artisan Parts", "crafted", "Parts", 35, { {"Thorium Widget", 5}, {"Truesil
 C(4, "Artisan Curiosities", "gathered", "Curiosities", 35, { {"Dream Dust", 20}, {"Greater Nether Essence", 4}, {"Small Brilliant Shard", 6}, {"Large Brilliant Shard", 2} })
 
 for _, crate in ipairs(crates) do
-  crate.favor = ns.Data.CRATE_FAVOR[crate.kind][crate.tier]
-  crate.favorConfirmed = ns.Data.CRATE_FAVOR_CONFIRMED[crate.tier]
+  crate.guideFavor = ns.Data.CRATE_FAVOR[crate.kind][crate.tier]
+  crate.guideConfirmed = ns.Data.CRATE_FAVOR_CONFIRMED[crate.tier]
+  crate.favor = crate.guideFavor
+  crate.favorConfirmed = crate.guideConfirmed
   crate.silver = crate.favor * 50 -- copper
 end

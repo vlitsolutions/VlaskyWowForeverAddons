@@ -14,6 +14,7 @@ ns.Data.Factions = {
     camp = "Three Corners, Redridge Mountains",
     mapID = 1433, x = 9.6, y = 71.0,
     crateNPC = "Marcy Baker",
+    labelQuest = 98247, -- Shipping Label: the one-time 2,000 reputation
     officer = "Tamelyn Aldridge",
     scribe = "Dianne Softstep", -- Uncertified Scribe: Forged Delivery Receipt at Friendly
     mountVendor = "Huey Sunnydale",
@@ -36,6 +37,7 @@ ns.Data.Factions = {
     camp = "West of the Crossroads, The Barrens",
     mapID = 1413, x = 50.0, y = 29.2,
     crateNPC = "Dokimi",
+    labelQuest = 98248,
     officer = "Gishah",
     scribe = "Kurvelk Shadowhoof", -- Uncertified Scribe
     mountVendor = "Okamache",
@@ -65,6 +67,18 @@ ns.Data.FavorRewards = {
   { name = "Advertising License Application", kind = "Toy", rep = "Honored", cost = 1200 },
   { name = "Profession Certification", kind = "Title (300 skill)", rep = "Neutral", cost = 1000 },
   { name = "Forged Delivery Receipt", kind = "Turns an empty crate into 50 rep", rep = "Friendly", cost = 15 },
+  { name = "Forger's Quill", kind = "Rewrites a writ into another of its tier", rep = "Honored", cost = 15 },
+}
+
+-- Supply-camp items HCraft counts in your bags (IDs from Wowhead, Nov 2026).
+--   receipt:   Forged Delivery Receipt. Use it on any empty Waylaid Crate to get a container.
+--   container: Notarized Shipping Container, handed to the crate officer for reputation.
+--   quill:     Forger's Quill. Rewrites a Craftsman's Writ into another random one of its tier.
+--   labels:    Shipping Label, one per side, from your first crate: a one-time quest for
+--              2,000 reputation and 50 Favor.
+ns.Data.SUPPLY = {
+  receipt = 262902, container = 262917, quill = 262896, labels = { 280179, 280180 },
+  receiptFavor = 15, receiptRep = 50, quillFavor = 15, labelRep = 2000, labelFavor = 50,
 }
 
 ns.Data.PROFESSIONS = { "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "Cooking" }

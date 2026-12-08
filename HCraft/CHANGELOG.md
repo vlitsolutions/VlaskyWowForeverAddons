@@ -2,6 +2,24 @@
 
 What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called VlaskyCommerce, and 0.1.6 to 0.1.7 HClerk.
 
+## 0.4.0 - 2026-12-09
+
+### Added
+- 23 more writ customers, from the Wowhead and Icy Veins quest databases and player reports. 144 of the 150 writs now name their customer and zone. Field Repair Bot 74A goes to Mount Hyjal.
+- Waypoints to customers: Alt-click a writ in the window or the AH Craftsman tab to pin its customer on the map. 72 writs come with the customer's coordinates. HCraft remembers where you hand each writ in, and uses the map marker of a writ quest in your log. `/hcraft way` pins the nearest writ in your bags you can deliver.
+- Tips for customers that are hard to find, such as the teleporter up Archmage Xylem's tower in Azshara, and Wicked Leather Bracers at Light's Hope Chapel.
+- The Forged Delivery Receipt in the AH Craftsman tab: 50 reputation for the cheapest empty crate plus 15 Favor, with its reputation per gold next to the writs. Click it to buy that crate.
+- Notarized Shipping Containers in your bags show as reputation waiting at the camp, in the window header, the Writs tab and the minimap tooltip. Receipts, Forger's Quills and a Shipping Label in your bags are counted too, and their tooltips say what they do.
+- A writ you already delivered today shows how a Forger's Quill can turn it into another order.
+- Each crate's Merchant's Favor is learned from your own turn-ins. A doubled payout from the Performance Bonus perk doesn't count. Your first Artisan crate confirms that tier's values.
+
+### Changed
+- Reputation is per character: the amount this character got for its last writ of that tier. A bonus such as the Diplomat perk or the Human racial is added to the guide values of the other tiers and to receipts.
+- Zone names are shown in your client's language.
+
+### Fixed
+- Apprentice Textiles: players report that the crate won't take 40 Linen Cloth. HCraft no longer suggests that bundle as the cheapest or buys it; it's greyed out with a cross.
+
 ## 0.3.1 - 2026-11-28
 
 ### Changed

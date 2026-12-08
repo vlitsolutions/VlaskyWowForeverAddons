@@ -77,7 +77,12 @@ check(byTitle["Stranglethorn Vale"] and #byTitle["Stranglethorn Vale"].writs == 
 check(byTitle["Stranglethorn Vale"].rep == 75, "STV is a 75-rep zone")
 check(byTitle["Stranglethorn Vale"].continent == "Eastern Kingdoms", "STV is in the Eastern Kingdoms")
 check(byTitle["Moonglade"] and byTitle["Moonglade"].rep == 125 and #byTitle["Moonglade"].writs == 5, "Moonglade 125 x5")
-check(byTitle["Winterspring"] and byTitle["Winterspring"].rep == 200 and #byTitle["Winterspring"].writs == 5, "Winterspring 200 x5 (Frostsaber Boots from ForeverCourier's data)")
+check(byTitle["Winterspring"] and byTitle["Winterspring"].rep == 200 and #byTitle["Winterspring"].writs == 6, "Winterspring 200 x6 (Frostsaber Boots, Flask of Chromatic Resistance)")
+check(byTitle["Mount Hyjal"] and byTitle["Mount Hyjal"].continent == "Kalimdor", "Mount Hyjal is a Kalimdor zone (Field Repair Bot 74A)")
+local unknownCustomers = 0
+for _, w in ipairs(ns.Data.Writs) do if not w.npc then unknownCustomers = unknownCustomers + 1 end end
+check(unknownCustomers == 6, "only 6 writs without a known customer (" .. unknownCustomers .. ")")
+check(ns.Writs:Get(264139).npc == "Kaylaena Springwhisper" and ns.Writs:Get(264076).npc == "Mukomonji", "the customers found in Dec 2026 are built in")
 check(byTitle["Alterac Mountains"] and #byTitle["Alterac Mountains"].writs == 6, "Alterac has 6 writs incl. Ogre's Strength")
 -- Kalimdor groups sort before the Eastern Kingdoms
 local firstEK, lastKal
@@ -209,11 +214,11 @@ check(ns.Items:GetID("Potion of Demonslaying") == 9224, "writ items are known by
 check(ns.Items:GetID("Waylaid Crate: Artisan Ingots") == 248712, "crate ID found by reading Forever's item ID range")
 check(InLog("item ID scan:"), "the ID search is logged")
 check(ns.db.itemScan ~= nil, "the ID range is read once per client build")
-M.questLog = { { questID = 94321, mapID = 1434 } } -- the Flask of Chromatic Resistance writ is in the quest log
-M.FireEvent("QUEST_ACCEPTED", 94321)
+M.questLog = { { questID = 94329, mapID = 1434 } } -- the Imperial Plate Chest writ (no known zone) is in the quest log
+M.FireEvent("QUEST_ACCEPTED", 94329)
 M.Advance(2)
-check(ns.Writs:Get(264121).zone == "Stranglethorn Vale", "turn-in zone learned from the quest's map marker")
-check(ns.db.writs[264121].zone == "Stranglethorn Vale", "and saved")
+check(ns.Writs:Get(264129).zone == "Stranglethorn Vale", "turn-in zone learned from the quest's map marker")
+check(ns.db.writs[264129].zone == "Stranglethorn Vale", "and saved")
 M.questLog = {}
 local cvq = ns.UI.CrateView
 local ingots, ore
@@ -922,6 +927,14 @@ M.shift = true
 M.Script(D.rows[2], "OnMouseUp", "LeftButton")
 M.shift = false
 check(ahf.searched == ns.U.ItemName(765), "shift-click on a row searches it in Blizzard's Buy tab")
+-- receipt route: the dialog buys the cheapest empty crate, searched again first
+ns.Pricing:Store(248692, { { unit = 300, qty = 1, single = true } }, "test")
+M.searchResults[248692] = { commodity = false, list = { { 300, 2 } } }
+BD:Open("receipt", ns.Data.SUPPLY)
+M.Advance(10)
+check(BD.parts.crate and BD.parts.crate.itemID == 248692 and not BD.parts.bundle and BD:Quote(BD.parts.crate) == 300,
+  "receipt dialog: the cheapest crate, searched again (" .. tostring(BD.parts.crate and BD.parts.crate.itemID) .. ")")
+check(D.buyA:IsShown() and D.buyA:GetText() == ns.L["Buy Crate: %s"]:format(Money(300)) and not D.buyB:IsShown(), "one button: Buy Crate")
 BD:Close()
 check(not D:IsShown(), "dialog closes")
 check(LogHas("other tab TestAHOther1 'Shopping'") and LogHas("our tab HCraftAHTab1"), "AH layout written to the log")
@@ -957,6 +970,199 @@ check(ct:find("Cheapest to finish", 1, true) and ct:find("Per Favor", 1, true), 
 check(Hover(248700):find("Sealed and ready", 1, true), "sealed crate tooltip says where to hand it in")
 check(Hover(248549):find("Read the label", 1, true), "unread crate tooltip")
 check(not Hover(765):find(ns.title, 1, true), "other items' tooltips untouched")
+
+---------------------------------------------------------------------------
+section("waypoints to customers")
+---------------------------------------------------------------------------
+local Wr = ns.Writs
+local wmb = Wr:Get(264076) -- Wicked Mithril Blade: Mukomonji, Swamp of Sorrows
+local loc = Wr:Location(wmb)
+check(loc and loc.mapID == 1435 and math.abs(loc.x - 0.624) < 1e-9 and math.abs(loc.y - 0.529) < 1e-9 and loc.source == "guide",
+  "built-in spot, on the zone's map")
+check(Wr:SpotText(wmb) == "62.4, 52.9", "the spot as text")
+-- a zone new in Forever: its map ID is found by name among the continent's zones
+M.maps[1950] = { name = "Riverglades", mapType = 3, parent = 1415 }
+local rloc = Wr:Location(Wr:Get(264110)) -- Black Mageweave Vest: Spek, Riverglades
+check(rloc and rloc.mapID == 1950 and ns.db.zoneMaps["Riverglades"] == 1950, "Riverglades' map ID found by its name")
+M.waypoint, M.supertracked = nil, false
+check(Wr:SetWaypoint(wmb) and M.waypoint and M.waypoint.uiMapID == 1435 and M.supertracked, "waypoint set and tracked")
+check(LogHas("waypoint set: Mukomonji, Swamp of Sorrows (62.4, 52.9)"), "where the pin went, in chat")
+Wr:SetWaypoint(Wr:Get(264116))
+check(LogHas("Archmage Xylem's tower"), "a tip about the customer comes with the waypoint")
+-- the quest's map marker when nothing else is known, except where players report it wrong
+M.questLog = { { questID = 94329, mapID = 1434 }, { questID = 94347, mapID = 1423 } }
+local mloc = Wr:Location(Wr:Get(264129))
+check(mloc and mloc.source == "marker" and mloc.mapID == 1434, "the quest's map marker as a last resort")
+check(Wr:Location(Wr:Get(264147)) == nil and Wr:Note(Wr:Get(264147)):find("Light's Hope Chapel", 1, true),
+  "no pin from a marker players report wrong (Wicked Leather Bracers), and a tip instead")
+M.questLog = {}
+M.waypoint = nil
+check(not Wr:SetWaypoint(Wr:Get(264130)) and M.waypoint == nil and LogHas("no map position known yet"), "an unknown customer: no pin, and it says so")
+-- your own turn-in spot (on the zone's map, not a building's) and your reputation bonus
+M.maps[1951] = { name = "Stagalbog Hut", mapType = 5, parent = 1435 }
+M.playerMap = 1951
+M.playerPos = { [1951] = { 0.5, 0.5 }, [1435] = { 0.6244, 0.5291 } }
+M.questTitles[94276] = "Craftsman's Writ: Wicked Mithril Blade"
+M.questID, M.npc, M.zone = 94276, "Mukomonji", "Swamp of Sorrows"
+M.FireEvent("QUEST_COMPLETE")
+M.FireEvent("QUEST_TURNED_IN", 94276, 0, 0)
+M.factions[FID].currentStanding = M.factions[FID].currentStanding + 137 -- 125 + 10% bonus
+M.FireEvent("UPDATE_FACTION")
+M.Advance(1)
+local pos = ns.db.writs[264076].pos
+check(pos and pos.m == 1435 and pos.x == 0.624 and pos.y == 0.529, "the spot you handed it in at is saved, on the zone's map")
+check(Wr:Location(wmb).source == "yours", "and used first")
+check(ns.char.tierRep.E == 137 and ns.char.repBonus == 1.1, "this character's Expert reputation and its +10% bonus learned")
+local r1, o1, s1 = Wr:GetRep(wmb)
+local r2, o2, s2 = Wr:GetRep(Wr:Get(264116))
+check(r1 == 137 and o1 and s1 == "yours", "Expert writs: what you got")
+check(r2 == 220 and not o2 and s2 == "bonus", "Artisan writs: the guide value plus your bonus (" .. tostring(r2) .. ")")
+check(Wr:ReceiptRep() == 55, "a receipt's 50 rep, plus your bonus")
+-- /hcraft way: the writ in your bags whose customer is nearest
+M.AddItem(264100, "Craftsman's Writ: Big Voodoo Mask")
+M.SetBag(0, { [1] = { itemID = 264017, count = 1 }, [2] = { itemID = 264100, count = 1 } })
+M.SetBag(1, {})
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+M.waypoint = nil
+SlashCmdList.HCRAFT("way")
+check(M.waypoint and M.waypoint.uiMapID == 1435, "/hcraft way: the writ for the zone you're in")
+-- Alt-click a writ row; its tooltip says so
+if not ns.UI.MainWindow:IsShown() then ns.UI.MainWindow:Toggle() end
+ns.UI.MainWindow:Select("writs")
+local wtab = ns.UI.Tabs[1]
+wtab.state.search = "Big Voodoo Mask"
+wtab:Refresh()
+M.Advance(0)
+local arf
+for _, rf in ipairs(wtab.table.rowFrames) do
+  if rf.row and rf.row.writ and rf.row.writ.itemID == 264100 then arf = rf end
+end
+for i, col in ipairs(wtab.table.columns) do
+  if col.key == "name" then M.cursorX = arf:GetLeft() + wtab.table.colX[i].x + wtab.table.colX[i].w / 2 end
+end
+M.Script(arf, "OnEnter")
+M.Advance(0.2)
+local rowTip = table.concat(GameTooltip.lines, "\n")
+check(rowTip:find("Alt-click: waypoint to the customer", 1, true) and rowTip:find("62.4, 52.9", 1, true), "row tooltip: the customer's spot and Alt-click")
+M.Script(arf, "OnLeave")
+M.waypoint = nil
+M.alt = true
+M.Click(arf)
+M.alt = false
+check(M.waypoint and M.waypoint.uiMapID == 1435, "Alt-click on a writ sets the waypoint")
+wtab.state.search = nil
+wtab:Refresh()
+-- a copy delivered today: the Forger's Quill can rewrite it
+M.completed[94300] = true
+check(Hover(264100):find("to rewrite this copy into another random", 1, true), "delivered today: the quill tip")
+M.completed[94300] = nil
+
+---------------------------------------------------------------------------
+section("receipts, containers, Shipping Label, Forger's Quill")
+---------------------------------------------------------------------------
+local S = ns.Data.SUPPLY
+M.AddItem(S.receipt, "Forged Delivery Receipt")
+M.AddItem(S.container, "Notarized Shipping Container")
+M.AddItem(S.quill, "Forger's Quill")
+M.AddItem(S.labels[1], "Shipping Label")
+local cid, cprice = ns.Crates:CheapestCrate()
+local low = math.huge
+for _, id in ipairs(ns.Crates:EmptyCrateIDs()) do low = math.min(low, ns.Pricing:Cost(id, 1) or math.huge) end
+check(cid and cprice == low, "the cheapest empty crate on the AH (" .. tostring(cprice) .. ")")
+local rg = ns.UI.AuctionTabs.ReceiptGroup()
+local rrow = rg and rg.rows[1]
+check(rg and rg.title:find("rep per empty crate", 1, true) and rrow.cells.rep:find("+55", 1, true), "the receipt route in the Craftsman tab, with your bonus")
+check(math.abs(rrow.sort.rpg - 55 / (cprice / 10000)) < 1e-9 and not rrow.dim, "its reputation per gold, usable at Friendly")
+M.SetBag(1, {
+  [1] = { itemID = S.container, count = 2 }, [2] = { itemID = S.receipt, count = 3 },
+  [3] = { itemID = S.quill, count = 1 }, [4] = { itemID = S.labels[1], count = 1 },
+})
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+local ss = Wr:Summary()
+check(ss.containers == 2 and ss.containerRep == 110 and ss.receipts == 3 and ss.quills == 1 and ss.label == "carried", "supply items in bags counted")
+ns.UI.MainWindow:UpdateHeader()
+local header = _G.HCraftFrame.infoText:GetText()
+check(header:find("Containers to hand in: 2 (+110 rep)", 1, true) and header:find("Shipping Label in your bags", 1, true), "the header shows rep waiting in your bags")
+GameTooltip:SetOwner(UIParent)
+ns.UI.MinimapButton:FillTooltip(GameTooltip)
+local mmTip = table.concat(GameTooltip.lines, "\n")
+check(mmTip:find("Containers to hand in | 2  (+110 rep)", 1, true) and mmTip:find("Forger's Quill | 1", 1, true), "minimap tooltip: containers and quills")
+check(Hover(S.receipt):find("Use it on any empty Waylaid Crate", 1, true), "receipt tooltip: how it works")
+check(Hover(S.container):find("+55 rep", 1, true), "container tooltip: the rep it gives")
+check(Hover(S.quill):find("Rewrites a Craftsman's Writ", 1, true), "quill tooltip")
+check(Hover(S.labels[1]):find("+2,000 rep", 1, true), "Shipping Label tooltip")
+M.SetBag(1, {})
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+check(Wr:LabelState() == "todo", "Shipping Label not handed in yet on this character")
+M.completed[FACTION.labelQuest] = true
+check(Wr:LabelState() == nil, "and done once its quest is")
+
+---------------------------------------------------------------------------
+section("crate Favor from your turn-ins; bundles the crate refuses")
+---------------------------------------------------------------------------
+M.SetBag(0, { [1] = { itemID = 248700, count = 1 } }) -- a sealed Expert Fabrics crate
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+M.SetBag(0, {}) -- handed in
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.GainFavor(30)
+M.Advance(5)
+check(fabrics.favor == 30 and fabrics.favorSource == "yours" and ns.db.crateFavor[fabrics.key].n == 1, "a crate's Favor learned from its turn-in")
+M.AddItem(299999, "Sealed Waylaid Crate: Artisan Ore")
+local aore, atex
+for _, c in ipairs(ns.Data.Crates) do
+  if c.short == "Artisan Ore" then aore = c end
+  if c.short == "Artisan Textiles" then atex = c end
+end
+check(not aore.favorConfirmed and aore.favor == 20, "Artisan Favor not confirmed yet")
+M.SetBag(0, { [1] = { itemID = 299999, count = 2 } })
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+check(ns.Crates:Status(aore).sealed == 2, "sealed Artisan crates found by name")
+M.SetBag(0, { [1] = { itemID = 299999, count = 1 } })
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.GainFavor(25)
+M.Advance(5)
+check(aore.favor == 25 and aore.favorConfirmed and aore.silver == 1250, "an Artisan turn-in confirms its Favor")
+check(atex.favor == 25 and atex.favorConfirmed and atex.favorSource == "similar", "and the tier's other gathered-goods crates take it")
+check(LogHas("Artisan Ore pays 25"), "and says so")
+M.SetBag(0, {})
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.GainFavor(50)
+M.Advance(5)
+check(aore.favor == 25 and ns.db.crateFavor[aore.key].bonus == 1, "a doubled payout (Performance Bonus) doesn't change it")
+M.SetBag(0, { [1] = { itemID = 299999, count = 1 } })
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+local nBefore = ns.db.crateFavor[aore.key].n
+M.SetBag(0, {})
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.GainFavor(25)
+M.GainFavor(50)
+M.Advance(5)
+check(ns.db.crateFavor[aore.key].n == nBefore, "two Favor gains with one crate: can't tell which paid what, not counted")
+-- Apprentice Textiles: players report the crate refuses 40 Linen Cloth
+local ltex
+for _, c in ipairs(ns.Data.Crates) do if c.short == "Apprentice Textiles" then ltex = c end end
+M.AddItem(2589, "Linen Cloth")
+M.AddItem(2318, "Light Leather")
+M.SetBag(0, { [1] = { itemID = 2589, count = 40 } })
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
+local lst = ns.Crates:Status(ltex)
+check(lst.options[1].have == 40 and lst.state ~= "full" and lst.bestIndex == 2, "40 Linen Cloth isn't a full bundle: the crate refuses it")
+ns.Pricing:Store(2589, { { unit = 1, qty = 100 } }, "test")
+ns.Pricing:Store(2318, { { unit = 50, qty = 100 } }, "test")
+check(ns.Crates:Cost(ltex, lst).cheapestMissingIndex == 2, "the cheapest bundle is never the Linen one")
+check(ns.UI.CrateView.Bundles(ltex, lst):find(ns.U.ICON_CROSS, 1, true), "the refused bundle is crossed out")
+local ltid = ns.Items:GetID(ltex.name)
+check(ltid and Hover(ltid):find("the crate refuses it", 1, true), "crate tooltip: the refused bundle")
+M.SetBag(0, {})
+M.FireEvent("BAG_UPDATE_DELAYED")
+M.Advance(1)
 
 ---------------------------------------------------------------------------
 section("log")

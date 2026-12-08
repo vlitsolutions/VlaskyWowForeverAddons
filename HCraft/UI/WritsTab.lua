@@ -58,12 +58,24 @@ end
 function V.AddDetails(tt, writ)
   local P = ns.Pricing
   local qty = writ.qty or 1
-  local rep, repObserved = ns.Writs:GetRep(writ)
+  local rep, _, repSource = ns.Writs:GetRep(writ)
   local coin, coinObserved, n = ns.Writs:GetCoin(writ.tier)
   W.DoubleLine(tt, L["Rewards"], (L["%s rep  +  %s coin"]):format(rep and U.Color(U.COLOR.green, "+" .. rep) or "?", coin and U.Money(coin) or "?"))
-  tt:AddLine((L["  rep: %s,  coin: %s"]):format(repObserved and L["your average"] or L["guide value"],
+  local repText = L["guide value"]
+  if repSource == "yours" then
+    repText = L["your last writ of this tier"]
+  elseif repSource == "bonus" then
+    repText = L["guide value %+d%% (your bonus)"]:format(math.floor((ns.Writs:RepBonus() - 1) * 100 + 0.5))
+  elseif repSource == "writ" then
+    repText = L["your average"]
+  end
+  tt:AddLine((L["  rep: %s,  coin: %s"]):format(repText,
     coinObserved and (n == 1 and L["your average of %d pouch"] or L["your average of %d pouches"]):format(n) or L["guide estimate"]), 0.6, 0.6, 0.6)
-  W.DoubleLine(tt, L["Deliver to"], ("%s, %s"):format(writ.npc or "?", writ.zone or "?"))
+  local spot = ns.Writs:SpotText(writ)
+  W.DoubleLine(tt, L["Deliver to"], ("%s, %s"):format(writ.npc or "?", ns.Writs:ZoneText(writ.zone) or "?")
+    .. (spot and U.Color(U.COLOR.gray, "  " .. spot) or ""))
+  local note = ns.Writs:Note(writ)
+  if note then tt:AddLine(note, 1, 0.82, 0.4, true) end
 
   local done = ns.Writs:IsDoneToday(writ)
   local carried = ns.Inventory:GetWritCount(writ.itemID)
@@ -80,6 +92,13 @@ function V.AddDetails(tt, writ)
     status = L["not in your bags"]
   end
   W.DoubleLine(tt, L["Today"], status)
+  if done and carried > 0 then
+    local S = ns.Data.SUPPLY
+    local quills = ns.Inventory:BagCount(S.quill)
+    tt:AddLine(L["Use a %s (%s at %s) to rewrite this copy into another random %s order."]:format(
+      U.LocalItemName(S.quill, "Forger's Quill"), U.Favor(S.quillFavor), U.StandingLabel("Honored"), U.TIER_NAME[writ.tier] or "")
+      .. (quills > 0 and L[" You have %d."]:format(quills) or ""), 0.6, 0.8, 1, true)
+  end
 
   local c = P:WritCost(writ)
   tt:AddLine(" ")
@@ -124,6 +143,7 @@ function V.Tooltip(owner, writ)
     V.AddDetails(tt, writ)
     if writ.questID then tt:AddLine(L["Quest ID "] .. writ.questID, 0.5, 0.5, 0.5) end
     tt:AddLine(L["Shift-click: link or search the AH   Ctrl-click: link the item"], 0.5, 0.5, 0.5)
+    tt:AddLine(L["Alt-click: waypoint to the customer"], 0.5, 0.5, 0.5)
   end)
 end
 
@@ -137,8 +157,11 @@ W.OnItemTooltip(function(tt, itemID)
 end)
 
 -- Shift-click: the item under the cursor (or the writ) into chat, or into the open AH's search.
+-- Alt-click: a map pin on the customer.
 function V.Click(_, writ, itemID)
-  if IsShiftKeyDown() then
+  if IsAltKeyDown() then
+    ns.Writs:SetWaypoint(writ)
+  elseif IsShiftKeyDown() then
     W.ShiftClickItem(itemID or writ.itemID)
   elseif IsControlKeyDown() then
     local id = writ.name and ns.Items:GetID(writ.name)
@@ -177,7 +200,7 @@ function V.ZoneOptions()
     if byContinent[c] then
       items[#items + 1] = { text = L[c], isTitle = true }
       items[#items + 1] = { value = "continent:" .. c, text = L["All of %s"]:format(L[c]) }
-      for _, zone in ipairs(byContinent[c]) do items[#items + 1] = { value = zone, text = zone } end
+      for _, zone in ipairs(byContinent[c]) do items[#items + 1] = { value = zone, text = ns.Writs:ZoneText(zone) } end
     end
   end
   return items
@@ -217,7 +240,8 @@ function V.GroupTitle(group, mode)
       if not c.complete then unpriced = true end
     end
   end
-  local parts = { U.Color(U.COLOR.gold, group.title) }
+  local title = (mode == "zone" and group.zone) and ns.Writs:ZoneText(group.zone) or group.title
+  local parts = { U.Color(U.COLOR.gold, title) }
   if mode == "zone" and group.continent then parts[#parts + 1] = U.Color(U.COLOR.gray, L[group.continent]) end
   if group.rep and mode ~= "rep" then parts[#parts + 1] = U.Color(U.COLOR.green, L["%d rep"]:format(group.rep)) end
   parts[#parts + 1] = U.Color(U.COLOR.white, (#group.writs == 1 and L["%d writ"] or L["%d writs"]):format(#group.writs))
@@ -285,7 +309,7 @@ local COLUMNS = {
   { key = "prof", title = L["Profession"], width = 120 },
   { key = "npc", title = L["Customer"], width = 150 },
   { key = "zone", title = L["Zone"], width = 130 },
-  { key = "rep", title = L["Rep"], width = 50, align = "RIGHT", number = true, tooltip = L["Green: your own average from turn-ins. White: guide value."] },
+  { key = "rep", title = L["Rep"], width = 50, align = "RIGHT", number = true, tooltip = L["Green: what this character got for its last writ of that tier. White: guide value, with your reputation bonus once you have one."] },
   { key = "coin", title = L["Coin"], width = 92, align = "RIGHT", money = true, tooltip = L["Average coin pouch money for this tier. Grey: guide estimate."] },
   { key = "have", title = L["Item"], width = 56, align = "CENTER", number = true, tooltip = L["Crafted item in bags (and bank): have / need."] },
   { key = "bags", title = L["Writ"], width = 38, align = "CENTER", number = true, tooltip = L["Copies of this writ in your bags."] },
@@ -341,7 +365,7 @@ local function Row(writ)
       name = V.Name(writ),
       prof = V.Profession(writ),
       npc = writ.npc or U.Color(U.COLOR.dim, "?"),
-      zone = writ.zone or U.Color(U.COLOR.dim, "?"),
+      zone = ns.Writs:ZoneText(writ.zone) or U.Color(U.COLOR.dim, "?"),
       rep = rep, coin = coinCell and "" or coin, have = have,
       bags = carried > 0 and tostring(carried) or "",
       cost = cost,
@@ -372,10 +396,15 @@ function Tab:Refresh()
   end
   self.table:SetGroups(out)
   local s = ns.Writs:Summary()
-  self.summary:SetText((L["Showing %d   |   Today: %s delivered (%s)   |   Ready in bags: %s (%s)"]):format(
+  local text = (L["Showing %d   |   Today: %s delivered (%s)   |   Ready in bags: %s (%s)"]):format(
     #writs,
     U.Color(U.COLOR.green, s.doneToday), U.Color(U.COLOR.green, L["+%d rep"]:format(s.repToday)),
-    U.Color(U.COLOR.yellow, s.ready), U.Color(U.COLOR.yellow, L["+%d rep"]:format(s.readyRep))))
+    U.Color(U.COLOR.yellow, s.ready), U.Color(U.COLOR.yellow, L["+%d rep"]:format(s.readyRep)))
+  if s.containers > 0 then
+    text = text .. "   |   " .. L["Containers: %s (%s)"]:format(U.Color(U.COLOR.green, s.containers),
+      U.Color(U.COLOR.green, L["+%d rep"]:format(s.containerRep)))
+  end
+  self.summary:SetText(text)
 end
 
 ns.UI.RegisterTab(Tab)

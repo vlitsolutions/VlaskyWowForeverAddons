@@ -143,9 +143,24 @@ function Craftsman:Visible()
   return ns.Writs:Filter({ rep = st.rep, zone = st.zone, prof = st.prof, inBags = st.inBags, hideDone = st.hideDone, search = st.search })
 end
 
+-- The receipt row shows unless a filter narrows the list.
+function Craftsman:ShowsReceipt()
+  local st = self.state
+  return not (st.rep or st.zone or st.prof or st.inBags or (st.search and st.search ~= ""))
+end
+
 function Craftsman:RefreshIDs()
   local ids, seen = {}, {}
   local function Add(id) if id and not seen[id] then seen[id] = true; ids[#ids + 1] = id end end
+  if self:ShowsReceipt() then -- the three crates that were cheapest last time
+    local order = {}
+    for _, id in ipairs(ns.Crates:EmptyCrateIDs()) do
+      local price = ns.Pricing:Cost(id, 1)
+      if price then order[#order + 1] = { id = id, cost = price } end
+    end
+    table.sort(order, function(a, b) return a.cost < b.cost end)
+    for i = 1, math.min(3, #order) do Add(order[i].id) end
+  end
   for _, writ in ipairs(self:Visible()) do
     local c = ns.Pricing:WritCost(writ)
     if not c.carried then Add(writ.itemID) end
@@ -193,7 +208,7 @@ local function CraftsmanRow(writ)
     dim = ns.Writs:IsDoneToday(writ), -- delivered today: greyed out until the daily reset
     money = money,
     cells = {
-      status = status, name = V.Name(writ), zone = writ.zone or U.Color(U.COLOR.dim, "?"), rep = rep,
+      status = status, name = V.Name(writ), zone = ns.Writs:ZoneText(writ.zone) or U.Color(U.COLOR.dim, "?"), rep = rep,
       writ = writText, item = itemText, total = totalText,
       rpg = c.repPerGold and ("%.0f"):format(c.repPerGold) or "", age = AgeText(c.oldest),
     },
@@ -207,10 +222,67 @@ local function CraftsmanRow(writ)
     onEnter = function(frame) V.Tooltip(frame, writ) end,
     onLeave = function() GameTooltip:Hide() end,
     onClick = function(frame, _, _, itemID)
-      if IsShiftKeyDown() or IsControlKeyDown() then V.Click(frame, writ, itemID) else AT.BuyDialog:Open("writ", writ) end
+      if IsShiftKeyDown() or IsControlKeyDown() or IsAltKeyDown() then V.Click(frame, writ, itemID) else AT.BuyDialog:Open("writ", writ) end
     end,
   }
 end
+
+-- The Forged Delivery Receipt route, as a row to compare with the writs: a receipt (Favor) on the
+-- cheapest empty crate on the AH gives 50 reputation, with no daily limit.
+local function ReceiptTooltip(owner)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(U.LocalItemName(ns.Data.SUPPLY.receipt, "Forged Delivery Receipt"), 1, 0.82, 0)
+  ns.UI.CrateView.AddReceiptDetails(GameTooltip)
+  GameTooltip:AddLine(L["Click: buy the cheapest crate (prices are searched again first)."], 0.5, 0.5, 0.5)
+  GameTooltip:Show()
+end
+
+local function ReceiptGroup()
+  local info = ns.Reputation:GetFactionInfo()
+  if not info then return nil end
+  local P, S = ns.Pricing, ns.Data.SUPPLY
+  local crateID, price, t = ns.Crates:CheapestCrate()
+  local rep = ns.Writs:ReceiptRep()
+  local friendly = ns.Reputation:MeetsStanding("Friendly")
+  local receiptName = U.LocalItemName(S.receipt, "Forged Delivery Receipt")
+  local money, itemText = {}, U.Color(U.COLOR.dim, L["scan the AH"])
+  if crateID and price then
+    itemText = U.IconText(crateID, 14)
+    money.item, money.total = P:Cell(price, t), P:Cell(price, t)
+  end
+  local rpg = price and price > 0 and rep / (price / 10000) or nil
+  local held = ns.Inventory:BagCount(S.receipt)
+  local row = {
+    icon = U.ItemIcon(S.receipt),
+    dim = not friendly,
+    money = money,
+    cells = {
+      status = held > 0 and U.Color(U.COLOR.green, held) or "",
+      name = U.Color(U.COLOR.white, receiptName) .. U.Color(U.COLOR.gray, " + " .. L["empty crate"]),
+      zone = U.MapName(info.mapID) or info.camp, rep = U.Color(U.COLOR.green, "+" .. rep),
+      writ = U.IconText(S.receipt, 14) .. " " .. U.Favor(S.receiptFavor), item = itemText,
+      total = price and "" or U.Color(U.COLOR.dim, "?"), rpg = rpg and ("%.0f"):format(rpg) or "", age = AgeText(t),
+    },
+    sort = { status = held, name = receiptName, zone = "", rep = rep, writ = 0, item = price or math.huge,
+      total = price or math.huge, rpg = rpg or -1, age = t or 0 },
+    tiebreak = "receipt",
+    items = { writ = S.receipt, item = crateID },
+    onEnter = function(frame) ReceiptTooltip(frame) end,
+    onLeave = function() GameTooltip:Hide() end,
+    onClick = function(_, _, _, itemID)
+      if IsShiftKeyDown() then
+        if itemID or crateID then W.ShiftClickItem(itemID or crateID) end
+      else
+        AT.BuyDialog:Open("receipt", S)
+      end
+    end,
+  }
+  local sep = U.Color(U.COLOR.dim, "  -  ")
+  local title = U.Color(U.COLOR.gold, receiptName) .. sep .. U.Color(U.COLOR.green, L["%d rep per empty crate, no daily limit"]:format(rep))
+  if not friendly then title = title .. sep .. U.Color(U.COLOR.red, L["needs %s"]:format(U.StandingLabel("Friendly"))) end
+  return { key = "receipt", title = title, rows = { row } }
+end
+AT.ReceiptGroup = ReceiptGroup
 
 function Craftsman:Refresh()
   if not self.table then return end
@@ -218,6 +290,7 @@ function Craftsman:Refresh()
   local writs = self:Visible()
   local groups = ns.Writs:Group(writs, st.group or "zone")
   local out, repTotal = {}, 0
+  if self:ShowsReceipt() then out[#out + 1] = ReceiptGroup() end -- the receipt route, above the writs
   for _, g in ipairs(groups) do
     local rows = {}
     for _, writ in ipairs(g.writs) do
@@ -275,7 +348,7 @@ function Waylaid:RefreshIDs()
     local st = ns.Crates:Status(crate)
     if st.unfilled == 0 then Add(ns.Items:GetID(crate.name)) end
     for i, o in ipairs(st.options) do
-      if o.state ~= "full" then Add(o.itemID or ns.Items:GetID(crate.options[i].name)) end
+      if o.state ~= "full" and not o.unusable then Add(o.itemID or ns.Items:GetID(crate.options[i].name)) end
     end
     if #ids >= 120 then break end
   end
@@ -668,7 +741,7 @@ local function QueueRefresh()
     end
   end, "AH refresh")
 end
-for _, msg in ipairs({ "PRICES_UPDATED", "INVENTORY_UPDATED", "WRITS_UPDATED", "ITEM_ID_LEARNED", "AH_QUEUE", "ITEM_NAMES_LOADED" }) do
+for _, msg in ipairs({ "PRICES_UPDATED", "INVENTORY_UPDATED", "WRITS_UPDATED", "CRATES_UPDATED", "ITEM_ID_LEARNED", "AH_QUEUE", "ITEM_NAMES_LOADED" }) do
   ns:Subscribe(msg, QueueRefresh)
 end
 ns:Subscribe("AH_STATUS", function()
@@ -712,6 +785,14 @@ function BD:BuildParts()
         note = L["The crafted item's ID isn't known yet, so it can't be bought here."]
       end
     end
+  elseif self.kind == "receipt" then
+    -- any empty crate takes a receipt: the cheapest one searched just now, else the cheapest known
+    local id = ns.Crates:CheapestCrate(self.openedAt) or ns.Crates:CheapestCrate()
+    if id then
+      parts[#parts + 1] = { key = "crate", itemID = id, qty = 1, name = U.ItemName(id) or "Waylaid Crate" }
+    else
+      note = L["No crate is priced yet: press Full scan first."]
+    end
   else
     local crate = self.obj
     local st = ns.Crates:Status(crate)
@@ -748,6 +829,15 @@ function BD:SearchAll()
   if self.kind == "writ" then
     local c = ns.Pricing:WritCost(self.obj)
     ids = { self.obj.itemID, c.missingQty > 0 and c.itemID or nil }
+  elseif self.kind == "receipt" then
+    -- the crates that were cheapest last time, cheapest first
+    local order = {}
+    for _, id in ipairs(ns.Crates:EmptyCrateIDs()) do
+      local price = ns.Pricing:Cost(id, 1)
+      if price then order[#order + 1] = { id = id, cost = price } end
+    end
+    table.sort(order, function(a, b) return a.cost < b.cost end)
+    for i = 1, math.min(8, #order) do ids[#ids + 1] = order[i].id end
   else
     -- the crate first, then bundles cheapest-first (by the last known prices), so the ones that
     -- decide the price are fresh first even if another item is slow to answer
@@ -756,7 +846,7 @@ function BD:SearchAll()
     ids[1] = ns.Items:GetID(self.obj.name)
     local order = {}
     for i, o in ipairs(st.options) do
-      if o.itemID then order[#order + 1] = { id = o.itemID, cost = cost.options[i].missing or math.huge } end
+      if o.itemID and not o.unusable then order[#order + 1] = { id = o.itemID, cost = cost.options[i].missing or math.huge } end
     end
     table.sort(order, function(a, b) return a.cost < b.cost end)
     for _, o in ipairs(order) do ids[#ids + 1] = o.id end
@@ -870,6 +960,9 @@ function BD:Open(kind, obj)
   if kind == "writ" then
     dlg.icon:SetTexture(U.ItemIcon(obj.itemID))
     dlg.title:SetText(ns.UI.WritView.Name(obj))
+  elseif kind == "receipt" then
+    dlg.icon:SetTexture(U.ItemIcon(obj.receipt))
+    dlg.title:SetText(U.LocalItemName(obj.receipt, "Forged Delivery Receipt") .. U.Color(U.COLOR.gray, " + " .. L["empty crate"]))
   else
     dlg.icon:SetTexture(ns.UI.CrateView.Icon(obj))
     dlg.title:SetText(ns.UI.CrateView.Name(obj))

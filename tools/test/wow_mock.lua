@@ -49,6 +49,7 @@ function securecallfunction(fn, ...) return fn(...) end
 function issecretvalue() return false end
 function IsShiftKeyDown() return M.shift or false end
 function IsControlKeyDown() return false end
+function IsAltKeyDown() return M.alt or false end
 M.cursorX, M.cursorY = 100, 100
 function GetCursorPosition() return M.cursorX, M.cursorY end
 math.atan2 = math.atan2 or math.atan
@@ -626,9 +627,43 @@ function C_QuestLog.GetInfo(i) local q = M.questLog[i]; return q and { questID =
 function C_QuestLog.GetNextWaypoint(questID)
   for _, q in ipairs(M.questLog) do if q.questID == questID then return q.mapID, 0.5, 0.5 end end
 end
+-- maps: [uiMapID] = name (a zone map) or { name, mapType, parent }; where the player stands:
+-- M.playerMap (the most specific map) and M.playerPos[uiMapID] = { x, y } on each map around them
 M.maps = { [1434] = "Stranglethorn Vale" }
+M.playerMap = nil
+M.playerPos = {}
+M.waypoint = nil -- the map pin set with C_Map.SetUserWaypoint: { uiMapID, position = { x, y } }
+M.supertracked = false
+local function MapEntry(id)
+  local m = M.maps[id]
+  if type(m) == "string" then return { name = m, mapType = 3 } end
+  return m
+end
 C_Map = C_Map or {}
-function C_Map.GetMapInfo(id) return M.maps[id] and { name = M.maps[id] } end
+function C_Map.GetMapInfo(id)
+  local m = MapEntry(id)
+  return m and { mapID = id, name = m.name, mapType = m.mapType or 3, parentMapID = m.parent or 0 } or nil
+end
+function C_Map.GetBestMapForUnit(unit) return unit == "player" and M.playerMap or nil end
+function C_Map.GetPlayerMapPosition(id, unit)
+  local pos = unit == "player" and M.playerPos[id]
+  if not pos then return nil end
+  return { GetXY = function() return pos[1], pos[2] end }
+end
+function C_Map.GetMapChildrenInfo(id, mapType)
+  local out = {}
+  for mid in pairs(M.maps) do
+    local m = MapEntry(mid)
+    if m.parent == id and (not mapType or (m.mapType or 3) == mapType) then
+      out[#out + 1] = { mapID = mid, name = m.name, mapType = m.mapType or 3, parentMapID = id }
+    end
+  end
+  return out
+end
+function C_Map.CanSetUserWaypointOnMap(id) return not (M.noPins and M.noPins[id]) end
+function C_Map.SetUserWaypoint(point) M.waypoint = point end
+UiMapPoint = { CreateFromCoordinates = function(id, x, y) return { uiMapID = id, position = { x = x, y = y } } end }
+C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) M.supertracked = on end }
 M.questUncached = {} -- titles the client has to ask the server for
 function C_QuestLog.IsQuestFlaggedCompleted(q) return M.completed[q] or false end
 function C_QuestLog.GetTitleForQuestID(q)
@@ -648,6 +683,11 @@ function C_Reputation.GetFactionDataByID(id) return M.factions[id] end
 function C_Reputation.GetNumFactions() return 0 end
 function C_Reputation.GetFactionDataByIndex() return nil end
 
+-- Merchant's Favor changes as in game: the amount goes up, then CURRENCY_DISPLAY_UPDATE
+function M.GainFavor(amount)
+  M.favor = M.favor + amount
+  M.FireEvent("CURRENCY_DISPLAY_UPDATE", 3402, M.favor, amount)
+end
 C_CurrencyInfo = {}
 function C_CurrencyInfo.GetCurrencyInfo(id)
   if id == 3402 then return { name = "Merchant's Favor", quantity = M.favor, iconFileID = 1 } end

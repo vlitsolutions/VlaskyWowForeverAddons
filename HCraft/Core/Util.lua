@@ -313,6 +313,31 @@ function U.IsSecret(value)
 end
 
 ---------------------------------------------------------------------------
+-- Maps
+---------------------------------------------------------------------------
+-- A map's name in the client's language, or nil.
+function U.MapName(mapID)
+  if not (mapID and C_Map and C_Map.GetMapInfo) then return nil end
+  local info = C_Map.GetMapInfo(mapID)
+  local name = info and info.name
+  if type(name) == "string" and name ~= "" and not U.IsSecret(name) then return name end
+  return nil
+end
+
+-- Put the game's own map pin on a spot (x, y from 0 to 1) and track it. False if the client
+-- refuses (no such map, or a map that takes no pins).
+function U.SetWaypoint(mapID, x, y)
+  if not (mapID and x and y and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then
+    return false
+  end
+  if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(mapID) then return false end
+  local ok = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(mapID, x, y))
+  if not ok then return false end
+  if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+  return true
+end
+
+---------------------------------------------------------------------------
 -- Tables
 ---------------------------------------------------------------------------
 function U.Keys(t)

@@ -8,6 +8,8 @@ HCraft prices every Craftsman's Writ, Waylaid Crate and Merchant's Favor recipe 
 
 - **Best value first:** reputation per gold for every writ and gold per Favor for every crate, sorted with the cheapest on top.
 - **All 150 writs at a glance:** which ones you've delivered today, which are ready in your bags, and what's still left to buy.
+- **Waypoints to customers:** Alt-click a writ to pin its customer on the map, or type `/hcraft way` for the nearest one you can deliver.
+- **Forged Delivery Receipts:** the reputation per gold of a receipt on the cheapest empty crate, next to the writs.
 - **All 30 Waylaid Crates:** the crates you carry, the bundle you can fill right now, and the cheapest way to finish the rest.
 - **All 312 Merchant's Favor recipes, no vendor trip:** what each one makes, its reagents with AH prices, and the standing and Favor it needs. Everything is built in.
 - **Its own AH scan:** one full scan prices everything, and **Refresh shown** re-checks only the rows on screen. You don't need Auctionator or TSM.
@@ -25,19 +27,20 @@ The main window opens from the minimap button (a crate with an **H**) or with `/
 
 ## Languages
 
-HCraft speaks English, Deutsch, Français, Español (EU and AL) and Русский. Item, recipe and faction names come from the game in your language, and everything is matched by ID, so it works on any client language; Korean, Chinese and Portuguese clients get the English interface for now. Customer and zone names are still in English. The translations are new, so please post corrections in the comments.
+HCraft speaks English, Deutsch, Français, Español (EU and AL) and Русский. Item, recipe and faction names come from the game in your language, and everything is matched by ID, so it works on any client language; Korean, Chinese and Portuguese clients get the English interface for now. Zone names come from the game too; customer names are still in English. The translations are new, so please post corrections in the comments.
 
 ## Good to know
 
 - **Prices are snapshots.** Every price shows its age, and listings can sell before you get to them.
 - **Nothing happens on its own.** HCraft buys only when you click a Buy button, one purchase per click, and it never buys recipes.
-- **Artisan crates:** their Favor isn't confirmed yet and is shown in grey.
+- **Artisan crates:** their Favor is shown in grey until your first turn-in confirms it.
 - **Both factions:** HCraft picks the faction from your character.
 
 | Command | What it does |
 |---|---|
 | `/hcraft` | Open or close the window |
 | `/hcraft writs` | Today's writ summary |
+| `/hcraft way` | Map pin on the nearest writ you can deliver |
 | `/hcraft rep` | Your supply-faction standing |
 | `/hcraft prices` | Stored prices and the last full scan |
 | `/hcraft minimap` | Show or hide the minimap button |

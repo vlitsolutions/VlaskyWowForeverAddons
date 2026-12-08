@@ -82,6 +82,13 @@ M.FireEvent("TRADE_SKILL_SHOW")
 M.Advance(3)
 check(ns.Vendor:IsRecipeKnown(253892, "Tailoring", "Silky Boots"), "a recipe learned in the profession window is matched by spell ID")
 
+-- writ zones: the client's name for the map, by its map ID (the built-in names are English)
+M.maps[1434] = Loc("Stranglethorn Vale")
+check(ns.Writs:ZoneText("Stranglethorn Vale") == Loc("Stranglethorn Vale"), "a writ zone in the client's language, by its map ID")
+check(ns.Writs:ZoneText("Riverglades") == "Riverglades", "a zone with no known map ID stays as it is")
+M.maps[1950] = { name = Loc("Riverglades"), mapType = 3, parent = 1415 }
+check(ns.Writs:ZoneMapID("Riverglades") == nil, "other clients don't look zones up by their English name")
+
 ---------------------------------------------------------------------------
 -- every window, tooltip and command, in this language: none may raise an error
 ---------------------------------------------------------------------------
@@ -117,6 +124,17 @@ check(found and found.cells.name:find(Loc("Silky Boots"), 1, true), "recipes sho
 check(rt.summary:GetText():find(Loc("Merchant's Favor"), 1, true), "the recipe summary names the currency the client's way")
 rt.state.search, rt.state.prof = nil, nil
 rt:Refresh()
+local wtab = ns.UI.Tabs[1]
+wtab.state.group, wtab.state.search = "zone", nil
+wtab:Refresh()
+local stvRow, stvHeader
+for _, r in ipairs(wtab.table.flat) do
+  if r.writ and r.writ.zone == "Stranglethorn Vale" then stvRow = r end
+  if r.isHeader and r.title and r.title:find(Loc("Stranglethorn Vale"), 1, true) then stvHeader = r end
+end
+check(stvRow and stvRow.cells.zone == Loc("Stranglethorn Vale") and stvHeader, "the Writs tab shows the zone in the client's language")
+ns.Writs:SetWaypoint(ns.Writs:Get(264017))
+check(M.waypoint and M.waypoint.uiMapID == 1434, "waypoints work on every client")
 
 HCraft_OnAddonCompartmentEnter(nil, UIParent)
 for _, cmd in ipairs({ "help", "writs", "rep", "prices", "minimap", "minimap", "log" }) do SlashCmdList.HCRAFT(cmd) end

@@ -38,11 +38,21 @@ function MB:FillTooltip(tt)
   if s.blocked > 0 then W.DoubleLine(tt, L["Waiting for the daily reset"], tostring(s.blocked)) end
   local sealedText = ("%d / %d / %d"):format(s.sealed.J or 0, s.sealed.E or 0, s.sealed.A or 0)
   W.DoubleLine(tt, L["Sealed writs (J / E / A)"], sealedText)
+  -- other reputation from the camp
+  local S = ns.Data.SUPPLY
+  if s.containers > 0 then W.DoubleLine(tt, L["Containers to hand in"], (L["%d  (+%d rep)"]):format(s.containers, s.containerRep)) end
+  if s.receipts > 0 then W.DoubleLine(tt, U.LocalItemName(S.receipt, "Forged Delivery Receipt"), tostring(s.receipts)) end
+  if s.quills > 0 then W.DoubleLine(tt, U.LocalItemName(S.quill, "Forger's Quill"), tostring(s.quills)) end
+  if s.label == "carried" then
+    tt:AddLine(L["Shipping Label in your bags: hand it in for +%s rep"]:format(U.Commas(S.labelRep)), 1, 0.84, 0.25, true)
+  elseif s.label == "todo" then
+    tt:AddLine(L["Shipping Label: +%s rep, once per character. It comes with your first Waylaid Crate."]:format(U.Commas(S.labelRep)), 0.6, 0.6, 0.6, true)
+  end
   -- Top ready writs with their reputation, grouped by zone
   local readyByZone, zones = {}, {}
   for _, writ in ipairs(ns.Writs:All()) do
     if ns.Inventory:GetWritCount(writ.itemID) > 0 and not ns.Writs:IsDoneToday(writ) then
-      local zone = writ.zone or L["Unknown zone"]
+      local zone = ns.Writs:ZoneText(writ.zone) or L["Unknown zone"]
       if not readyByZone[zone] then readyByZone[zone] = {}; zones[#zones + 1] = zone end
       table.insert(readyByZone[zone], writ)
     end

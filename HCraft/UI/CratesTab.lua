@@ -72,7 +72,11 @@ function V.Bundles(crate, status)
     local o = status.options[i]
     local text = ("%d %s"):format(opt.qty, OptName(opt, o.itemID))
     if o.have > 0 then text = text .. (" (%d)"):format(o.have) end
-    parts[#parts + 1] = U.IconText(o.itemID, 14) .. " " .. U.Color(OPTION_COLOR[o.state], text)
+    if opt.unusable then -- players report the crate refuses it
+      parts[#parts + 1] = U.IconText(o.itemID, 14) .. " " .. U.Color(U.COLOR.dim, text) .. U.ICON_CROSS
+    else
+      parts[#parts + 1] = U.IconText(o.itemID, 14) .. " " .. U.Color(OPTION_COLOR[o.state], text)
+    end
   end
   return table.concat(parts, U.Color(U.COLOR.dim, " | "))
 end
@@ -87,6 +91,11 @@ function V.AddDetails(tt, crate, kind)
   local info = ns.Reputation:GetFactionInfo()
   W.DoubleLine(tt, L["Rewards"], ("%d %s%s  +  %s"):format(crate.favor, ns.Reputation:FavorName(),
     crate.favorConfirmed and "" or U.Color(U.COLOR.gray, L[" (not confirmed)"]), U.Money(crate.silver)))
+  if crate.favorSource == "yours" then
+    tt:AddLine(L["  Favor: what your own turn-ins of this crate paid"], 0.6, 0.6, 0.6)
+  elseif crate.favorSource == "similar" then
+    tt:AddLine(L["  Favor: what your turn-ins of a crate like it paid"], 0.6, 0.6, 0.6)
+  end
   if kind == "sealed" then
     tt:AddLine((L["Sealed and ready: hand it to %s, %s."]):format(info and info.crateNPC or L["the crate officer"],
       info and info.camp or L["your supply camp"]), 0.29, 0.64, 1, true)
@@ -104,7 +113,10 @@ function V.AddDetails(tt, crate, kind)
     local o, c = status.options[i], cost.options[i]
     local left = "  " .. U.IconText(o.itemID, 14) .. " " .. U.Color(OPTION_COLOR[o.state], ("%d %s"):format(opt.qty, OptName(opt, o.itemID)))
     local right
-    if o.state == "full" then
+    if opt.unusable then
+      left = "  " .. U.IconText(o.itemID, 14) .. " " .. U.Color(U.COLOR.dim, ("%d %s"):format(opt.qty, OptName(opt, o.itemID)))
+      right = U.Color(U.COLOR.red, L["the crate refuses it"])
+    elseif o.state == "full" then
       right = U.Color(U.COLOR.green, (L["%d/%d  ready"]):format(math.min(o.have, o.need), o.need))
     else
       local missingQty = o.need - o.have
@@ -117,6 +129,12 @@ function V.AddDetails(tt, crate, kind)
       right = ("%d/%d  %s"):format(o.have, o.need, price)
     end
     tt:AddDoubleLine(left, right, 1, 1, 1, 1, 1, 1)
+  end
+  for _, opt in ipairs(crate.options) do
+    if opt.unusable then
+      tt:AddLine(L["Players report that this crate won't take that bundle, so HCraft never suggests it."], 1, 0.5, 0.5, true)
+      break
+    end
   end
   local carried = status.unfilled > 0
   if status.state == "full" then
@@ -134,6 +152,27 @@ function V.AddDetails(tt, crate, kind)
   end
   if not carried and cost.cratePrice then W.DoubleLine(tt, L["Crate on the AH"], P:Format(cost.cratePrice, P:Get(cost.crateID).t)) end
   if info then tt:AddLine((L["Sealed crates go to %s, %s."]):format(info.crateNPC, info.camp), 0.6, 0.6, 0.6, true) end
+  local S = ns.Data.SUPPLY
+  tt:AddLine(L["Or put a %s on it (%s at %s): +%d rep instead of Favor."]:format(U.LocalItemName(S.receipt, "Forged Delivery Receipt"),
+    U.Favor(S.receiptFavor), U.StandingLabel("Friendly"), ns.Writs:ReceiptRep()), 0.6, 0.8, 1, true)
+end
+
+-- The Forged Delivery Receipt: how it works and what its reputation costs now. Shared by the
+-- receipt's own tooltip and the Craftsman tab's receipt row.
+function V.AddReceiptDetails(tt)
+  local S, info = ns.Data.SUPPLY, ns.Reputation:GetFactionInfo()
+  local rep = ns.Writs:ReceiptRep()
+  tt:AddLine(L["Sold by %s at your camp for %s (%s). Use it on any empty Waylaid Crate and hand the container to %s: +%d rep, no daily limit."]:format(
+    info and info.scribe or "?", U.Favor(S.receiptFavor), U.StandingLabel("Friendly"), info and info.crateNPC or "?", rep), 1, 1, 1, true)
+  local crateID, price, t = ns.Crates:CheapestCrate()
+  if price then
+    W.DoubleLine(tt, L["Cheapest crate on the AH"], U.IconText(crateID, 14) .. " " .. ns.Pricing:Format(price, t))
+    if price > 0 then W.DoubleLine(tt, L["Rep per gold"], ("%.1f"):format(rep / (price / 10000))) end
+  else
+    tt:AddLine(L["Auction house: no prices yet. Open the AH and press Full scan."], 0.6, 0.6, 0.6, true)
+  end
+  local held, ready = ns.Inventory:BagCount(S.receipt), ns.Inventory:BagCount(S.container)
+  if held > 0 or ready > 0 then W.DoubleLine(tt, L["In bags"], L["%d receipts, %d containers"]:format(held, ready)) end
 end
 
 function V.Tooltip(owner, crate)
@@ -168,6 +207,27 @@ W.OnItemTooltip(function(tt, itemID)
   tt:AddLine(" ")
   tt:AddLine(ns.title .. U.Color(U.COLOR.gray, L["  %s crate, level %d"]:format(L[ns.Data.CRATE_TIERS[crate.tier] or ""], crate.level)), 1, 0.82, 0)
   V.AddDetails(tt, crate, kind)
+end)
+
+-- Supply-camp items' own tooltips: receipts, containers, quills and Shipping Labels.
+W.OnItemTooltip(function(tt, itemID)
+  local S = ns.Data.SUPPLY
+  if itemID ~= S.receipt and itemID ~= S.container and itemID ~= S.quill and itemID ~= S.labels[1] and itemID ~= S.labels[2] then
+    return
+  end
+  local info = ns.Reputation and ns.Reputation:GetFactionInfo()
+  local npc, camp = info and info.crateNPC or L["the crate officer"], info and info.camp or L["your supply camp"]
+  tt:AddLine(" ")
+  tt:AddLine(ns.title, 1, 0.82, 0)
+  if itemID == S.receipt then
+    V.AddReceiptDetails(tt)
+  elseif itemID == S.container then
+    tt:AddLine(L["Hand it to %s, %s: +%d rep."]:format(npc, camp, ns.Writs:ReceiptRep()), 0.8, 0.8, 0.8, true)
+  elseif itemID == S.quill then
+    tt:AddLine(L["Rewrites a Craftsman's Writ into another random order of the same tier. A writ you delivered today stays delivered until the reset."], 0.8, 0.8, 0.8, true)
+  else
+    tt:AddLine(L["Hand it to %s, %s: +%s rep and %s, once per character."]:format(npc, camp, U.Commas(S.labelRep), U.Favor(S.labelFavor)), 0.8, 0.8, 0.8, true)
+  end
 end)
 
 function V.TierOptions()

@@ -4,7 +4,8 @@
 -- must not be soulbound.
 --
 -- Seed data: Wowhead "Craftsman's Writs Overview" guide (WoW: Forever) plus the Conquest Capped
--- writ guide for customers Wowhead doesn't list (Nov 2026). Customer, zone, quest ID, reputation
+-- writ guide for customers Wowhead doesn't list (Nov 2026). 23 more customers from the Wowhead and
+-- Icy Veins quest databases and player comments (Dec 2026). Customer, zone, quest ID, reputation
 -- and coin are re-learned from your own turn-ins and override this table.
 local _, ns = ...
 
@@ -32,7 +33,7 @@ ns.Data.ZONE_CONTINENT = {
   ["Riverglades"] = "Eastern Kingdoms", ["Deadwind Pass"] = "Eastern Kingdoms",
   ["Blasted Lands"] = "Eastern Kingdoms", ["Eastern Plaguelands"] = "Eastern Kingdoms",
   ["Western Plaguelands"] = "Eastern Kingdoms", ["Burning Steppes"] = "Eastern Kingdoms",
-  ["Redridge Mountains"] = "Eastern Kingdoms",
+  ["Redridge Mountains"] = "Eastern Kingdoms", ["Mount Hyjal"] = "Kalimdor",
 }
 
 local writs = {}
@@ -114,11 +115,11 @@ W(264072, "E", "Blacksmithing", 220, "Blue Glittering Axe", "Scout Raroul", "Fer
 W(264073, "E", "Blacksmithing", 180, "Moonsteel Broadsword", "Meliri", "Moonglade")
 W(264074, "E", "Blacksmithing", 190, "Golden Scale Coif", "Spek", "Riverglades")
 W(264075, "E", "Blacksmithing", 175, "Solid Sharpening Stone", "Master Smith Burninate", "Searing Gorge")
-W(264076, "E", "Blacksmithing", nil, "Wicked Mithril Blade", nil, "Swamp of Sorrows") -- zone from ForeverCourier's data
+W(264076, "E", "Blacksmithing", nil, "Wicked Mithril Blade", "Mukomonji", "Swamp of Sorrows")
 W(264077, "E", "Blacksmithing", 180, "Truesilver Rod", "Spigot Operator Luglunket", "Tanaris")
 W(264078, "E", "Blacksmithing", nil, "Golden Scale Gauntlets", "Gilveradin Sunchaser", "The Hinterlands")
 W(264079, "E", "Blacksmithing", 210, "Heavy Mithril Axe", "Torwa Pathfinder", "Un'Goro Crater")
-W(264080, "E", "Engineering", nil, "Mechanical Dragonling", nil, "Badlands")
+W(264080, "E", "Engineering", nil, "Mechanical Dragonling", "Garyanne Fleezlebop", "Badlands")
 W(264081, "E", "Engineering", 185, "Advanced Target Dummy", "Bibbly F'utzbuckle", "Desolace")
 W(264082, "E", "Engineering", 205, "Craftsman's Monocle", "The Ravenous", "Dustwallow Marsh")
 W(264083, "E", "Engineering", 215, "Goblin Land Mine", "Jessir Moonbow", "Felwood")
@@ -129,7 +130,7 @@ W(264087, "E", "Engineering", 225, "Fire Goggles", "Durganon", "Searing Gorge")
 W(264088, "E", "Engineering", 215, "Mithril Frag Bomb", "Bullets Bigblast", "Swamp of Sorrows")
 W(264089, "E", "Engineering", 175, "Gyromatic Micro-Adjuster", "Jhordy Lapforge", "Tanaris")
 W(264090, "E", "Engineering", 200, "Mechanical Repair Kit", "Rhapsody Shindigger", "The Hinterlands")
-W(264091, "E", "Engineering", nil, "Dark Iron Bomb", nil, "Un'Goro Crater") -- zone from ForeverCourier's data
+W(264091, "E", "Engineering", nil, "Dark Iron Bomb", "Gibbert", "Un'Goro Crater")
 W(264092, "E", "Leatherworking", 195, "Comfortable Leather Hat", "Garek", "Badlands")
 W(264093, "E", "Leatherworking", 180, "Guardian Cloak", "Azore Aldamort", "Desolace")
 W(264094, "E", "Leatherworking", 180, "Dusky Bracers", "The Ravenous", "Dustwallow Marsh")
@@ -158,49 +159,109 @@ W(264115, "E", "Tailoring", 180, "Earthen Silk Belt", "Petra Grossen", "Un'Goro 
 -- Artisan (200 reputation)
 W(264116, "A", "Alchemy", 265, "Potion of Demonslaying", "Archmage Xylem", "Azshara")
 W(264117, "A", "Alchemy", 245, "Dreamless Sleep Potion", "Kum'isha the Collector", "Blasted Lands")
-W(264118, "A", "Alchemy", nil, "Greater Fire Protection Potion", nil, "Burning Steppes") -- zone from ForeverCourier's data
+W(264118, "A", "Alchemy", nil, "Greater Fire Protection Potion", "Gorzeeki Wildeyes", "Burning Steppes")
 W(264119, "A", "Alchemy", 265, "Draught of Detect Demon", "Hastings", "Deadwind Pass")
 W(264120, "A", "Alchemy", 255, "Gift of Arthas", "Adon", "Eastern Plaguelands")
-W(264121, "A", "Alchemy", nil, "Flask of Chromatic Resistance", nil, nil)
-W(264122, "A", "Alchemy", nil, "Limited Invulnerability Potion", nil, "Silithus") -- zone from ForeverCourier's data
-W(264123, "A", "Alchemy", nil, "Major Rejuvenation Potion", nil, "Western Plaguelands") -- zone from ForeverCourier's data
+W(264121, "A", "Alchemy", nil, "Flask of Chromatic Resistance", "Earthcaller Franzahl", "Winterspring")
+W(264122, "A", "Alchemy", nil, "Limited Invulnerability Potion", "Jarund Stoutstrider", "Silithus")
+W(264123, "A", "Alchemy", nil, "Major Rejuvenation Potion", "Kirala Fairgrass", "Western Plaguelands")
 W(264124, "A", "Alchemy", nil, "Distilled Firewater", "Bor'dorc", "Winterspring")
-W(264125, "A", "Blacksmithing", nil, "Radiant Circlet", nil, "Azshara")
+W(264125, "A", "Blacksmithing", nil, "Radiant Circlet", "Rayan Dawnrisen", "Azshara")
 W(264126, "A", "Blacksmithing", 255, "Radiant Belt", "Kum'isha the Collector", "Blasted Lands")
-W(264127, "A", "Blacksmithing", nil, "Orcish War Leggings", nil, "Burning Steppes") -- zone from ForeverCourier's data
+W(264127, "A", "Blacksmithing", nil, "Orcish War Leggings", "Ugkragg", "Burning Steppes")
 W(264128, "A", "Blacksmithing", nil, "Mithril Spurs", "Calliard", "Deadwind Pass")
 W(264129, "A", "Blacksmithing", nil, "Imperial Plate Chest", nil, nil)
 W(264130, "A", "Blacksmithing", nil, "Darkrune Gauntlets", nil, nil)
 W(264131, "A", "Blacksmithing", nil, "Huge Thorium Battleaxe", nil, nil)
-W(264132, "A", "Blacksmithing", nil, "Arcanite Skeleton Key", nil, nil)
+W(264132, "A", "Blacksmithing", nil, "Arcanite Skeleton Key", "Suspicious Adventurer", "Western Plaguelands")
 W(264133, "A", "Blacksmithing", nil, "Ebon Shiv", "Xizzer Fizzbolt", "Winterspring")
 W(264134, "A", "Engineering", nil, "Masterwork Target Dummy", "Rayan Dawnrisen", "Azshara")
-W(264135, "A", "Engineering", nil, "Green Lens", nil, "Blasted Lands") -- zone from ForeverCourier's data
-W(264136, "A", "Engineering", nil, "Lifelike Mechanical Toad", nil, nil)
+W(264135, "A", "Engineering", nil, "Green Lens", "Kum'isha the Collector", "Blasted Lands")
+W(264136, "A", "Engineering", nil, "Lifelike Mechanical Toad", "Ugkragg", "Burning Steppes")
 W(264137, "A", "Engineering", nil, "Gnomish Alarm-O-Bot", "Hastings", "Deadwind Pass")
-W(264138, "A", "Engineering", nil, "Goblin Jumper Cables XL", nil, nil)
-W(264139, "A", "Engineering", nil, "Field Repair Bot 74A", nil, nil)
+W(264138, "A", "Engineering", nil, "Goblin Jumper Cables XL", "Caretaker Alen", "Eastern Plaguelands")
+W(264139, "A", "Engineering", nil, "Field Repair Bot 74A", "Kaylaena Springwhisper", "Mount Hyjal")
 W(264140, "A", "Engineering", 270, "Truesilver Transformer", "Khur Hornstriker", "Silithus")
-W(264141, "A", "Engineering", nil, "Sniper Scope", nil, "Western Plaguelands")
+W(264141, "A", "Engineering", nil, "Sniper Scope", "Suspicious Adventurer", "Western Plaguelands")
 W(264142, "A", "Engineering", nil, "Tranquil Mechanical Yeti", nil, nil)
-W(264143, "A", "Leatherworking", nil, "Wicked Leather Pants", nil, nil)
-W(264144, "A", "Leatherworking", nil, "Gordok Ogre Suit", nil, nil) -- Tailoring can make it too
-W(264145, "A", "Leatherworking", nil, "Volcanic Breastplate", nil, nil)
+W(264143, "A", "Leatherworking", nil, "Wicked Leather Pants", "Ziv'al", "Azshara")
+W(264144, "A", "Leatherworking", nil, "Gordok Ogre Suit", "Kum'isha the Collector", "Blasted Lands") -- Tailoring can make it too
+W(264145, "A", "Leatherworking", nil, "Volcanic Breastplate", "Scorched Dwarf", "Burning Steppes")
 W(264146, "A", "Leatherworking", 285, "Runic Leather Headband", "Hastings", "Deadwind Pass")
 W(264147, "A", "Leatherworking", 260, "Wicked Leather Bracers", "Quartermaster Miranda Breechlock", "Eastern Plaguelands")
 W(264148, "A", "Leatherworking", nil, "Chimeric Vest", "Earthcaller Franzahl", "Winterspring")
-W(264149, "A", "Leatherworking", nil, "Heavy Scorpid Helm", nil, nil)
+W(264149, "A", "Leatherworking", nil, "Heavy Scorpid Helm", "Zannok Hidepiercer", "Silithus")
 W(264150, "A", "Leatherworking", 270, "Runic Leather Bracers", "Fallen Adventurer", "Western Plaguelands")
 W(264151, "A", "Leatherworking", nil, "Frostsaber Boots", nil, "Winterspring") -- zone from ForeverCourier's data
-W(264152, "A", "Tailoring", nil, "Wizardweave Turban", nil, nil)
+W(264152, "A", "Tailoring", nil, "Wizardweave Turban", "Joy Ar'nareth", "Azshara")
 W(264153, "A", "Tailoring", 230, "Runecloth Bag", "Kum'isha the Collector", "Blasted Lands")
 W(264154, "A", "Tailoring", 250, "Runecloth Boots", "Gorzeeki Wildeyes", "Burning Steppes")
 W(264155, "A", "Tailoring", 155, "Tuxedo Jacket", "Hastings", "Deadwind Pass")
-W(264156, "A", "Tailoring", nil, "Felcloth Boots", nil, "Eastern Plaguelands")
+W(264156, "A", "Tailoring", nil, "Felcloth Boots", "Egan", "Eastern Plaguelands")
 W(264157, "A", "Tailoring", nil, "Cenarion Herb Bag", nil, nil)
 W(264158, "A", "Tailoring", 215, "Shadoweave Mask", "Hermit Ortell", "Silithus")
-W(264159, "A", "Tailoring", nil, "Ghostweave Vest", nil, nil)
-W(264160, "A", "Tailoring", nil, "Soul Pouch", nil, "Winterspring")
+W(264159, "A", "Tailoring", nil, "Ghostweave Vest", "An Old Tombstone", "Western Plaguelands")
+W(264160, "A", "Tailoring", nil, "Soul Pouch", "Zelizax", "Winterspring")
+
+-- Map IDs of the writ zones (the classic uiMapIDs Forever uses), for waypoints and for the zone's
+-- name in the client's language. Riverglades and Mount Hyjal are new in Forever: their IDs are
+-- found by name or learned from your turn-ins and quest markers.
+ns.Data.ZONE_MAP = {
+  ["The Barrens"] = 1413, ["Darkshore"] = 1439, ["Ashenvale"] = 1440, ["Thousand Needles"] = 1441,
+  ["Stonetalon Mountains"] = 1442, ["Desolace"] = 1443, ["Feralas"] = 1444, ["Dustwallow Marsh"] = 1445,
+  ["Tanaris"] = 1446, ["Azshara"] = 1447, ["Felwood"] = 1448, ["Un'Goro Crater"] = 1449,
+  ["Moonglade"] = 1450, ["Silithus"] = 1451, ["Winterspring"] = 1452,
+  ["Alterac Mountains"] = 1416, ["Arathi Highlands"] = 1417, ["Badlands"] = 1418, ["Blasted Lands"] = 1419,
+  ["Western Plaguelands"] = 1422, ["Eastern Plaguelands"] = 1423, ["Hillsbrad Foothills"] = 1424,
+  ["The Hinterlands"] = 1425, ["Searing Gorge"] = 1427, ["Burning Steppes"] = 1428, ["Deadwind Pass"] = 1430,
+  ["Duskwood"] = 1431, ["Redridge Mountains"] = 1433, ["Stranglethorn Vale"] = 1434,
+  ["Swamp of Sorrows"] = 1435, ["Wetlands"] = 1437,
+}
+
+-- Where the customer stands, in zone coordinates (0-100), by writ item ID: Debrek's list of
+-- hand-in NPCs and other player comments on Wowhead's writ guide, and the Icy Veins quest
+-- database (Dec 2026). The spot you turned a writ in at yourself replaces these.
+ns.Data.WRIT_SPOTS = {
+  -- Kalimdor
+  [264116] = { 29.5, 40.5 }, [264125] = { 30.0, 40.2 }, [264134] = { 30.0, 40.2 }, [264152] = { 30.0, 40.2 }, -- Azshara, Xylem's tower
+  [264069] = { 62.3, 39.0 }, [264081] = { 62.3, 39.0 }, [264105] = { 62.0, 39.4 }, [264093] = { 38.9, 27.2 }, -- Desolace
+  [264082] = { 54.0, 56.5 }, [264094] = { 54.0, 56.5 }, [264106] = { 46.0, 57.0 }, [264070] = { 40.8, 28.0 }, -- Dustwallow Marsh
+  [264083] = { 51.3, 82.1 }, [264095] = { 50.9, 81.7 }, [264108] = { 41.4, 44.8 }, -- Felwood
+  [264060] = { 72.4, 52.5 }, [264072] = { 72.4, 52.5 }, [264084] = { 72.4, 52.5 }, [264096] = { 72.4, 52.5 }, -- Feralas
+  [264158] = { 67.0, 69.6 }, -- Silithus
+  [264077] = { 52.4, 28.4 }, [264089] = { 52.3, 26.9 }, [264113] = { 51.0, 27.4 }, [264065] = { 50.9, 27.0 }, -- Tanaris
+  [264079] = { 71.6, 76.0 }, [264103] = { 43.2, 7.8 }, [264115] = { 43.2, 7.3 }, [264091] = { 44.0, 7.2 }, -- Un'Goro Crater
+  [264148] = { 54.0, 90.4 }, [264121] = { 54.0, 90.4 }, [264160] = { 57.6, 88.0 }, -- Winterspring
+  [264139] = { 60.3, 62.0 }, -- Mount Hyjal
+  -- Eastern Kingdoms
+  [264068] = { 44.4, 11.4 }, [264092] = { 61.9, 54.3 }, [264104] = { 42.4, 52.9 }, -- Badlands
+  [264117] = { 51.9, 35.8 }, [264126] = { 51.9, 35.8 }, [264135] = { 51.9, 35.8 }, [264144] = { 51.9, 35.8 },
+  [264153] = { 51.9, 35.8 }, -- Blasted Lands
+  [264154] = { 12.6, 31.4 }, [264118] = { 12.6, 31.4 }, [264127] = { 38.3, 35.6 }, [264136] = { 38.3, 35.6 },
+  [264145] = { 85.0, 26.0 }, -- Burning Steppes
+  [264128] = { 48.0, 68.2 }, [264119] = { 47.0, 75.3 }, [264137] = { 47.0, 75.3 }, [264146] = { 47.0, 75.3 },
+  [264155] = { 47.0, 75.3 }, -- Deadwind Pass
+  [264120] = { 50.9, 11.5 }, [264156] = { 11.4, 26.6 }, -- Eastern Plaguelands
+  [264062] = { 76.9, 54.1 }, [264074] = { 76.9, 54.1 }, [264086] = { 76.9, 54.1 }, [264098] = { 76.9, 54.1 },
+  [264110] = { 76.9, 54.1 }, -- Riverglades, Spek at Powderfuse Port
+  [264099] = { 38.4, 27.7 }, [264075] = { 38.8, 28.5 }, [264111] = { 37.7, 26.6 }, -- Searing Gorge
+  [264017] = { 30.2, 48.9 }, -- Stranglethorn Vale, Gurubashi Arena
+  [264088] = { 70.1, 41.7 }, [264112] = { 70.1, 41.7 }, [264100] = { 62.4, 52.9 }, [264064] = { 62.4, 52.9 },
+  [264076] = { 62.4, 52.9 }, -- Swamp of Sorrows
+  [264090] = { 26.9, 48.5 }, [264066] = { 80.1, 55.4 }, [264102] = { 80.1, 55.4 }, -- The Hinterlands
+  [264123] = { 59.5, 53.2 }, [264141] = { 65.7, 76.1 }, [264132] = { 65.7, 76.1 }, -- Western Plaguelands
+}
+
+-- A note shown with the customer (texts in Modules/Writs.lua).
+ns.Data.WRIT_NOTES = {
+  [264116] = "tower", [264125] = "tower", [264134] = "tower", [264152] = "tower",
+  [264147] = "lightshope",
+  [264159] = "tombstone",
+  [264141] = "andorhal",
+  [264144] = "reported", [264149] = "reported",
+}
+-- Writs whose quest map marker players report as wrong: no waypoint from it.
+ns.Data.WRIT_BAD_MARKER = { [264147] = true }
 
 -- Writ quests are numbered like the writ items: quest ID = item ID - 169800. Checked against
 -- Wowhead (Herbalist's Gloves 264040 -> 94240, Runic Leather Headband 264146 -> 94346) and in

@@ -36,7 +36,7 @@ The window opens 1060 wide, enough for every Writs column (drag the corner to re
 
 ### Craftsman's Writs
 
-All 150 writs: 45 Journeyman (75 rep), 60 Expert (125 rep) and 45 Artisan (200 rep).
+All 150 writs: 45 Journeyman (75 rep), 60 Expert (125 rep) and 45 Artisan (200 rep). 144 of them name their customer and zone, and 72 come with the customer's map coordinates, from player reports and the Wowhead and Icy Veins quest databases. Still unknown: the customers of Imperial Plate Chest, Darkrune Gauntlets, Huge Thorium Battleaxe, Tranquil Mechanical Yeti and Cenarion Herb Bag, and the Frostsaber Boots customer in Winterspring. Your own turn-ins fill them in.
 
 **Grouping and filters:**
 - **Group** by zone (Kalimdor first, then the Eastern Kingdoms), reputation tier, profession, or none. Each group header shows the rep, how many writs you delivered today and how many are ready, and a **to do** total: the reputation from the writs not delivered yet and what finishing them costs on the AH.
@@ -66,6 +66,17 @@ Status icons: ✓ means delivered today, `!` means ready in your bags, and the h
 
 **Shift-click** works like shift-clicking an item in your bags: the item under the cursor (or the writ) goes into the chat line you're typing, or, with the auction house open, into its search: Blizzard's Buy tab opens and searches that name. Ctrl-click links the crafted item.
 
+**Alt-click** a writ (here or in the AH Craftsman tab) to put the game's map pin on its customer and track it. The spot comes from, best first:
+- where you handed that writ in yourself;
+- the built-in coordinates;
+- the marker the game puts on the map for a writ quest in your log. A few markers are reported wrong (Wicked Leather Bracers), so those writs don't use theirs.
+
+Some customers come with a tip in the tooltip and in chat, such as the teleporter up Archmage Xylem's tower in Azshara. `/hcraft way` pins the nearest writ in your bags you can deliver.
+
+**Reputation** is per character. It shows green once this character has turned in a writ of that tier: the amount it got, with any bonus. A bonus seen on one tier (the Diplomat perk, the Human racial) is added to the guide values of the others.
+
+A writ in your bags that you already delivered today can be turned into another order of its tier with a **Forger's Quill** (15 Favor at Honored); its tooltip says so. The summary line also counts Notarized Shipping Containers waiting in your bags.
+
 Hovering an **item cell** (the crafted item, a writ or crate price, a bundle, what a recipe makes, a reagent) shows that item's own game tooltip. Hovering anywhere else in the row shows the addon's summary.
 
 **Money columns line up** the way Blizzard's auction house shows prices: silver and copper are always shown, zeros too, each in its own slot, and gold sits to their left when there is any. So "1g 20s 0c", "45s 10c" and "3s 0c" sit unit under unit. Digits use the game's number font, as Blizzard's prices do, and so do the reputation, Favor, skill and count columns. Grey = old prices, red = older than a day, `*` = fewer listed than you need, `+` = part of it isn't priced.
@@ -86,6 +97,12 @@ All 30 crate types, grouped by tier, with filters for tier, goods, "Only crates 
 - **blue ✓ + count**: sealed crates in your bags, ready for Marcy Baker or Dokimi.
 
 Partly filled crates count the progress already inside them.
+
+**Favor per crate** comes from the guides until you hand a crate in. After that, HCraft uses what your own turn-ins paid: the lowest of the last five, so a doubled payout from the Performance Bonus perk doesn't count. Crates of the same tier and goods you haven't handed in yet take that value too. This is how the Artisan values get confirmed: they're grey until then.
+
+**Apprentice Textiles:** players report that the crate won't take 40 Linen Cloth. That bundle is greyed out with a cross and never suggested; use Light Leather.
+
+Each crate's tooltip also reminds you that a **Forged Delivery Receipt** turns it into reputation instead of Favor.
 
 ### Recipes
 
@@ -124,6 +141,8 @@ When the AH opens, two tabs appear in a column on the **right side** of the AH w
 
 Writs delivered today are greyed out.
 
+At the top (when no filter narrows the list), the **Forged Delivery Receipt** row prices the other way to buy reputation: a receipt (15 Favor at Friendly, from the Uncertified Scribe at your camp) on the cheapest empty Waylaid Crate on the AH gives 50 reputation (with your bonus), with no daily limit. It shows that crate's price and the reputation per gold, so you can compare it with the writs. It's greyed out until you're Friendly.
+
 **Waylaid**, per crate:
 - Favor (with its icon) and coin;
 - the crate (if you don't carry one);
@@ -134,7 +153,8 @@ Writs delivered today are greyed out.
 
 **Buying:** click a row in either tab to open the buy dialog. It searches every part again first ("Prices searched just now"), then shows two buttons with their prices on them:
 - **Buy Writ** and **Buy Item** (Craftsman);
-- **Buy Crate** and **Buy Bundle**, the cheapest bundle to finish the crate (Waylaid).
+- **Buy Crate** and **Buy Bundle**, the cheapest bundle to finish the crate (Waylaid);
+- **Buy Crate** for the receipt row: the cheapest empty crate, from the eight cheapest searched again.
 
 A click buys at the price on the button straight away. WoW allows one AH purchase per click. The dialog never buys recipes.
 - **Writs, gear and crates** are sold one per auction. The AH shows identical auctions as one row ("x7"), but each one is still bought separately: a click buys one, at that row's price. If you need more than one, the button says how many are left.
@@ -160,11 +180,19 @@ If WoW ever blocks a purchase ("Interface action failed because of an AddOn"), t
 
 Hovering a **Craftsman's Writ** anywhere (bags, the AH, chat links) adds:
 - rewards: reputation and average coin (your own average once you've turned some in);
-- the customer and zone, and whether it's delivered today, ready, or still needs the item;
+- the customer, zone and map coordinates, a tip where there is one, and whether it's delivered today, ready, or still needs the item;
 - the **cost to finish** from the last AH scan, with how long ago it was ("AH 3h ago"), then each part: the writ (if you don't carry it) and the missing crafted items with the price each. The recipe is shown as "known" or its AH price, marked "not counted";
 - reputation per gold.
 
 Hovering a **Waylaid Crate** adds its Favor and coin, then every bundle with what you have, the AH cost of the missing part and the price each, the cheapest way to finish and its cost per Favor. Sealed crates say who to hand them to; unread crates remind you to read the label.
+
+The camp's other items explain themselves too:
+- **Forged Delivery Receipt:** how it works, the cheapest crate on the AH and the reputation per gold;
+- **Notarized Shipping Container:** who takes it and for how much reputation;
+- **Forger's Quill:** what it rewrites;
+- **Shipping Label:** the one-time 2,000 reputation and 50 Favor.
+
+The window header and the minimap tooltip show containers waiting to be handed in, and a Shipping Label in your bags. The minimap tooltip also counts receipts and quills, and reminds a character that hasn't done the Shipping Label quest yet.
 
 ## What the addon learns as you play
 
@@ -173,7 +201,8 @@ It starts from guide data (Wowhead, Conquest Capped, method.gg, wow-professions.
 | Seen in game | Learned |
 |---|---|
 | A writ in your bags | Its quest ID (for "done today") |
-| Turning in a writ | Reputation gained, customer, zone, coin pouch |
+| Turning in a writ | Reputation gained (this character's amount per tier, and its bonus), customer, zone, where you stood (for waypoints), coin pouch |
+| Handing in a sealed crate | The Merchant's Favor it paid |
 | Opening a coin pouch | Money from it, averaged per tier |
 | A profession vendor at the camp | Recipe list, Favor costs, reputation gates, known recipes, what recipes make and need |
 | A profession window (yours or a linked one) | What each Merchant's Favor recipe makes and its reagents, by item ID; the recipes you know |
@@ -184,12 +213,13 @@ It starts from guide data (Wowhead, Conquest Capped, method.gg, wow-professions.
 | A suffixed name ("... of the Owl") | That the item has random suffixes, so the AH is searched by name for it |
 | Login, and **Find made items** | What each recipe makes: the ID step seen in known pairs is tried for the rest, then the IDs around each recipe, each checked by name |
 | A writ quest in your quest log | Its turn-in zone, from the quest's map marker |
+| A zone the built-in list has no map ID for (Riverglades, Mount Hyjal) | Its map ID: by its name, from your turn-ins or from a quest marker |
 
-Learned data is account-wide (`HCraftDB`). Turn-ins and the pouch queue are per character (`HCraftCharDB`).
+Learned data is account-wide (`HCraftDB`). Turn-ins, the pouch queue and the reputation per tier are per character (`HCraftCharDB`).
 
 To get the most from it, run a **Full scan** at the AH. Opening your profession windows once fills in exact reagent IDs for your professions.
 
-**Languages:** the interface is in English, German, French, Spanish (Spain and Latin America) and Russian. Items, recipes, the supply faction and standings show the game's own names in your language, and game data is matched by ID, so HCraft works on every client language. Writ customers, turn-in zones and camp names are still in English. Korean, Chinese and Portuguese clients get the English interface for now.
+**Languages:** the interface is in English, German, French, Spanish (Spain and Latin America) and Russian. Items, recipes, the supply faction and standings show the game's own names in your language, and game data is matched by ID, so HCraft works on every client language. Writ zones use the game's own zone names; writ customers and camp names are still in English. Korean, Chinese and Portuguese clients get the English interface for now.
 
 ## Slash commands
 
@@ -197,6 +227,7 @@ To get the most from it, run a **Full scan** at the AH. Opening your profession 
 |---|---|
 | `/hcraft` | Open or close the window (the old `/vcomm` works too, with every command below) |
 | `/hcraft writs` | Today's writ summary |
+| `/hcraft way` | Map pin on the nearest writ in your bags you can deliver |
 | `/hcraft rep` | Supply-faction standing and the faction ID found |
 | `/hcraft prices` | Stored prices for this AH and the last full scan time |
 | `/hcraft validate` | Check the built-in item IDs against item names |
@@ -227,7 +258,10 @@ World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\HCraft.lua
   - The faction IDs are first guessed as 2586 (ACA) and 2587 (DSL), then checked by name.
   - If the guess is wrong, the addon searches the reputation list and the ID range.
   - `/hcraft rep` shows what it found.
-- **Artisan crates:** their Favor is not confirmed yet and is shown in grey.
+- **Artisan crates:** their Favor is a guess, shown in grey, until you hand one in. Its turn-in then sets it, for that crate and the others of its tier and goods.
+- **Writ customers:** six are still unknown (see Craftsman's Writs). Two others come from one player's report each (Gordok Ogre Suit, Heavy Scorpid Helm); their tooltips say so.
+- **Shipping Label:** both of its item IDs (280179 and 280180) are counted, since it isn't known which side has which.
+- **Map IDs:** the built-in ones are the classic zone maps. Riverglades and Mount Hyjal are found by name on English clients, or learned from a turn-in or a quest marker.
 - **Reputation gates at the vendor:** the first vendor scan found no reputation line in the recipe tooltips, so the gates come from the guide for now. The addon logs two recipes' raw tooltip lines per vendor visit, now with every field each line carries (a spell ID, for one), to check the wording.
 - **Recipe tooltips:** the reagents line is read in the classic "Requires A (2), B" form (and a "Reagents:" list). If Forever words it differently, the profession window and the recipe spells still give exact data; `/hcraft tip <itemID>` shows a tooltip's lines.
 - **Phoenix Pants:** the guide puts it in Alterac Mountains. A real turn-in updates the zone if that's wrong.

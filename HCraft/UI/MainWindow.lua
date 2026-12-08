@@ -57,6 +57,15 @@ function MW:UpdateHeader()
   parts[#parts + 1] = ns.Reputation:FavorName() .. ": " .. U.Color(U.COLOR.white, favor and U.Commas(favor) or "?")
   parts[#parts + 1] = L["Rep today: "] .. U.Color(U.COLOR.green, "+" .. U.Commas(today))
   if reset then parts[#parts + 1] = L["Daily reset in "] .. U.Color(U.COLOR.white, U.Duration(reset)) end
+  -- reputation waiting in your bags at the camp
+  local S = ns.Data.SUPPLY
+  local containers = ns.Inventory:BagCount(S.container)
+  if containers > 0 then
+    parts[#parts + 1] = U.Color(U.COLOR.green, L["Containers to hand in: %d (+%d rep)"]:format(containers, containers * ns.Writs:ReceiptRep()))
+  end
+  if ns.Writs:LabelState() == "carried" then
+    parts[#parts + 1] = U.Color(U.COLOR.yellow, L["Shipping Label in your bags: hand it in for +%s rep"]:format(U.Commas(S.labelRep)))
+  end
   frame.infoText:SetText(table.concat(parts, "   "))
 end
 
@@ -86,14 +95,9 @@ end
 local function SetWaypointToCamp()
   local info = ns.Reputation:GetFactionInfo()
   if not info then return end
-  if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
-    local point = UiMapPoint.CreateFromCoordinates(info.mapID, info.x / 100, info.y / 100)
-    local ok = pcall(C_Map.SetUserWaypoint, point)
-    if ok then
-      if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
-      ns:Print((L["waypoint set: %s (%.1f, %.1f)"]):format(info.camp, info.x, info.y))
-      return
-    end
+  if U.SetWaypoint(info.mapID, info.x / 100, info.y / 100) then
+    ns:Print((L["waypoint set: %s (%.1f, %.1f)"]):format(info.camp, info.x, info.y))
+    return
   end
   ns:Print((L["%s: %s at %.1f, %.1f"]):format(ns.Reputation:FactionName() or info.name, info.camp, info.x, info.y))
 end
@@ -206,7 +210,7 @@ local function QueueRefresh()
   end)
 end
 MW.QueueRefresh = QueueRefresh
-for _, msg in ipairs({ "INVENTORY_UPDATED", "WRITS_UPDATED", "PRICES_UPDATED", "RECIPES_UPDATED",
+for _, msg in ipairs({ "INVENTORY_UPDATED", "WRITS_UPDATED", "PRICES_UPDATED", "RECIPES_UPDATED", "CRATES_UPDATED",
                        "REPUTATION_UPDATED", "FAVOR_UPDATED", "ITEM_ID_LEARNED", "ITEM_NAMES_LOADED" }) do
   ns:Subscribe(msg, QueueRefresh)
 end

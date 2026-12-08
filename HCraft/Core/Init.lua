@@ -3,7 +3,7 @@ local ADDON, ns = ...
 
 ns.name = ADDON
 ns.title = "HCraft"
-ns.BUILD = "0.3.1" -- code version; the .toc's Version is only re-read after a client restart
+ns.BUILD = "0.4.0" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
 
@@ -216,7 +216,7 @@ local GLOBAL_DEFAULTS = {
     debug = false,
   },
   items = {},        -- learned item IDs: [name] = itemID
-  writs = {},        -- learned writ data: [writItemID] = { name, questID, npc, zone, rep = {sum,n}, coin = {sum,n}, pouch }
+  writs = {},        -- learned writ data: [writItemID] = { name, questID, npc, zone, pos = {m, x, y}, rep = {sum,n}, pouch }
   writNames = {},    -- [writItemID] = required item name (resolved from item info)
   pouches = {},      -- [coinPouchItemID] = writ tier ("J", "E", "A")
   coin = {},         -- [tier] = { sum = copper, n = count } observed coin pouch money
@@ -228,12 +228,15 @@ local GLOBAL_DEFAULTS = {
   recipeInfo = {},   -- ["Profession:Recipe"] = { created, createdName, count, reagents = { {id, name, n} }, src, t }
   suffixItems = {},  -- [itemID] = true: gear with random "of the ..." suffixes (searched by name)
   itemKind = {},     -- [itemID] = "item" (bought per auction) | "commodity" (bought per unit), from AH searches
+  crateFavor = {},   -- [crateKey] = { recent = {favor, ...}, n = turn-ins, bonus = doubled ones } from your turn-ins
+  zoneMaps = {},     -- [zone name] = uiMapID learned in game (zones the built-in list doesn't have)
 }
 
 local CHAR_DEFAULTS = {
   turnins = {},     -- [writItemID] = server time of the last turn-in
   repLog = {},      -- { {t = time, amount = n} } reputation gains, today only
   pouchQueue = {},  -- writ tiers of coin pouches not opened yet, oldest first
+  tierRep = {},     -- [tier] = reputation this character got for its last writ of that tier
 }
 
 local function MergeDefaults(target, defaults)
