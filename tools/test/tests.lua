@@ -980,10 +980,11 @@ local loc = Wr:Location(wmb)
 check(loc and loc.mapID == 1435 and math.abs(loc.x - 0.624) < 1e-9 and math.abs(loc.y - 0.529) < 1e-9 and loc.source == "guide",
   "built-in spot, on the zone's map")
 check(Wr:SpotText(wmb) == "62.4, 52.9", "the spot as text")
--- a zone new in Forever: its map ID is found by name among the continent's zones
-M.maps[1950] = { name = "Riverglades", mapType = 3, parent = 1415 }
-local rloc = Wr:Location(Wr:Get(264110)) -- Black Mageweave Vest: Spek, Riverglades
-check(rloc and rloc.mapID == 1950 and ns.db.zoneMaps["Riverglades"] == 1950, "Riverglades' map ID found by its name")
+check(Wr:Location(Wr:Get(264110)).mapID == 2548, "Riverglades (new in Forever) has its map ID built in")
+-- a zone with no built-in map ID: found by name among the continent's zones
+M.maps[1960] = { name = "Mount Hyjal", mapType = 3, parent = 1414 }
+local hloc = Wr:Location(Wr:Get(264139)) -- Field Repair Bot 74A: Kaylaena Springwhisper, Mount Hyjal
+check(hloc and hloc.mapID == 1960 and ns.db.zoneMaps["Mount Hyjal"] == 1960, "Mount Hyjal's map ID found by its name")
 M.waypoint, M.supertracked = nil, false
 check(Wr:SetWaypoint(wmb) and M.waypoint and M.waypoint.uiMapID == 1435 and M.supertracked, "waypoint set and tracked")
 check(LogHas("waypoint set: Mukomonji, Swamp of Sorrows (62.4, 52.9)"), "where the pin went, in chat")

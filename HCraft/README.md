@@ -213,7 +213,7 @@ It starts from guide data (Wowhead, Conquest Capped, method.gg, wow-professions.
 | A suffixed name ("... of the Owl") | That the item has random suffixes, so the AH is searched by name for it |
 | Login, and **Find made items** | What each recipe makes: the ID step seen in known pairs is tried for the rest, then the IDs around each recipe, each checked by name |
 | A writ quest in your quest log | Its turn-in zone, from the quest's map marker |
-| A zone the built-in list has no map ID for (Riverglades, Mount Hyjal) | Its map ID: by its name, from your turn-ins or from a quest marker |
+| A zone the built-in list has no map ID for (Mount Hyjal) | Its map ID: by its name, from your turn-ins or from a quest marker |
 
 Learned data is account-wide (`HCraftDB`). Turn-ins, the pouch queue and the reputation per tier are per character (`HCraftCharDB`).
 
@@ -261,7 +261,7 @@ World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\HCraft.lua
 - **Artisan crates:** their Favor is a guess, shown in grey, until you hand one in. Its turn-in then sets it, for that crate and the others of its tier and goods.
 - **Writ customers:** six are still unknown (see Craftsman's Writs). Two others come from one player's report each (Gordok Ogre Suit, Heavy Scorpid Helm); their tooltips say so.
 - **Shipping Label:** both of its item IDs (280179 and 280180) are counted, since it isn't known which side has which.
-- **Map IDs:** the built-in ones are the classic zone maps. Riverglades and Mount Hyjal are found by name on English clients, or learned from a turn-in or a quest marker.
+- **Map IDs:** the built-in ones are the classic zone maps and Riverglades. Mount Hyjal's is found by name on English clients, or learned from a turn-in or a quest marker.
 - **Reputation gates at the vendor:** the first vendor scan found no reputation line in the recipe tooltips, so the gates come from the guide for now. The addon logs two recipes' raw tooltip lines per vendor visit, now with every field each line carries (a spell ID, for one), to check the wording.
 - **Recipe tooltips:** the reagents line is read in the classic "Requires A (2), B" form (and a "Reagents:" list). If Forever words it differently, the profession window and the recipe spells still give exact data; `/hcraft tip <itemID>` shows a tooltip's lines.
 - **Phoenix Pants:** the guide puts it in Alterac Mountains. A real turn-in updates the zone if that's wrong.

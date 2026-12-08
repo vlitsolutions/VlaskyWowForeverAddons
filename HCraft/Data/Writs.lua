@@ -204,8 +204,8 @@ W(264159, "A", "Tailoring", nil, "Ghostweave Vest", "An Old Tombstone", "Western
 W(264160, "A", "Tailoring", nil, "Soul Pouch", "Zelizax", "Winterspring")
 
 -- Map IDs of the writ zones (the classic uiMapIDs Forever uses), for waypoints and for the zone's
--- name in the client's language. Riverglades and Mount Hyjal are new in Forever: their IDs are
--- found by name or learned from your turn-ins and quest markers.
+-- name in the client's language. Riverglades is new in Forever (its ID from ForeverCourier
+-- 1.10.2's writ data); Mount Hyjal's is found by name or learned from turn-ins and quest markers.
 ns.Data.ZONE_MAP = {
   ["The Barrens"] = 1413, ["Darkshore"] = 1439, ["Ashenvale"] = 1440, ["Thousand Needles"] = 1441,
   ["Stonetalon Mountains"] = 1442, ["Desolace"] = 1443, ["Feralas"] = 1444, ["Dustwallow Marsh"] = 1445,
@@ -215,7 +215,7 @@ ns.Data.ZONE_MAP = {
   ["Western Plaguelands"] = 1422, ["Eastern Plaguelands"] = 1423, ["Hillsbrad Foothills"] = 1424,
   ["The Hinterlands"] = 1425, ["Searing Gorge"] = 1427, ["Burning Steppes"] = 1428, ["Deadwind Pass"] = 1430,
   ["Duskwood"] = 1431, ["Redridge Mountains"] = 1433, ["Stranglethorn Vale"] = 1434,
-  ["Swamp of Sorrows"] = 1435, ["Wetlands"] = 1437,
+  ["Swamp of Sorrows"] = 1435, ["Wetlands"] = 1437, ["Riverglades"] = 2548,
 }
 
 -- Where the customer stands, in zone coordinates (0-100), by writ item ID: Debrek's list of

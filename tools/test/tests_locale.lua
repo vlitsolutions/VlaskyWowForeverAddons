@@ -85,9 +85,9 @@ check(ns.Vendor:IsRecipeKnown(253892, "Tailoring", "Silky Boots"), "a recipe lea
 -- writ zones: the client's name for the map, by its map ID (the built-in names are English)
 M.maps[1434] = Loc("Stranglethorn Vale")
 check(ns.Writs:ZoneText("Stranglethorn Vale") == Loc("Stranglethorn Vale"), "a writ zone in the client's language, by its map ID")
-check(ns.Writs:ZoneText("Riverglades") == "Riverglades", "a zone with no known map ID stays as it is")
-M.maps[1950] = { name = Loc("Riverglades"), mapType = 3, parent = 1415 }
-check(ns.Writs:ZoneMapID("Riverglades") == nil, "other clients don't look zones up by their English name")
+check(ns.Writs:ZoneText("Mount Hyjal") == "Mount Hyjal", "a zone with no known map ID stays as it is")
+M.maps[1960] = { name = Loc("Mount Hyjal"), mapType = 3, parent = 1414 }
+check(ns.Writs:ZoneMapID("Mount Hyjal") == nil, "other clients don't look zones up by their English name")
 
 ---------------------------------------------------------------------------
 -- every window, tooltip and command, in this language: none may raise an error
