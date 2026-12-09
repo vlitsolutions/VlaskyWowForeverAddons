@@ -178,9 +178,9 @@ W(264125, "A", "Blacksmithing", nil, "Radiant Circlet", "Rayan Dawnrisen", "Azsh
 W(264126, "A", "Blacksmithing", 255, "Radiant Belt", "Kum'isha the Collector", "Blasted Lands")
 W(264127, "A", "Blacksmithing", nil, "Orcish War Leggings", "Ugkragg", "Burning Steppes")
 W(264128, "A", "Blacksmithing", nil, "Mithril Spurs", "Calliard", "Deadwind Pass")
-W(264129, "A", "Blacksmithing", nil, "Imperial Plate Chest", nil, nil)
+W(264129, "A", "Blacksmithing", nil, "Imperial Plate Chest", "Injured Soldier", "Eastern Plaguelands") -- Wowhead's quest data, Dec 10
 W(264130, "A", "Blacksmithing", nil, "Darkrune Gauntlets", nil, nil)
-W(264131, "A", "Blacksmithing", nil, "Huge Thorium Battleaxe", nil, nil)
+W(264131, "A", "Blacksmithing", nil, "Huge Thorium Battleaxe", "Cenarion Hold Berserker", "Silithus") -- Wowhead's quest data, Dec 10
 W(264132, "A", "Blacksmithing", nil, "Arcanite Skeleton Key", "Suspicious Adventurer", "Western Plaguelands")
 W(264133, "A", "Blacksmithing", nil, "Ebon Shiv", "Xizzer Fizzbolt", "Winterspring")
 W(264134, "A", "Engineering", nil, "Masterwork Target Dummy", "Rayan Dawnrisen", "Azshara")
@@ -200,7 +200,7 @@ W(264147, "A", "Leatherworking", 260, "Wicked Leather Bracers", "Quartermaster M
 W(264148, "A", "Leatherworking", nil, "Chimeric Vest", "Earthcaller Franzahl", "Winterspring")
 W(264149, "A", "Leatherworking", nil, "Heavy Scorpid Helm", "Zannok Hidepiercer", "Silithus")
 W(264150, "A", "Leatherworking", 270, "Runic Leather Bracers", "Fallen Adventurer", "Western Plaguelands")
-W(264151, "A", "Leatherworking", nil, "Frostsaber Boots", nil, "Winterspring") -- zone from ForeverCourier's data
+W(264151, "A", "Leatherworking", nil, "Frostsaber Boots", "Blixxrak", "Winterspring") -- Wowhead's quest data, Dec 10
 W(264152, "A", "Tailoring", nil, "Wizardweave Turban", "Joy Ar'nareth", "Azshara")
 W(264153, "A", "Tailoring", 230, "Runecloth Bag", "Kum'isha the Collector", "Blasted Lands")
 W(264154, "A", "Tailoring", 250, "Runecloth Boots", "Gorzeeki Wildeyes", "Burning Steppes")
@@ -227,8 +227,8 @@ ns.Data.ZONE_MAP = {
 }
 
 -- Where the customer stands, in zone coordinates (0-100), by writ item ID: Debrek's list of
--- hand-in NPCs and other player comments on Wowhead's writ guide, and the Icy Veins quest
--- database (Dec 2026). The spot you turned a writ in at yourself replaces these.
+-- hand-in NPCs and other player comments on Wowhead's writ guide, the Icy Veins quest database
+-- and Wowhead's NPC data (Dec 2026). The spot you turned a writ in at yourself replaces these.
 ns.Data.WRIT_SPOTS = {
   -- Kalimdor
   [264116] = { 29.5, 40.5 }, [264125] = { 30.0, 40.2 }, [264134] = { 30.0, 40.2 }, [264152] = { 30.0, 40.2 }, -- Azshara, Xylem's tower
@@ -236,10 +236,10 @@ ns.Data.WRIT_SPOTS = {
   [264082] = { 54.0, 56.5 }, [264094] = { 54.0, 56.5 }, [264106] = { 46.0, 57.0 }, [264070] = { 40.8, 28.0 }, -- Dustwallow Marsh
   [264083] = { 51.3, 82.1 }, [264095] = { 50.9, 81.7 }, [264108] = { 41.4, 44.8 }, -- Felwood
   [264060] = { 72.4, 52.5 }, [264072] = { 72.4, 52.5 }, [264084] = { 72.4, 52.5 }, [264096] = { 72.4, 52.5 }, -- Feralas
-  [264158] = { 67.0, 69.6 }, -- Silithus
+  [264158] = { 67.0, 69.6 }, [264131] = { 56.4, 36.4 }, -- Silithus
   [264077] = { 52.4, 28.4 }, [264089] = { 52.3, 26.9 }, [264113] = { 51.0, 27.4 }, [264065] = { 50.9, 27.0 }, -- Tanaris
   [264079] = { 71.6, 76.0 }, [264103] = { 43.2, 7.8 }, [264115] = { 43.2, 7.3 }, [264091] = { 44.0, 7.2 }, -- Un'Goro Crater
-  [264148] = { 54.0, 90.4 }, [264121] = { 54.0, 90.4 }, [264160] = { 57.6, 88.0 }, -- Winterspring
+  [264148] = { 54.0, 90.4 }, [264121] = { 54.0, 90.4 }, [264160] = { 57.6, 88.0 }, [264151] = { 61.6, 37.8 }, -- Winterspring
   [264139] = { 60.3, 62.0 }, -- Mount Hyjal
   -- Eastern Kingdoms
   [264068] = { 44.4, 11.4 }, [264092] = { 61.9, 54.3 }, [264104] = { 42.4, 52.9 }, -- Badlands
@@ -249,7 +249,7 @@ ns.Data.WRIT_SPOTS = {
   [264145] = { 85.0, 26.0 }, -- Burning Steppes
   [264128] = { 48.0, 68.2 }, [264119] = { 47.0, 75.3 }, [264137] = { 47.0, 75.3 }, [264146] = { 47.0, 75.3 },
   [264155] = { 47.0, 75.3 }, -- Deadwind Pass
-  [264120] = { 50.9, 11.5 }, [264156] = { 11.4, 26.6 }, -- Eastern Plaguelands
+  [264120] = { 50.9, 11.5 }, [264156] = { 11.4, 26.6 }, [264129] = { 62.8, 43.2 }, -- Eastern Plaguelands
   [264062] = { 76.9, 54.1 }, [264074] = { 76.9, 54.1 }, [264086] = { 76.9, 54.1 }, [264098] = { 76.9, 54.1 },
   [264110] = { 76.9, 54.1 }, -- Riverglades, Spek at Powderfuse Port
   [264099] = { 38.4, 27.7 }, [264075] = { 38.8, 28.5 }, [264111] = { 37.7, 26.6 }, -- Searing Gorge

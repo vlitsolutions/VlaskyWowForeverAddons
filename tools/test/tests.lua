@@ -92,8 +92,10 @@ check(byTitle["Winterspring"] and byTitle["Winterspring"].rep == 300 and #byTitl
 check(byTitle["Mount Hyjal"] and byTitle["Mount Hyjal"].continent == "Kalimdor", "Mount Hyjal is a Kalimdor zone (Field Repair Bot 74A)")
 local unknownCustomers = 0
 for _, w in ipairs(ns.Data.Writs) do if not w.npc then unknownCustomers = unknownCustomers + 1 end end
-check(unknownCustomers == 6, "only 6 writs without a known customer (" .. unknownCustomers .. ")")
+check(unknownCustomers == 3, "only 3 writs without a known customer (" .. unknownCustomers .. ")")
 check(ns.Writs:Get(264139).npc == "Kaylaena Springwhisper" and ns.Writs:Get(264076).npc == "Mukomonji", "the customers found in Dec 2026 are built in")
+check(ns.Writs:Get(264129).npc == "Injured Soldier" and ns.Writs:Get(264131).zone == "Silithus" and ns.Writs:Get(264151).npc == "Blixxrak"
+  and ns.Data.WRIT_SPOTS[264151], "the customers from Wowhead's quest data (Dec 10), with their spots")
 check(byTitle["Alterac Mountains"] and #byTitle["Alterac Mountains"].writs == 6, "Alterac has 6 writs incl. Ogre's Strength")
 -- Kalimdor groups sort before the Eastern Kingdoms
 local firstEK, lastKal
@@ -241,11 +243,11 @@ check(ns.Items:GetID("Potion of Demonslaying") == 9224, "writ items are known by
 check(ns.Items:GetID("Waylaid Crate: Artisan Ingots") == 248712, "crate ID found by reading Forever's item ID range")
 check(InLog("item ID scan:"), "the ID search is logged")
 check(ns.db.itemScan ~= nil, "the ID range is read once per client build")
-M.questLog = { { questID = 94329, mapID = 1434 } } -- the Imperial Plate Chest writ (no known zone) is in the quest log
-M.FireEvent("QUEST_ACCEPTED", 94329)
+M.questLog = { { questID = 94342, mapID = 1434 } } -- the Tranquil Mechanical Yeti writ (no known zone) is in the quest log
+M.FireEvent("QUEST_ACCEPTED", 94342)
 M.Advance(2)
-check(ns.Writs:Get(264129).zone == "Stranglethorn Vale", "turn-in zone learned from the quest's map marker")
-check(ns.db.writs[264129].zone == "Stranglethorn Vale", "and saved")
+check(ns.Writs:Get(264142).zone == "Stranglethorn Vale", "turn-in zone learned from the quest's map marker")
+check(ns.db.writs[264142].zone == "Stranglethorn Vale", "and saved")
 M.questLog = {}
 local cvq = ns.UI.CrateView
 local ingots, ore
@@ -1131,8 +1133,8 @@ check(LogHas("waypoint set: Mukomonji, Swamp of Sorrows (62.4, 52.9)"), "where t
 Wr:SetWaypoint(Wr:Get(264116))
 check(LogHas("Archmage Xylem's tower"), "a tip about the customer comes with the waypoint")
 -- the quest's map marker when nothing else is known, except where players report it wrong
-M.questLog = { { questID = 94329, mapID = 1434 }, { questID = 94347, mapID = 1423 } }
-local mloc = Wr:Location(Wr:Get(264129))
+M.questLog = { { questID = 94342, mapID = 1434 }, { questID = 94347, mapID = 1423 } }
+local mloc = Wr:Location(Wr:Get(264142)) -- Tranquil Mechanical Yeti: no built-in spot
 check(mloc and mloc.source == "marker" and mloc.mapID == 1434, "the quest's map marker as a last resort")
 check(Wr:Location(Wr:Get(264147)) == nil and Wr:Note(Wr:Get(264147)):find("Light's Hope Chapel", 1, true),
   "no pin from a marker players report wrong (Wicked Leather Bracers), and a tip instead")

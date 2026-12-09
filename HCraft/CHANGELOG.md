@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called VlaskyCommerce, and 0.1.6 to 0.1.7 HClerk.
 
+## 0.5.2 - 2026-12-10
+
+### Added
+- Three more writ customers, with their map spots, from Wowhead's quest data: Imperial Plate Chest goes to the Injured Soldier in the Eastern Plaguelands, Huge Thorium Battleaxe to the Cenarion Hold Berserker in Silithus, and Frostsaber Boots to Blixxrak in Winterspring. 147 of the 150 writs now name their customer; Darkrune Gauntlets, Tranquil Mechanical Yeti and Cenarion Herb Bag are still unknown.
+
 ## 0.5.1 - 2026-12-10
 
 ### Added

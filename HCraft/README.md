@@ -36,7 +36,7 @@ The window opens 1060 wide, enough for every Writs column (drag the corner to re
 
 ### Craftsman's Writs
 
-All 150 writs: 45 Journeyman (175 rep), 60 Expert (225 rep, from level 20) and 45 Artisan (300 rep, from level 35). Since the December 8, 2026 hotfixes every writ is a **one-time quest**: each order counts once per character. 144 of them name their customer and zone, and 72 come with the customer's map coordinates, from player reports and the Wowhead and Icy Veins quest databases. Still unknown: the customers of Imperial Plate Chest, Darkrune Gauntlets, Huge Thorium Battleaxe, Tranquil Mechanical Yeti and Cenarion Herb Bag, and the Frostsaber Boots customer in Winterspring. Your own turn-ins fill them in.
+All 150 writs: 45 Journeyman (175 rep), 60 Expert (225 rep, from level 20) and 45 Artisan (300 rep, from level 35). Since the December 8, 2026 hotfixes every writ is a **one-time quest**: each order counts once per character. 147 of them name their customer and zone, and 75 come with the customer's map coordinates, from player reports and the Wowhead and Icy Veins quest databases. Still unknown, on Wowhead too: the customers of Darkrune Gauntlets, Tranquil Mechanical Yeti and Cenarion Herb Bag. Your own turn-ins fill them in, and for a writ you've accepted, the game's own map marker stands in for a missing spot.
 
 **Grouping and filters:**
 - **Group** by zone (Kalimdor first, then the Eastern Kingdoms), reputation tier, profession, or none. Each group header shows the rep, how many writs this character has done and how many are ready, and a **to do** total: the reputation from the writs not done yet and what finishing them costs on the AH.
@@ -276,7 +276,7 @@ World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\HCraft.lua
   - If the guess is wrong, the addon searches the reputation list and the ID range.
   - `/hcraft rep` shows what it found.
 - **Artisan crates:** their Favor is a guess, shown in grey, until you hand one in. Its turn-in then sets it, for that crate and the others of its tier and goods.
-- **Writ customers:** six are still unknown (see Craftsman's Writs). Two others come from one player's report each (Gordok Ogre Suit, Heavy Scorpid Helm); their tooltips say so.
+- **Writ customers:** three are still unknown (see Craftsman's Writs). Two others come from one player's report each (Gordok Ogre Suit, Heavy Scorpid Helm); their tooltips say so.
 - **Shipping Label:** both of its item IDs (280179 and 280180) are counted, since it isn't known which side has which.
 - **Recipe changes:** the reagents of the recipes the December 8, 2026 hotfixes changed come from Wowhead's copy of the game data, not from a reading in game. HCraft replaces them with its own reading after login.
 - **Done at a glance:** Blizzard plans to show whether a writ is done. Until then HCraft goes by the game's completed-quest flags and your turn-ins.
