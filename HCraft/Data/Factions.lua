@@ -13,8 +13,11 @@ ns.Data.Factions = {
     factionIDs = { 2586 },
     camp = "Three Corners, Redridge Mountains",
     mapID = 1433, x = 9.6, y = 71.0,
-    crateNPC = "Marcy Baker",
+    crateNPC = "Marcy Baker", -- also gives the one-time supply quests below
     labelQuest = 98247, -- Shipping Label: the one-time 2,000 reputation
+    -- "You're Hired!" and "Special Deliveries" (December 8, 2026): their quest IDs aren't public
+    -- yet. HCraft recognises them in game by their rewards and saves them (ns.db.supplyQuests).
+    hiredQuest = nil, specialQuest = nil,
     officer = "Tamelyn Aldridge",
     scribe = "Dianne Softstep", -- Uncertified Scribe: Forged Delivery Receipt at Friendly
     mountVendor = "Huey Sunnydale",
@@ -38,6 +41,7 @@ ns.Data.Factions = {
     mapID = 1413, x = 50.0, y = 29.2,
     crateNPC = "Dokimi",
     labelQuest = 98248,
+    hiredQuest = nil, specialQuest = nil,
     officer = "Gishah",
     scribe = "Kurvelk Shadowhoof", -- Uncertified Scribe
     mountVendor = "Okamache",
@@ -76,9 +80,19 @@ ns.Data.FavorRewards = {
 --   quill:     Forger's Quill. Rewrites a Craftsman's Writ into another random one of its tier.
 --   labels:    Shipping Label, one per side, from your first crate: a one-time quest for
 --              2,000 reputation and 50 Favor.
+-- Then two more one-time quests from the crate officer (hotfixes of December 8, 2026):
+--   hired:     "You're Hired!": turn in 3 more stocked Waylaid Crates. 3,000 reputation,
+--              25 Favor and a Sealed Journeyman's Writ.
+--   special:   "Special Deliveries": fulfill 3 Craftsman's Writs (writs delivered since the
+--              hotfixes count before you take it). 4,000 reputation, 30 Favor and a sealed writ
+--              of the tier you choose.
 ns.Data.SUPPLY = {
   receipt = 262902, container = 262917, quill = 262896, labels = { 280179, 280180 },
   receiptFavor = 15, receiptRep = 50, quillFavor = 15, labelRep = 2000, labelFavor = 50,
+  hiredRep = 3000, hiredFavor = 25, hiredNeed = 3,
+  specialRep = 4000, specialFavor = 30, specialNeed = 3,
+  -- English quest titles: a fallback for recognising the quests on English clients
+  titles = { hired = "You're Hired!", special = "Special Deliveries" },
 }
 
 ns.Data.PROFESSIONS = { "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "Cooking" }

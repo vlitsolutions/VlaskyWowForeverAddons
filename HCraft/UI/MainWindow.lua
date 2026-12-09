@@ -51,21 +51,18 @@ function MW:UpdateHeader()
     bar:Hide()
   end
   local favor = ns.Reputation:GetFavor()
-  local reset = U.SecondsUntilDailyReset()
   local today = ns.Reputation:GainedToday()
   local parts = {}
   parts[#parts + 1] = ns.Reputation:FavorName() .. ": " .. U.Color(U.COLOR.white, favor and U.Commas(favor) or "?")
   parts[#parts + 1] = L["Rep today: "] .. U.Color(U.COLOR.green, "+" .. U.Commas(today))
-  if reset then parts[#parts + 1] = L["Daily reset in "] .. U.Color(U.COLOR.white, U.Duration(reset)) end
   -- reputation waiting in your bags at the camp
   local S = ns.Data.SUPPLY
   local containers = ns.Inventory:BagCount(S.container)
   if containers > 0 then
     parts[#parts + 1] = U.Color(U.COLOR.green, L["Containers to hand in: %d (+%d rep)"]:format(containers, containers * ns.Writs:ReceiptRep()))
   end
-  if ns.Writs:LabelState() == "carried" then
-    parts[#parts + 1] = U.Color(U.COLOR.yellow, L["Shipping Label in your bags: hand it in for +%s rep"]:format(U.Commas(S.labelRep)))
-  end
+  local quest = ns.Writs:SupplyHeaderText() -- a supply quest to hand in now
+  if quest then parts[#parts + 1] = quest end
   frame.infoText:SetText(table.concat(parts, "   "))
 end
 

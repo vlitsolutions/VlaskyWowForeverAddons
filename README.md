@@ -41,11 +41,12 @@ python3 tools/test/test_locales.py    # every translation key is used, translate
 **`run_tests.py`** loads the files in `.toc` order, like the client does. It covers:
 - data counts, filters and grouping;
 - bag scanning and crate states;
-- turn-in, reputation and coin-pouch learning;
+- turn-in, reputation and coin-pouch learning, one-time writs (done, spare copies, level limits) and the move to the December 8, 2026 writ rules;
+- the one-time supply quests: recognised by their rewards in the quest window and the quest log, or by name among completed quests, with their progress;
 - price ladders and whole-listing costs, and item search rows read the way Forever sends them (a row of "x7" is seven one-item auctions at that price);
 - buying: one click per purchase, with WoW's purchase call made first in the click (the mock blocks it otherwise, as WoW does), commodity prices confirmed only if they aren't above the button's price;
 - the AH full scan and targeted searches, including Blizzard's one full scan per 15 minutes per account (another addon's scan read, no answer, a late, empty or unread list), timeouts, retries and random-suffix gear (name searches);
-- vendor scans, recipe tooltips, recipe schematics and the profession window;
+- vendor scans, recipe tooltips, recipe schematics and the profession window, and fresh readings replacing data from before a recipe change;
 - finding what recipes make: the ID step of known pairs, then the IDs around each recipe;
 - money columns (every unit in its own slot, zeros shown), greyed-out rows and expandable recipe rows;
 - a smoke test of every window tab, the AH tabs (including shift-click search) and the minimap tooltip.

@@ -7,7 +7,7 @@ HCraft prices every Craftsman's Writ, Waylaid Crate and Merchant's Favor recipe 
 ## What you get
 
 - **Best value first:** reputation per gold for every writ and gold per Favor for every crate, sorted with the cheapest on top.
-- **All 150 writs at a glance:** which ones you've delivered today, which are ready in your bags, and what's still left to buy.
+- **All 150 writs at a glance:** writs are one-time quests now, so HCraft shows which orders this character has done, which are ready in your bags, which need a higher level, and what's still left to buy.
 - **Waypoints to customers:** Alt-click a writ to pin its customer on the map, or type `/hcraft way` for the nearest one you can deliver.
 - **Forged Delivery Receipts:** the reputation per gold of a receipt on the cheapest empty crate, next to the writs.
 - **All 30 Waylaid Crates:** the crates you carry, the bundle you can fill right now, and the cheapest way to finish the rest.
@@ -15,7 +15,8 @@ HCraft prices every Craftsman's Writ, Waylaid Crate and Merchant's Favor recipe 
 - **Its own AH scan:** one full scan prices everything, and **Refresh shown** re-checks only the rows on screen. You don't need Auctionator or TSM.
 - **Buys only what's missing:** Buy Writ and Buy Item show their prices. Every price is searched again first, and one click buys at the price shown, never more.
 - **Tooltips:** hover a writ or crate in your bags to see its reward, the cost to finish it and the reputation per gold.
-- **Today on the minimap:** reputation earned today, writs delivered, Favor in sealed crates and the time until the daily reset.
+- **One-time supply quests:** where you are in Shipping Label, You're Hired! and Special Deliveries, with the reputation each gives.
+- **Progress on the minimap:** reputation earned today, writs done (of 150), writs ready in your bags and the supply quests still open.
 
 ## Get started
 
@@ -39,7 +40,7 @@ HCraft speaks English, Deutsch, Français, Español (EU and AL) and Русски
 | Command | What it does |
 |---|---|
 | `/hcraft` | Open or close the window |
-| `/hcraft writs` | Today's writ summary |
+| `/hcraft writs` | Your writ summary |
 | `/hcraft way` | Map pin on the nearest writ you can deliver |
 | `/hcraft rep` | Your supply-faction standing |
 | `/hcraft prices` | Stored prices and the last full scan |

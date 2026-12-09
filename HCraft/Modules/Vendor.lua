@@ -288,6 +288,19 @@ function RI:Changed()
   end, "recipe details changed")
 end
 
+-- Read since Blizzard last changed recipe reagents (the December 8, 2026 hotfixes made many
+-- reputation recipes cheaper to craft), with an item ID for every reagent: a tooltip read on a
+-- non-English client can have names only, which can't be priced.
+local function Fresh(info)
+  local since = ns.Data.RECIPES_CHANGED_AT
+  if not (since and info and info.reagents and (info.t or 0) >= since) then return false end
+  for _, r in ipairs(info.reagents) do
+    if not r.id then return false end
+  end
+  return true
+end
+RI.Fresh = Fresh
+
 -- Live data (this account's game) wins over the built-in data when it has reagents.
 function RI:Get(prof, name)
   local key = RI.Key(prof, name)
@@ -295,8 +308,12 @@ function RI:Get(prof, name)
   local base = (ns.Data.RecipeDetails and ns.Data.RecipeDetails[key])
     or (ns.Data.ApiRecipeDetails and ns.Data.ApiRecipeDetails[key]) -- tools/build_data.py, if it found any
   -- ...unless the built-in data came from a better source (the profession window's exact IDs
-  -- beat reagent names read off a tooltip, which needs an English client to match anything).
-  if live and (live.reagents or not base) and (not base or (RANK[live.src] or 0) >= (RANK[base.src] or 0)) then return live, key end
+  -- beat reagent names read off a tooltip, which needs an English client to match anything),
+  -- and isn't older than Blizzard's last recipe change while the live reading is newer.
+  if live and (live.reagents or not base)
+    and (not base or (RANK[live.src] or 0) >= (RANK[base.src] or 0) or (Fresh(live) and not Fresh(base))) then
+    return live, key
+  end
   return base or live, key
 end
 
@@ -322,8 +339,10 @@ function RI:Record(prof, name, info, src)
   if info.created and not info.createdName then info.createdName = U.ItemName(info.created) end
   if info.createdName and not info.created then info.created = ns.Items:GetID(info.createdName) or InstantID(info.createdName) end
   if info.created and info.createdName then ns.Items:Learn(info.createdName, info.created, "recipe") end
-  if old and old.reagents and (RANK[old.src] or 0) > (RANK[src] or 0) then
-    -- keep the better data, fill in what it lacks
+  -- keep the better data, fill in what it lacks; unless it was read before Blizzard last changed
+  -- recipes (the December 8, 2026 hotfixes made many cheaper): then this fresh reading wins
+  local stale = old and (old.t or 0) < (ns.Data.RECIPES_CHANGED_AT or 0)
+  if old and old.reagents and (RANK[old.src] or 0) > (RANK[src] or 0) and not stale then
     local changed = false
     for _, k in ipairs({ "recipeID", "spellID", "created", "createdName", "count" }) do
       if old[k] == nil and info[k] ~= nil then old[k] = info[k]; changed = true end
@@ -1003,7 +1022,7 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and
       local r = RecipeForItem(id)
       if not r then return end
       local info = RI:Get(r.prof, r.name)
-      if info and info.reagents and (RANK[info.src] or 0) >= RANK.tooltip then return end
+      if info and info.reagents and (RANK[info.src] or 0) >= RANK.tooltip and Fresh(info) then return end
       RI:FromTooltip(r.prof, r.name, RI.ParseTooltip(data.lines, r.name), id)
     end)
   end)

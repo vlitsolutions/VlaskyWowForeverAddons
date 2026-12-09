@@ -1,5 +1,6 @@
--- Craftsman's Writs (named crafting orders). Each order is a daily quest: bring the writ and the
--- crafted item to the customer for supply-faction reputation and a Coin Pouch. Opening a Sealed
+-- Craftsman's Writs (named crafting orders). Each order is a quest you can complete once per
+-- character (it was daily until the hotfixes of December 8, 2026): bring the writ and the crafted
+-- item to the customer for supply-faction reputation and a Coin Pouch. Opening a Sealed
 -- Journeyman's / Expert's / Artisan's Writ gives a random order of that tier. The crafted item
 -- must not be soulbound.
 --
@@ -9,12 +10,19 @@
 -- and coin are re-learned from your own turn-ins and override this table.
 local _, ns = ...
 
-ns.Data.WRIT_REP = { J = 75, E = 125, A = 200 }
--- Coin pouch money per tier from the guides (copper); replaced by your own averages.
+-- Reputation per tier since the hotfixes of December 8, 2026 (it was 75 / 125 / 200), and the
+-- level an order needs (Journeyman orders have no level of their own).
+ns.Data.WRIT_REP = { J = 175, E = 225, A = 300 }
+ns.Data.WRIT_LEVEL = { E = 20, A = 35 }
+-- When orders became one-time: a turn-in HCraft saw after this counts for good (server time,
+-- 2026-12-09 00:00 UTC, the day Blizzard posted the December 8 hotfixes).
+ns.Data.WRIT_ONE_TIME_SINCE = 1796774400
+-- Coin pouch money per tier (copper): the guides' ranges scaled by the hotfix's new maximums
+-- (1g / 2g 50s / 6g, were 50s / 1g / 2g). Replaced by your own averages.
 ns.Data.WRIT_COIN = {
-  J = { min = 2200, max = 4500 },
-  E = { min = 5000, max = 9000 },
-  A = { min = 7500, max = 15200 },
+  J = { min = 4400, max = 9000 },
+  E = { min = 12500, max = 22500 },
+  A = { min = 22500, max = 45600 },
 }
 ns.Data.COIN_POUCH_ITEM = 284584
 ns.Data.WRIT_PREFIX = "Craftsman's Writ: "
@@ -47,7 +55,7 @@ local function W(id, tier, prof, skill, name, npc, zone, qty)
   }
 end
 
--- Journeyman (75 reputation)
+-- Journeyman (175 reputation)
 W(264011, "J", "Alchemy", nil, "Elixir of Ogre's Strength", "Sos'mol", "Alterac Mountains")
 W(264012, "J", "Alchemy", 120, "Elixir of Wisdom", "Muggol Breezebeard", "Arathi Highlands")
 W(264013, "J", "Alchemy", 145, "Lesser Mana Potion", "Ash'alari", "Ashenvale")
@@ -94,7 +102,7 @@ W(264053, "J", "Tailoring", 95, "Colorful Kilt", "Hekshi", "Stranglethorn Vale")
 W(264054, "J", "Tailoring", 115, "Greater Adept's Robe", "Magus Tirth", "Thousand Needles")
 W(264055, "J", "Tailoring", 135, "Spider Silk Slippers", "Kixxle", "Wetlands")
 
--- Expert (125 reputation)
+-- Expert (225 reputation, level 20)
 W(264056, "E", "Alchemy", 205, "Frost Protection Potion", "Lotwil Veriatus", "Badlands")
 W(264057, "E", "Alchemy", 185, "Lesser Invisibility Potion", "Centaur Pariah", "Desolace")
 W(264058, "E", "Alchemy", 230, "Lesser Stoneshield Potion", "Mudcrush Durtfeet", "Dustwallow Marsh")
@@ -156,7 +164,7 @@ W(264113, "E", "Tailoring", 185, "White Bandit Mask", "Vizzklick", "Tanaris")
 W(264114, "E", "Tailoring", 205, "Cindercloth Robe", "Atal'ai Exile", "The Hinterlands")
 W(264115, "E", "Tailoring", 180, "Earthen Silk Belt", "Petra Grossen", "Un'Goro Crater")
 
--- Artisan (200 reputation)
+-- Artisan (300 reputation, level 35)
 W(264116, "A", "Alchemy", 265, "Potion of Demonslaying", "Archmage Xylem", "Azshara")
 W(264117, "A", "Alchemy", 245, "Dreamless Sleep Potion", "Kum'isha the Collector", "Blasted Lands")
 W(264118, "A", "Alchemy", nil, "Greater Fire Protection Potion", "Gorzeeki Wildeyes", "Burning Steppes")

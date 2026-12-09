@@ -2,6 +2,34 @@
 
 What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called VlaskyCommerce, and 0.1.6 to 0.1.7 HClerk.
 
+## 0.5.0 - 2026-12-09
+
+For the WoW: Forever hotfixes of December 8, 2026.
+
+**Updating from 0.4.x:** HCraft clears the reputation and coin pouch values it learned under the old writ rules, once. Your next writ of each tier sets them again.
+
+### Added
+- Writs are one-time quests now, and HCraft follows: a check marks the orders this character has done, and a cross marks a copy you carry of an order you've done (sell it, or rewrite it with a Forger's Quill). "Done" comes from the game's completed quests, so writs turned in before you installed HCraft count too.
+- Level limits: Expert writs need level 20 and Artisan writs 35. A writ above your level shows the level it needs in red and is greyed out. Ready counts and `/hcraft way` skip it, and the buy dialog says so.
+- The two quests after the Shipping Label: You're Hired! (3 more crates for 3,000 reputation, 25 Favor and a Sealed Journeyman's Writ) and Special Deliveries (3 writs for 4,000 reputation, 30 Favor and a sealed writ of your choice). The minimap tooltip shows where you are in all three, with progress. The window header says when one is ready to hand in, and `/hcraft writs` lists the open ones.
+- "Hide done" in the Writs tab and the AH Craftsman tab. The AH tab starts with done orders hidden.
+
+### Changed
+- Writ reputation is 175 / 225 / 300 (was 75 / 125 / 200), and coin pouches pay more (up to 1g / 2g 50s / 6g). The reputation filter picks a tier.
+- The minimap tooltip shows how many writs this character has done (of 150), copies that need a higher level, and spare copies. The daily reset timer is gone from the minimap and the window header.
+- The AH Craftsman tab's reputation total counts only writs you can still deliver.
+- `/hcraft writs` prints writs done on this character, today's turn-ins, writs ready, writs that need a higher level, and spare copies.
+- The Forger's Quill and Shipping Label tooltips say what they're for now.
+- Recipe reagents: the hotfixes made many reputation recipes much cheaper to craft. HCraft reads every recipe again after login, and a reading taken since the change replaces older data, built-in or your own, if it has an item ID for every reagent. Hovering a recipe or opening your profession window refreshes it too.
+- The Recipes tab's level column uses the made item's own level from the game. The hotfixes raised it for many reputation recipes.
+
+### Fixed
+- 0.4.1 could learn a false reputation bonus from the new writ rewards (175 measured against the old 75 looks like +133%) and add it to the other tiers and to receipts. That bonus is cleared, and a reward far from the value HCraft knows now counts for its tier without becoming a bonus.
+
+### Known gaps
+- The quest IDs of You're Hired! and Special Deliveries aren't built in yet. HCraft recognises the quests by their rewards when you see one, and on English clients finds the ones you've done by name. Until then, a step you may have done reads "if not done yet".
+- Blizzard didn't list which recipes got cheaper. Until HCraft reads a recipe again, within a minute of logging in, the Recipes tab shows the reagents read before the change.
+
 ## 0.4.1 - 2026-12-09
 
 ### Added

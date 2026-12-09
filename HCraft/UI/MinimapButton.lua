@@ -33,9 +33,11 @@ function MB:FillTooltip(tt)
   local s = ns.Writs:Summary()
   tt:AddLine(" ")
   tt:AddLine(L["Craftsman's Writs"], 1, 0.82, 0)
+  W.DoubleLine(tt, L["Done on this character"], ("%d / %d"):format(s.done, s.total))
   W.DoubleLine(tt, L["Delivered today"], (L["%d  (+%d rep)"]):format(s.doneToday, s.repToday))
   W.DoubleLine(tt, L["Ready in your bags"], (L["%d  (+%d rep)"]):format(s.ready, s.readyRep))
-  if s.blocked > 0 then W.DoubleLine(tt, L["Waiting for the daily reset"], tostring(s.blocked)) end
+  if s.tooLow > 0 then W.DoubleLine(tt, L["In bags, need a higher level"], tostring(s.tooLow)) end
+  if s.spare > 0 then W.DoubleLine(tt, L["Spare copies (sell, or use a Forger's Quill)"], tostring(s.spare)) end
   local sealedText = ("%d / %d / %d"):format(s.sealed.J or 0, s.sealed.E or 0, s.sealed.A or 0)
   W.DoubleLine(tt, L["Sealed writs (J / E / A)"], sealedText)
   -- other reputation from the camp
@@ -43,15 +45,10 @@ function MB:FillTooltip(tt)
   if s.containers > 0 then W.DoubleLine(tt, L["Containers to hand in"], (L["%d  (+%d rep)"]):format(s.containers, s.containerRep)) end
   if s.receipts > 0 then W.DoubleLine(tt, U.LocalItemName(S.receipt, "Forged Delivery Receipt"), tostring(s.receipts)) end
   if s.quills > 0 then W.DoubleLine(tt, U.LocalItemName(S.quill, "Forger's Quill"), tostring(s.quills)) end
-  if s.label == "carried" then
-    tt:AddLine(L["Shipping Label in your bags: hand it in for +%s rep"]:format(U.Commas(S.labelRep)), 1, 0.84, 0.25, true)
-  elseif s.label == "todo" then
-    tt:AddLine(L["Shipping Label: +%s rep, once per character. It comes with your first Waylaid Crate."]:format(U.Commas(S.labelRep)), 0.6, 0.6, 0.6, true)
-  end
   -- Top ready writs with their reputation, grouped by zone
   local readyByZone, zones = {}, {}
   for _, writ in ipairs(ns.Writs:All()) do
-    if ns.Inventory:GetWritCount(writ.itemID) > 0 and not ns.Writs:IsDoneToday(writ) then
+    if ns.Inventory:GetWritCount(writ.itemID) > 0 and ns.Writs:CanDeliver(writ) then
       local zone = ns.Writs:ZoneText(writ.zone) or L["Unknown zone"]
       if not readyByZone[zone] then readyByZone[zone] = {}; zones[#zones + 1] = zone end
       table.insert(readyByZone[zone], writ)
@@ -71,6 +68,17 @@ function MB:FillTooltip(tt)
     end
   end
 
+  -- the one-time supply quests, while any is left (after the ready writs, which go with the counts)
+  local quests, open = s.quests, false
+  for _, step in ipairs(quests or {}) do if step.state ~= "done" then open = true end end
+  if open then
+    tt:AddLine(" ")
+    tt:AddLine(L["One-time supply quests"], 1, 0.82, 0)
+    for _, step in ipairs(quests) do
+      W.DoubleLine(tt, ns.Writs:SupplyQuestName(step), ns.Writs:SupplyQuestStatus(step, quests))
+    end
+  end
+
   local c = ns.Crates:Summary()
   tt:AddLine(" ")
   tt:AddLine(L["Waylaid Crates"], 1, 0.82, 0)
@@ -78,10 +86,8 @@ function MB:FillTooltip(tt)
   W.DoubleLine(tt, L["To fill / fillable now"], ("%d / %d"):format(c.unfilled, c.fillable))
   if c.unread > 0 then W.DoubleLine(tt, L["Unread crates (read the label)"], tostring(c.unread)) end
 
-  local reset = U.SecondsUntilDailyReset()
   local scan = ns.Pricing:LastFullScan()
   tt:AddLine(" ")
-  if reset then W.DoubleLine(tt, L["Daily reset in"], U.Duration(reset)) end
   W.DoubleLine(tt, L["Last AH full scan"], U.Ago(scan))
   tt:AddLine(L["Left-click: open   Right-click: Waylaid Crates   Drag: move"], 0.5, 0.5, 0.5)
 end

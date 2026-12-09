@@ -3,7 +3,7 @@
 local M = {}
 __mock = M
 
-M.serverTime = 1795700000
+M.serverTime = 1796800000 -- 2026-12-09, after the writ hotfixes of December 8
 M.gameTime = 1000
 M.timers = {}
 M.eventFrames = {}
@@ -22,6 +22,8 @@ M.completed = {}    -- [questID] = true
 M.questTitles = {}
 M.questID = 0
 M.questRewards = {}
+M.questChoices = {} -- items offered as a choice in the quest window
+M.level = 60        -- UnitLevel("player")
 M.loot = {}         -- { guid, ... }
 M.guidItems = {}
 M.merchant = {}     -- { { name, itemID, cost, costLink, tooltip = {lines} } }
@@ -489,8 +491,16 @@ function GetMoney() return M.money end
 function GetRealZoneText() return M.zone end
 function GetZoneText() return M.zone end
 function GetQuestID() return M.questID end
+function GetTitleText() return M.questTitles[M.questID] or "" end
 function GetNumQuestRewards() return #M.questRewards end
-function GetQuestItemLink(_, i) local id = M.questRewards[i]; return id and ("|Hitem:" .. id .. "|h[x]|h") end
+function GetNumQuestChoices() return #M.questChoices end
+local function QuestItems(kind) return kind == "choice" and M.questChoices or M.questRewards end
+function GetQuestItemLink(kind, i) local id = QuestItems(kind)[i]; return id and ("|Hitem:" .. id .. "|h[x]|h") end
+function GetQuestItemInfo(kind, i)
+  local id = QuestItems(kind)[i]
+  if id then return "item " .. id, 134400, 1, 3, true, id end
+end
+function UnitLevel(unit) if unit == "player" then return M.level end end
 function GetNumLootItems() return #M.loot end
 function GetLootSourceInfo(slot) return M.loot[slot] end
 
@@ -621,9 +631,39 @@ function C_TradeSkillUI.GetRecipeSchematic(spellID, isRecraft)
 end
 
 C_QuestLog = {}
-M.questLog = {} -- { {questID = n, mapID = n} }
+-- { {questID = n, mapID = n, title, rewards = {itemID}, choices = {itemID}, objectives = {{numFulfilled, numRequired}}, ready} }
+M.questLog = {}
 function C_QuestLog.GetNumQuestLogEntries() return #M.questLog end
-function C_QuestLog.GetInfo(i) local q = M.questLog[i]; return q and { questID = q.questID, isHeader = false } end
+function C_QuestLog.GetInfo(i) local q = M.questLog[i]; return q and { questID = q.questID, title = q.title, isHeader = false } end
+local function LogQuest(questID)
+  for i, q in ipairs(M.questLog) do if q.questID == questID then return q, i end end
+end
+function C_QuestLog.GetLogIndexForQuestID(questID) local _, i = LogQuest(questID); return i end
+function C_QuestLog.ReadyForTurnIn(questID) local q = LogQuest(questID); return q and q.ready or false end
+function C_QuestLog.GetQuestObjectives(questID)
+  local q = LogQuest(questID)
+  local out = {}
+  for i, o in ipairs(q and q.objectives or {}) do
+    out[i] = { text = "", type = "object", finished = o[1] >= o[2], numFulfilled = o[1], numRequired = o[2] }
+  end
+  return out
+end
+function C_QuestLog.GetAllCompletedQuestIDs()
+  local ids = {}
+  for id, done in pairs(M.completed) do if done then ids[#ids + 1] = id end end
+  table.sort(ids)
+  return ids
+end
+function GetNumQuestLogRewards(questID) local q = LogQuest(questID); return q and q.rewards and #q.rewards or 0 end
+function GetQuestLogRewardInfo(i, questID)
+  local q = LogQuest(questID); local id = q and q.rewards and q.rewards[i]
+  if id then return "item " .. id, 134400, 1, 3, true, id end
+end
+function GetNumQuestLogChoices(questID) local q = LogQuest(questID); return q and q.choices and #q.choices or 0 end
+function GetQuestLogChoiceInfo(i, questID)
+  local q = LogQuest(questID); local id = q and q.choices and q.choices[i]
+  if id then return "item " .. id, 134400, 1, 3, true, id end
+end
 function C_QuestLog.GetNextWaypoint(questID)
   for _, q in ipairs(M.questLog) do if q.questID == questID then return q.mapID, 0.5, 0.5 end end
 end

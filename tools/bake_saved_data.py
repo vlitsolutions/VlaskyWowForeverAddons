@@ -142,7 +142,8 @@ def main(argv=None):
     details = dict(old_recipes.get("RecipeDetails") or {})
     for key, info in (db.get("recipeInfo") or {}).items():
         if isinstance(info, dict) and (info.get("reagents") or info.get("created")):
-            keep = {k: info[k] for k in ("recipeID", "spellID", "created", "createdName", "count", "reagents", "src", "enchant") if k in info}
+            # t: when it was read, so a reading from before a recipe change can be told apart
+            keep = {k: info[k] for k in ("recipeID", "spellID", "created", "createdName", "count", "reagents", "src", "enchant", "t") if k in info}
             details[key] = keep
     build = old_recipes.get("RecipeBuild")
     scan_key = db.get("itemScan")

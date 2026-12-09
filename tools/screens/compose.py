@@ -273,7 +273,7 @@ def writs(session):
     ready = row("Lesser Mana Potion")
     for box in (done, ready, cost):
         highlight(page, box)
-    bubble(page, (40, done[1] - 150), "Done today?", "Writs you delivered are greyed out until the daily reset.", target=done, side="right", width=LEFT_W)
+    bubble(page, (40, done[1] - 150), "Done already?", "Each order counts once per character: the ones you've done are greyed out.", target=done, side="right", width=LEFT_W)
     bubble(page, (40, ready[3] + 40), "Ready to hand in", "The writ and the item are both in your bags: go deliver.", target=ready, side="right", width=LEFT_W)
     bubble(page, (cost[2] - 470, cost[3] + 150), "What's left to buy", "Priced from your own auction house scan. No other addon needed.", target=cost, side="up", width=470)
     footer(page)
@@ -523,7 +523,7 @@ def minimap(session):
     cost = (wx - 4, wy + 9 * 1.6 + line_h * first - 4, wx + writ_tip.width + 2, wy + 9 * 1.6 + line_h * (last + 1) + 6)
     highlight(page, cost)
     bubble(page, (70, py_ + br + 60), "The crate button", "Left-click opens HCraft, right-click the crates. Drag it around the minimap.", target=btn_box, side="up", width=440)
-    bubble(page, (mx, my + mm_tip.height + 40), "Your day at a glance", "Standing, Favor, rep today, writs ready and sealed crates.", target=(mx, my, mx + mm_tip.width, my + mm_tip.height), side="up", width=mm_tip.width)
+    bubble(page, (mx, my + mm_tip.height + 40), "Your progress at a glance", "Standing, Favor, rep today, writs done and ready, and the supply quests.", target=(mx, my, mx + mm_tip.width, my + mm_tip.height), side="up", width=mm_tip.width)
     bubble(page, (wx, wy + writ_tip.height + 40), "Every writ's tooltip", "The reward, who takes it, the cost to finish with each part, and rep per gold.", target=cost, side="up", width=writ_tip.width)
     footer(page)
     return page, None

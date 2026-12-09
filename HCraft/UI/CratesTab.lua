@@ -224,9 +224,11 @@ W.OnItemTooltip(function(tt, itemID)
   elseif itemID == S.container then
     tt:AddLine(L["Hand it to %s, %s: +%d rep."]:format(npc, camp, ns.Writs:ReceiptRep()), 0.8, 0.8, 0.8, true)
   elseif itemID == S.quill then
-    tt:AddLine(L["Rewrites a Craftsman's Writ into another random order of the same tier. A writ you delivered today stays delivered until the reset."], 0.8, 0.8, 0.8, true)
+    tt:AddLine(L["Rewrites a Craftsman's Writ into another random order of the same tier: a use for a writ you've already done, since each order counts once per character."], 0.8, 0.8, 0.8, true)
   else
     tt:AddLine(L["Hand it to %s, %s: +%s rep and %s, once per character."]:format(npc, camp, U.Commas(S.labelRep), U.Favor(S.labelFavor)), 0.8, 0.8, 0.8, true)
+    tt:AddLine(L["Then %s gives two more one-time quests: 3 more crates for +%s rep, then 3 writs for +%s rep."]:format(npc,
+      U.Commas(S.hiredRep), U.Commas(S.specialRep)), 0.6, 0.8, 1, true)
   end
 end)
 

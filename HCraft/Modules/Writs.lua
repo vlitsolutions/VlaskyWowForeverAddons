@@ -1,4 +1,5 @@
--- Craftsman's Writs: data index, daily completion, and learning (quest ID, customer, zone,
+-- Craftsman's Writs: data index, completion (each order once per character since the hotfixes of
+-- December 8, 2026), the one-time supply quests, and learning (quest ID, customer, zone,
 -- reputation and coin) from your own turn-ins. Learned data is shared by all your characters.
 local _, ns = ...
 local L = ns.L
@@ -187,20 +188,23 @@ function Writs:VerifyQuestIDs()
     for _ in pairs(verifyPending) do unconfirmed = unconfirmed + 1 end
     ns:Log("I", ("writ quest IDs: %d confirmed by title, %d wrong and dropped, %d unconfirmed (still used)"):format(
       verifyStats.confirmed, verifyStats.wrong, unconfirmed))
-    local done = {}
+    local today = {}
     for _, writ in ipairs(list) do
-      if Writs:IsDoneToday(writ) then done[#done + 1] = ("%s (%s)"):format(writ.name or "?", tostring(writ.questID)) end
+      if Writs:DoneToday(writ) then today[#today + 1] = ("%s (%s)"):format(writ.name or "?", tostring(writ.questID)) end
     end
-    ns:Log("I", ("writs delivered today: %d%s"):format(#done, #done > 0 and (": " .. table.concat(done, ", ")) or ""))
+    ns:Log("I", ("writs done on this character: %d of %d | handed in today: %d%s"):format(Writs:DoneCount(), #list,
+      #today, #today > 0 and (": " .. table.concat(today, ", ")) or ""))
     ns:Fire("WRITS_UPDATED")
   end, "writ quest check summary")
 end
 
 ns:On("QUEST_DATA_LOAD_RESULT", function(_, questID, success)
   local writ = verifyPending[questID]
-  if not writ then return end
-  verifyPending[questID] = nil
-  if success and writ.questDerived then Verified(writ, C_QuestLog.GetTitleForQuestID(questID)) end
+  if writ then
+    verifyPending[questID] = nil
+    if success and writ.questDerived then Verified(writ, C_QuestLog.GetTitleForQuestID(questID)) end
+  end
+  if Writs.OnSupplyTitleLoaded then Writs:OnSupplyTitleLoaded(questID, success) end
 end)
 
 ---------------------------------------------------------------------------
@@ -246,15 +250,47 @@ function Writs:GetCoin(tier)
 end
 
 ---------------------------------------------------------------------------
--- Daily state
+-- Done, today, level
+-- Since the hotfixes of December 8, 2026 each order can be completed once per character (it was
+-- daily). Done = the game flags the order's quest as completed, or HCraft saw you hand it in
+-- since then. Expert orders need level 20 and Artisan orders level 35.
 ---------------------------------------------------------------------------
-function Writs:IsDoneToday(writ)
-  local t = ns.char and ns.char.turnins[writ.itemID]
-  if t and t >= U.LastDailyReset() then return true end
-  if writ.questID and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
-    return C_QuestLog.IsQuestFlaggedCompleted(writ.questID) and true or false
+function Writs:IsDone(writ)
+  if writ.questID and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+    and C_QuestLog.IsQuestFlaggedCompleted(writ.questID) then
+    return true
   end
-  return false
+  local t = ns.char and ns.char.turnins[writ.itemID]
+  return t ~= nil and t >= ns.Data.WRIT_ONE_TIME_SINCE
+end
+
+-- Handed in today (for today's counts).
+function Writs:DoneToday(writ)
+  local t = ns.char and ns.char.turnins[writ.itemID]
+  return t ~= nil and t >= U.LastDailyReset()
+end
+
+-- The level an order needs, or nil.
+function Writs:RequiredLevel(writ)
+  return writ.tier and ns.Data.WRIT_LEVEL[writ.tier] or nil
+end
+
+function Writs:LevelOK(writ)
+  local need = self:RequiredLevel(writ)
+  if not need then return true end
+  local level = UnitLevel and UnitLevel("player")
+  return type(level) ~= "number" or level >= need
+end
+
+-- Not done yet, and this character is high enough to take it.
+function Writs:CanDeliver(writ)
+  return not self:IsDone(writ) and self:LevelOK(writ)
+end
+
+function Writs:DoneCount()
+  local n = 0
+  for _, writ in ipairs(list) do if self:IsDone(writ) then n = n + 1 end end
+  return n
 end
 
 function Writs:HaveItemCount(writ)
@@ -263,12 +299,19 @@ function Writs:HaveItemCount(writ)
 end
 
 -- Summary for the minimap tooltip and window header.
+--   done / total     orders this character has done
+--   doneToday, repToday    handed in today
+--   ready, readyRep  in your bags, and you can hand them in
+--   tooLow           in your bags, but this character's level is too low
+--   spare            copies you can't hand in on this character: done orders, and second copies
 function Writs:Summary()
-  local s = { doneToday = 0, repToday = 0, inBags = 0, readyRep = 0, ready = 0, blocked = 0, byTier = { J = 0, E = 0, A = 0 } }
+  local s = { done = 0, total = #list, doneToday = 0, repToday = 0, inBags = 0, readyRep = 0, ready = 0, tooLow = 0, spare = 0,
+    byTier = { J = 0, E = 0, A = 0 } }
   for _, writ in ipairs(list) do
-    local done = self:IsDoneToday(writ)
+    local done = self:IsDone(writ)
     local rep = self:GetRep(writ) or 0
-    if done then
+    if done then s.done = s.done + 1 end
+    if self:DoneToday(writ) then
       s.doneToday = s.doneToday + 1
       s.repToday = s.repToday + rep
     end
@@ -277,10 +320,15 @@ function Writs:Summary()
       s.inBags = s.inBags + carried
       if writ.tier then s.byTier[writ.tier] = s.byTier[writ.tier] + carried end
       if done then
-        s.blocked = s.blocked + 1 -- already delivered today, wait for the reset
+        s.spare = s.spare + carried
       else
-        s.ready = s.ready + 1
-        s.readyRep = s.readyRep + rep
+        s.spare = s.spare + carried - 1
+        if self:LevelOK(writ) then
+          s.ready = s.ready + 1
+          s.readyRep = s.readyRep + rep
+        else
+          s.tooLow = s.tooLow + 1
+        end
       end
     end
   end
@@ -295,7 +343,15 @@ function Writs:Summary()
   s.receipts = inv:BagCount(S.receipt)
   s.quills = inv:BagCount(S.quill)
   s.label = self:LabelState()
+  s.quests = self:SupplyQuests()
   return s
+end
+
+local function LabelCarried()
+  for _, id in ipairs(ns.Data.SUPPLY.labels) do
+    if ns.Inventory:BagCount(id) > 0 then return true end
+  end
+  return false
 end
 
 -- The one-time Shipping Label quest: "carried" (the label is in your bags), "todo" (not done on
@@ -303,14 +359,239 @@ end
 function Writs:LabelState()
   local info = ns.Reputation:GetFactionInfo()
   if not (info and info.labelQuest) then return nil end
-  for _, id in ipairs(ns.Data.SUPPLY.labels) do
-    if ns.Inventory:BagCount(id) > 0 then return "carried" end
-  end
+  if LabelCarried() then return "carried" end
   if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and not C_QuestLog.IsQuestFlaggedCompleted(info.labelQuest) then
     return "todo"
   end
   return nil
 end
+
+---------------------------------------------------------------------------
+-- One-time supply quests at the crate officer (Marcy Baker / Dokimi): the Shipping Label, then
+-- "You're Hired!" (3 more stocked crates) and "Special Deliveries" (3 writs), added by the
+-- hotfixes of December 8, 2026. The two new quests' IDs aren't public yet: HCraft recognises them
+-- by their rewards (a Sealed Journeyman's Writ; a choice of sealed writs) when a character sees,
+-- takes or hands in one, and keeps them for all your characters.
+---------------------------------------------------------------------------
+local SUPPLY_STEPS = { "label", "hired", "special" }
+
+function Writs:SupplyQuestID(key)
+  local info = ns.Reputation:GetFactionInfo()
+  if not info then return nil end
+  if key == "label" then return info.labelQuest end
+  local learned = ns.db.supplyQuests[info.side]
+  return info[key .. "Quest"] or (learned and learned[key])
+end
+
+-- Each step: { key, questID, state, rep, favor, have, need }. state is "done", "ready" (complete:
+-- hand it in), "active" (in your log), "carried" (the label is in your bags), "open" (you can
+-- take it), "locked" (do the one before first) or "unknown" (open, unless you've done it already:
+-- HCraft hasn't seen this quest yet). rep includes this character's reputation bonus.
+function Writs:SupplyQuests()
+  local info = ns.Reputation:GetFactionInfo()
+  if not info then return nil end
+  local QL, S = C_QuestLog, ns.Data.SUPPLY
+  local out, prevDone = {}, true
+  for i, key in ipairs(SUPPLY_STEPS) do
+    local id = self:SupplyQuestID(key)
+    local step = { key = key, questID = id, need = S[key .. "Need"], favor = S[key .. "Favor"],
+      rep = math.floor(S[key .. "Rep"] * self:RepBonus() + 0.5) }
+    if id and QL and QL.IsQuestFlaggedCompleted and QL.IsQuestFlaggedCompleted(id) then
+      step.state = "done"
+    elseif id and QL and QL.GetLogIndexForQuestID and QL.GetLogIndexForQuestID(id) then
+      step.state = (QL.ReadyForTurnIn and QL.ReadyForTurnIn(id)) and "ready" or "active"
+      local objectives = QL.GetQuestObjectives and QL.GetQuestObjectives(id)
+      local o = type(objectives) == "table" and objectives[1]
+      if o and type(o.numFulfilled) == "number" and type(o.numRequired) == "number" then
+        step.have, step.need = o.numFulfilled, o.numRequired
+      end
+    elseif key == "label" and LabelCarried() then
+      step.state = "carried"
+    elseif not prevDone then
+      step.state = "locked"
+    else
+      step.state = id and "open" or "unknown"
+    end
+    if key == "special" and not step.have and step.state ~= "done" then
+      -- writs delivered since the hotfixes count before you take the quest
+      step.have = math.min(step.need, self:DoneCount())
+    end
+    prevDone = step.state == "done"
+    out[i] = step
+  end
+  return out
+end
+
+-- The quest's name: the game's own title once known, else the English one.
+function Writs:SupplyQuestName(step)
+  local id = step.questID
+  local title = id and C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)
+  if type(title) == "string" and title ~= "" and not U.IsSecret(title) then return title end
+  if step.key == "label" then return U.LocalItemName(ns.Data.SUPPLY.labels[1], "Shipping Label") end
+  return ns.Data.SUPPLY.titles[step.key]
+end
+
+-- What to do next for one step, as a short coloured line.
+function Writs:SupplyQuestStatus(step, steps)
+  local info = ns.Reputation:GetFactionInfo()
+  local npc = info and info.crateNPC or "?"
+  local rep = U.Commas(step.rep)
+  local counted = step.key == "special" and step.have
+    and U.Color(U.COLOR.gray, L[" (%d/%d writs done)"]:format(step.have, step.need)) or ""
+  if step.state == "done" then
+    return U.Color(U.COLOR.green, L["done"])
+  elseif step.state == "ready" then
+    return U.Color(U.COLOR.yellow, L["complete: hand it in to %s (+%s rep)"]:format(npc, rep))
+  elseif step.state == "active" then
+    local text = step.key == "hired" and L["%d/%d crates handed in"] or L["%d/%d writs delivered"]
+    return U.Color(U.COLOR.white, text:format(step.have or 0, step.need or 0))
+  elseif step.state == "carried" then
+    return U.Color(U.COLOR.yellow, L["in your bags: hand it to %s (+%s rep)"]:format(npc, rep))
+  elseif step.state == "locked" then
+    local prev = steps and steps[step.key == "special" and 2 or 1]
+    return U.Color(U.COLOR.gray, L["after %s"]:format(prev and self:SupplyQuestName(prev) or "?")) .. counted
+  elseif step.key == "label" then
+    return U.Color(U.COLOR.green, L["+%s rep: it comes with your first crate"]:format(rep))
+  elseif step.state == "unknown" then
+    return U.Color(U.COLOR.green, L["+%s rep at %s, if not done yet"]:format(rep, npc)) .. counted
+  end
+  return U.Color(U.COLOR.green, L["+%s rep at %s"]:format(rep, npc)) .. counted
+end
+
+-- One line for the window header when a supply quest wants something from you now, else nil.
+function Writs:SupplyHeaderText()
+  local steps = self:SupplyQuests()
+  if not steps then return nil end
+  for _, step in ipairs(steps) do
+    if step.state == "carried" then
+      return U.Color(U.COLOR.yellow, L["Shipping Label in your bags: hand it in for +%s rep"]:format(U.Commas(step.rep)))
+    elseif step.state == "ready" then
+      return U.Color(U.COLOR.yellow, L["%s is complete: hand it in for +%s rep"]:format(self:SupplyQuestName(step), U.Commas(step.rep)))
+    end
+  end
+  return nil
+end
+
+-- Recognising the two new quests ---------------------------------------------------------------
+local sealedTier
+local function SealedTier(itemID)
+  if not sealedTier then
+    sealedTier = {}
+    for _, sw in ipairs(ns.Data.SEALED_WRITS) do sealedTier[sw.itemID] = sw.tier end
+  end
+  return itemID and sealedTier[itemID]
+end
+
+-- "special" offers a choice of sealed writs; "hired" gives a Sealed Journeyman's Writ.
+local function KindFromRewards(rewards, choices)
+  local n = 0
+  for _, id in ipairs(choices) do if SealedTier(id) then n = n + 1 end end
+  if n >= 2 then return "special" end
+  for _, id in ipairs(rewards) do if SealedTier(id) == "J" then return "hired" end end
+  return nil
+end
+
+local function KindFromTitle(title)
+  if type(title) ~= "string" or U.IsSecret(title) then return nil end
+  title = title:gsub("\226\128\153", "'"):lower() -- a typographic apostrophe counts too
+  for kind, t in pairs(ns.Data.SUPPLY.titles) do
+    if title == t:lower() then return kind end
+  end
+  return nil
+end
+
+function Writs:LearnSupplyQuest(questID, kind, how)
+  local info = ns.Reputation:GetFactionInfo()
+  if not (info and type(questID) == "number" and questID > 0 and kind) then return end
+  if questID == info.labelQuest or byQuest[questID] or info[kind .. "Quest"] then return end
+  local t = ns.db.supplyQuests[info.side] or {}
+  ns.db.supplyQuests[info.side] = t
+  if t[kind] == questID or (t[kind] and how == "title") then return end
+  t[kind] = questID
+  ns:Log("I", ("supply quest %s = %d (%s, from %s)"):format(kind, questID, info.side, how))
+  ns:Fire("WRITS_UPDATED")
+end
+
+local function ItemList(count, info, ...)
+  local ids = {}
+  for i = 1, (count and count(...)) or 0 do
+    local id = select(6, info(i, ...))
+    if type(id) == "number" then ids[#ids + 1] = id end
+  end
+  return ids
+end
+
+-- The quest window (offer or reward) shows a quest: is it one of the two?
+local function CheckQuestFrame(how)
+  local questID = GetQuestID and GetQuestID()
+  if not questID or questID == 0 or byQuest[questID] then return end
+  local rewards, choices = {}, {}
+  if GetQuestItemInfo then
+    rewards = ItemList(GetNumQuestRewards and function() return GetNumQuestRewards() end, function(i) return GetQuestItemInfo("reward", i) end)
+    choices = ItemList(GetNumQuestChoices and function() return GetNumQuestChoices() end, function(i) return GetQuestItemInfo("choice", i) end)
+  end
+  local kind = KindFromRewards(rewards, choices)
+  if kind then Writs:LearnSupplyQuest(questID, kind, how) return end
+  kind = KindFromTitle(GetTitleText and GetTitleText())
+  if kind then Writs:LearnSupplyQuest(questID, kind, "title") end
+end
+Writs.CheckQuestFrame = CheckQuestFrame
+
+-- Quests in your log.
+function Writs:LearnSupplyQuestsFromLog()
+  local QL = C_QuestLog
+  if not (QL and QL.GetNumQuestLogEntries and QL.GetInfo) then return end
+  for i = 1, QL.GetNumQuestLogEntries() or 0 do
+    local entry = QL.GetInfo(i)
+    local id = entry and not entry.isHeader and entry.questID
+    if id and not byQuest[id] then
+      local rewards = GetQuestLogRewardInfo and ItemList(GetNumQuestLogRewards, GetQuestLogRewardInfo, id) or {}
+      local choices = GetQuestLogChoiceInfo and ItemList(GetNumQuestLogChoices, GetQuestLogChoiceInfo, id) or {}
+      local kind = KindFromRewards(rewards, choices)
+      if kind then
+        self:LearnSupplyQuest(id, kind, "quest log")
+      else
+        kind = KindFromTitle(entry.title or (QL.GetTitleForQuestID and QL.GetTitleForQuestID(id)))
+        if kind then self:LearnSupplyQuest(id, kind, "title") end
+      end
+    end
+  end
+end
+
+-- Done before HCraft knew them: look among the quests this character has completed, by their
+-- English titles (English clients; other clients learn them when a character takes one).
+local titlePending = {}
+function Writs:FindSupplyQuestsByTitle()
+  local QL = C_QuestLog
+  local info = ns.Reputation:GetFactionInfo()
+  if not (info and info.labelQuest and ns.isEnglish and QL and QL.GetAllCompletedQuestIDs and QL.GetTitleForQuestID) then return end
+  if self:SupplyQuestID("hired") and self:SupplyQuestID("special") then return end
+  local ok, ids = pcall(QL.GetAllCompletedQuestIDs)
+  if not ok or type(ids) ~= "table" then return end
+  local asked = 0
+  for _, id in ipairs(ids) do
+    if type(id) == "number" and id > info.labelQuest and id < info.labelQuest + 20000 and not byQuest[id] then
+      local title = QL.GetTitleForQuestID(id)
+      if title then
+        local kind = KindFromTitle(title)
+        if kind then self:LearnSupplyQuest(id, kind, "title") end
+      elseif QL.RequestLoadQuestByID and asked < 40 then
+        asked = asked + 1
+        titlePending[id] = true
+        ns.After(0.1 * asked, function() QL.RequestLoadQuestByID(id) end, "supply quest title")
+      end
+    end
+  end
+end
+
+function Writs:OnSupplyTitleLoaded(questID, success)
+  if not titlePending[questID] then return end
+  titlePending[questID] = nil
+  local kind = success and KindFromTitle(C_QuestLog.GetTitleForQuestID(questID))
+  if kind then self:LearnSupplyQuest(questID, kind, "title") end
+end
+
+ns:On("QUEST_DETAIL", function() CheckQuestFrame("quest offer") end)
 
 function Writs:Zones()
   local seen, zones = {}, {}
@@ -330,11 +611,11 @@ end
 
 ---------------------------------------------------------------------------
 -- Filtering and grouping (shared by the window tab and the auction house tab)
---   opts.rep      = 75 | 125 | 200 | nil
+--   opts.rep      = tier ("J" | "E" | "A") or nil
 --   opts.zone     = zone name, "continent:Kalimdor", "continent:Eastern Kingdoms" or nil
 --   opts.prof     = profession or nil
 --   opts.inBags   = only writs you carry
---   opts.hideDone = hide orders already delivered today
+--   opts.hideDone = hide orders this character has done
 --   opts.search   = text to find in item, customer or zone
 ---------------------------------------------------------------------------
 function Writs:Filter(opts)
@@ -344,16 +625,13 @@ function Writs:Filter(opts)
   local continent = opts.zone and opts.zone:match("^continent:(.+)$")
   for _, writ in ipairs(list) do
     local ok = true
-    if opts.rep and (self:GetRep(writ) or 0) ~= opts.rep then
-      -- compare on the tier's base reputation so learned averages don't drop a writ
-      ok = writ.tier and ns.Data.WRIT_REP[writ.tier] == opts.rep
-    end
+    if opts.rep then ok = writ.tier == opts.rep end
     if ok and opts.zone then
       if continent then ok = self:Continent(writ) == continent else ok = writ.zone == opts.zone end
     end
     if ok and opts.prof then ok = writ.prof == opts.prof end
     if ok and opts.inBags then ok = ns.Inventory:GetWritCount(writ.itemID) > 0 end
-    if ok and opts.hideDone then ok = not self:IsDoneToday(writ) end
+    if ok and opts.hideDone then ok = not self:IsDone(writ) end
     if ok and search then
       local hay = ((writ.name or "") .. " " .. (writ.npc or "") .. " " .. (writ.zone or "") .. " " .. (writ.prof or "")):lower()
       if not ns.isEnglish then -- the names the player sees, too
@@ -431,8 +709,15 @@ local function WritFromQuest(questID)
   return writ
 end
 
+-- The tier whose reputation (with this character's bonus) is nearest to a turn-in's.
 local function TierFromRep(amount)
-  if amount >= 190 then return "A" elseif amount >= 110 then return "E" else return "J" end
+  local bonus = Writs:RepBonus()
+  local best, bestDiff
+  for tier, base in pairs(ns.Data.WRIT_REP) do
+    local diff = math.abs(amount / bonus - base)
+    if not bestDiff or diff < bestDiff then best, bestDiff = tier, diff end
+  end
+  return best
 end
 
 local function RecordRep(writ, amount)
@@ -445,12 +730,19 @@ local function RecordRep(writ, amount)
     writ.tier = TierFromRep(amount)
     l.tier = writ.tier
   end
-  -- what this character gets per tier, and its bonus over the guide value (in 5% steps)
+  -- what this character gets per tier, and its bonus over the guide value (in 5% steps). A
+  -- reward far from the guide value means Blizzard changed it: keep what you got for this tier,
+  -- but don't turn it into a bonus for the other tiers.
   local base = ns.Data.WRIT_REP[writ.tier]
   local ratio = base and amount / base
-  if ratio and ratio >= 0.8 and ratio <= 2.5 then
+  if ratio and ratio >= 0.5 and ratio <= 3 then
     ns.char.tierRep[writ.tier] = amount
-    ns.char.repBonus = math.floor(ratio * 20 + 0.5) / 20
+    if ratio >= 0.9 and ratio <= 1.5 then
+      ns.char.repBonus = math.floor(ratio * 20 + 0.5) / 20
+    else
+      ns:Log("W", ("writ %s gave %d reputation, but HCraft's %s value is %d: has Blizzard changed it?"):format(
+        writ.name or writ.itemID, amount, writ.tier, base))
+    end
   end
 end
 
@@ -503,7 +795,7 @@ ns:On("QUEST_COMPLETE", function()
   local questID = GetQuestID and GetQuestID()
   if not questID or questID == 0 then return end
   local writ = WritFromQuest(questID)
-  if not writ then return end
+  if not writ then CheckQuestFrame("quest reward") return end
   pending = { writ = writ, questID = questID, npc = UnitName("npc") }
   -- Remember the reward items: they are the coin pouches.
   if GetNumQuestRewards and GetQuestItemLink then
@@ -605,10 +897,13 @@ ns:Subscribe("LOGIN", function()
   ns.After(3, function() Writs:VerifyQuestIDs() end, "writ quest check")
 end)
 
-ns:AddCommand("writs", L["print today's writ summary"], function()
+ns:AddCommand("writs", L["print a summary of your writs"], function()
   local s = Writs:Summary()
-  ns:Print((L["today: %d writs turned in (+%d rep). In bags: %d ready (+%d rep), %d waiting for reset."])
-    :format(s.doneToday, s.repToday, s.ready, s.readyRep, s.blocked))
+  ns:Print((L["%d of %d writs done on this character. Today: %d turned in (+%d rep). In bags: %d ready (+%d rep), %d need a higher level, %d spare copies."])
+    :format(s.done, s.total, s.doneToday, s.repToday, s.ready, s.readyRep, s.tooLow, s.spare))
+  for _, step in ipairs(s.quests or {}) do
+    if step.state ~= "done" then ns:Print(("%s: %s"):format(Writs:SupplyQuestName(step), Writs:SupplyQuestStatus(step, s.quests))) end
+  end
 end)
 
 ns:AddDiagnostic("writs", function()
@@ -618,17 +913,20 @@ ns:AddDiagnostic("writs", function()
     if w.questID then withQuest = withQuest + 1 end
     if ns.Inventory:GetWritCount(w.itemID) > 0 then inBags = inBags + 1 end
   end
-  ns:Log("I", ("writs: %d known, %d with quest IDs, %d in bags | today %d delivered (+%d rep), %d ready (+%d rep), %d waiting for reset | sealed J/E/A %d/%d/%d | learned item IDs: %d"):format(
-    #Writs:All(), withQuest, inBags, s.doneToday, s.repToday, s.ready, s.readyRep, s.blocked or 0,
+  ns:Log("I", ("writs: %d known, %d with quest IDs, %d in bags | done %d | today %d delivered (+%d rep) | %d ready (+%d rep), %d too high, %d spare | sealed J/E/A %d/%d/%d | learned item IDs: %d"):format(
+    #Writs:All(), withQuest, inBags, s.done, s.doneToday, s.repToday, s.ready, s.readyRep, s.tooLow, s.spare,
     s.sealed.J or 0, s.sealed.E or 0, s.sealed.A or 0, U.Count(ns.db.items)))
   local derived, verified, done = 0, 0, {}
   for _, w in ipairs(Writs:All()) do
     if w.questDerived then derived = derived + 1 end
     if w.questVerified then verified = verified + 1 end
-    if Writs:IsDoneToday(w) then done[#done + 1] = ("%s (%s)"):format(w.name or "?", tostring(w.questID)) end
+    if Writs:IsDone(w) then done[#done + 1] = tostring(w.questID or w.itemID) end
   end
-  ns:Log("I", ("writ quest IDs: %d derived from the item ID, %d confirmed by title | delivered today: %s"):format(
-    derived, verified, #done > 0 and table.concat(done, ", ") or "none"))
+  ns:Log("I", ("writ quest IDs: %d derived from the item ID, %d confirmed by title | done: %s"):format(
+    derived, verified, #done > 0 and table.concat(done, " ") or "none"))
+  local q = {}
+  for _, step in ipairs(s.quests or {}) do q[#q + 1] = ("%s %s %s"):format(step.key, tostring(step.questID), step.state) end
+  ns:Log("I", ("supply quests: %s | level %s"):format(#q > 0 and table.concat(q, ", ") or "no faction", tostring(UnitLevel and UnitLevel("player"))))
   local spots, maps = 0, {}
   for _, l in pairs(ns.db.writs) do if l.pos then spots = spots + 1 end end
   for zone, id in pairs(ns.db.zoneMaps) do maps[#maps + 1] = ("%s=%s"):format(zone, tostring(id)) end
@@ -678,9 +976,13 @@ local function QueueZoneCheck(delay)
   ns.After(delay or 2, function()
     zoneCheckQueued = false
     Writs:LearnZonesFromQuestLog()
+    Writs:LearnSupplyQuestsFromLog()
   end, "writ zone check")
 end
-ns:Subscribe("LOGIN", function() QueueZoneCheck(6) end)
+ns:Subscribe("LOGIN", function()
+  QueueZoneCheck(6)
+  ns.After(8, function() Writs:FindSupplyQuestsByTitle() end, "supply quest search")
+end)
 ns:On("QUEST_ACCEPTED", function() QueueZoneCheck(1) end)
 ns:On("QUEST_LOG_UPDATE", function() QueueZoneCheck(10) end)
 
@@ -799,7 +1101,7 @@ function Writs:NearestReady()
   local hereContinent = here and ContinentOf(here.m)
   local best, bestScore
   for _, writ in ipairs(list) do
-    if ns.Inventory:GetWritCount(writ.itemID) > 0 and not self:IsDoneToday(writ) then
+    if ns.Inventory:GetWritCount(writ.itemID) > 0 and self:CanDeliver(writ) then
       local loc = self:Location(writ)
       local score = 3000
       if loc and here and loc.mapID == here.m then
@@ -819,7 +1121,7 @@ end
 ns:AddCommand("way", L["waypoint to the nearest writ in your bags you can deliver"], function()
   local writ = Writs:NearestReady()
   if not writ then
-    ns:Print(L["no writ in your bags to deliver today."])
+    ns:Print(L["no writ in your bags you can deliver."])
     return
   end
   Writs:SetWaypoint(writ)

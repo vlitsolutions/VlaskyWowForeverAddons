@@ -30,7 +30,12 @@ M.AddItem(9224, "Elixir of Demonslaying", false) -- Forever's writ wants "Potion
 M.AddItem(248712, "Waylaid Crate: Artisan Ingots", false)
 M.items[248712].quality = 2
 -- 0.1.0 saved prices under an empty realm name ("-Alliance"); 0.1.1 moves them
-HCraftDB = { prices = { ["-" .. SIDE] = { [1] = { t = 1, total = 0, src = "old" } } }, lastFullScan = { ["-" .. SIDE] = 1 } }
+HCraftDB = { prices = { ["-" .. SIDE] = { [1] = { t = 1, total = 0, src = "old" } } }, lastFullScan = { ["-" .. SIDE] = 1 },
+  -- learned under the old writ rules (before the hotfixes of December 8, 2026)
+  coin = { J = { sum = 3000, n = 1 } }, writs = { [264017] = { rep = { sum = 75, n = 1 }, npc = "Short John Mithril" } },
+  window = { ahWritsFilter = { group = "zone", hideDone = false } } }
+-- 0.4.1 measured a new 225 Expert reward against the old 125: a fake +80% bonus
+HCraftCharDB = { tierRep = { J = 82, E = 225 }, repBonus = 1.8 }
 -- some items known to the client
 M.AddItem(264017, "Craftsman's Writ: Lesser Troll's Blood Elixir")
 M.AddItem(264118, "Craftsman's Writ: Greater Fire Protection Potion", false) -- needs loading
@@ -56,6 +61,12 @@ check(ns.db.prices["Forever-" .. SIDE][1] and ns.db.prices["-" .. SIDE] == nil, 
 check(ns.db.lastFullScan["Forever-" .. SIDE] == 1 and ns.db.lastFullScan["-" .. SIDE] == nil, "0.1.0 scan time moved")
 local d = ns.Reputation:Get()
 check(d and d.standing == "Friendly" and d.cur == 1250 and d.need == 6000, "standing parsed")
+-- the writ rules of December 8: what was learned under the old ones is dropped once
+check(next(ns.db.coin) == nil and ns.db.writs[264017].rep == nil and ns.db.writs[264017].npc == "Short John Mithril",
+  "old coin and reputation averages dropped, the rest kept")
+check(ns.db.window.ahWritsFilter.hideDone == true and ns.db.writRules == 2, "the AH tab hides done orders")
+check(ns.char.tierRep.J == nil and ns.char.tierRep.E == 225 and ns.char.repBonus == 1, "an old-size reward dropped, a new-size one kept, the fake bonus gone")
+check(ns.char.writRules == 2, "migrated once per character")
 
 ---------------------------------------------------------------------------
 section("writ data, filters and grouping")
@@ -74,10 +85,10 @@ local groups = ns.Writs:Group(ns.Writs:Filter({}), "zone")
 local byTitle = {}
 for _, g in ipairs(groups) do byTitle[g.title] = g end
 check(byTitle["Stranglethorn Vale"] and #byTitle["Stranglethorn Vale"].writs == 5, "STV has 5 writs")
-check(byTitle["Stranglethorn Vale"].rep == 75, "STV is a 75-rep zone")
+check(byTitle["Stranglethorn Vale"].rep == 175, "STV is a 175-rep zone")
 check(byTitle["Stranglethorn Vale"].continent == "Eastern Kingdoms", "STV is in the Eastern Kingdoms")
-check(byTitle["Moonglade"] and byTitle["Moonglade"].rep == 125 and #byTitle["Moonglade"].writs == 5, "Moonglade 125 x5")
-check(byTitle["Winterspring"] and byTitle["Winterspring"].rep == 200 and #byTitle["Winterspring"].writs == 6, "Winterspring 200 x6 (Frostsaber Boots, Flask of Chromatic Resistance)")
+check(byTitle["Moonglade"] and byTitle["Moonglade"].rep == 225 and #byTitle["Moonglade"].writs == 5, "Moonglade 225 x5")
+check(byTitle["Winterspring"] and byTitle["Winterspring"].rep == 300 and #byTitle["Winterspring"].writs == 6, "Winterspring 300 x6 (Frostsaber Boots, Flask of Chromatic Resistance)")
 check(byTitle["Mount Hyjal"] and byTitle["Mount Hyjal"].continent == "Kalimdor", "Mount Hyjal is a Kalimdor zone (Field Repair Bot 74A)")
 local unknownCustomers = 0
 for _, w in ipairs(ns.Data.Writs) do if not w.npc then unknownCustomers = unknownCustomers + 1 end end
@@ -91,13 +102,27 @@ for i, g in ipairs(groups) do
   if g.continent == "Eastern Kingdoms" and not firstEK then firstEK = i end
 end
 check(lastKal < firstEK, "Kalimdor zones listed first")
-check(#ns.Writs:Filter({ rep = 200 }) == 45, "rep 200 filter")
-check(#ns.Writs:Filter({ rep = 75, zone = "continent:Kalimdor" }) == 15, "75 rep in Kalimdor = Ashenvale+Stonetalon+Thousand Needles")
+check(#ns.Writs:Filter({ rep = "A" }) == 45, "Artisan filter")
+check(#ns.Writs:Filter({ rep = "J", zone = "continent:Kalimdor" }) == 15, "Journeyman in Kalimdor = Ashenvale+Stonetalon+Thousand Needles")
 check(#ns.Writs:Filter({ zone = "Stranglethorn Vale" }) == 5, "zone filter")
-check(#ns.Writs:Filter({ prof = "Engineering", rep = 125 }) == 12, "profession + rep filter")
+check(#ns.Writs:Filter({ prof = "Engineering", rep = "E" }) == 12, "profession + tier filter")
 check(#ns.Writs:Filter({ search = "kixxle" }) == 5, "search by customer")
 local repGroups = ns.Writs:Group(ns.Writs:All(), "rep")
 check(#repGroups == 3 and repGroups[1].key == "rep:J", "group by reputation tier")
+-- level limits since December 8: Expert orders need 20, Artisan 35
+do
+  local Wr, V = ns.Writs, ns.UI.WritView
+  local expert, artisan, journey = Wr:Get(264069), Wr:Get(264118), Wr:Get(264017)
+  M.level = 25
+  check(Wr:LevelOK(expert) and not Wr:LevelOK(artisan) and Wr:LevelOK(journey), "level 25: Expert yes, Artisan not yet")
+  check(not Wr:CanDeliver(artisan) and V.Dim(artisan) and V.Status(artisan):find("35", 1, true), "the Artisan order is greyed out and shows the level it needs")
+  M.level = 60
+  check(Wr:CanDeliver(artisan) and not V.Dim(artisan), "level 60: every order")
+  -- filters saved by 0.4.x held the reputation number; they become the tier
+  local old = { rep = 125 }
+  V.FilterBar(UIParent, old, function() end)
+  check(old.rep == "E", "a saved 125-rep filter becomes the Expert filter")
+end
 
 ---------------------------------------------------------------------------
 section("bags: writs, crafted items, crates")
@@ -130,7 +155,7 @@ check(ns.Crates:Status(fabrics).sealed == 1 and ns.Crates:Status(fabrics).state 
 local cs = ns.Crates:Summary()
 check(cs.sealed == 1 and cs.sealedFavor == 30 and cs.unread == 2 and cs.fillable == 1, "crate summary")
 local s = ns.Writs:Summary()
-check(s.ready == 1 and s.readyRep == 75 and s.sealed.J == 3, "writ summary in bags")
+check(s.ready == 1 and s.readyRep == 175 and s.sealed.J == 3, "writ summary in bags")
 
 ---------------------------------------------------------------------------
 section("unnamed order resolves from item data")
@@ -150,24 +175,25 @@ M.questRewards = { 284584 }
 M.FireEvent("QUEST_ACCEPTED", 70001)
 M.FireEvent("QUEST_COMPLETE")
 M.FireEvent("QUEST_TURNED_IN", 70001, 0, 0)
-M.factions[FID].currentStanding = 4325
+M.factions[FID].currentStanding = 4425
 M.FireEvent("UPDATE_FACTION")
 M.Advance(1)
-check(ns.Writs:IsDoneToday(stv), "writ marked delivered today")
+check(ns.Writs:IsDone(stv) and ns.Writs:DoneToday(stv), "the writ is done for good, and counted today")
 local l = ns.db.writs[264017]
-check(l.rep and l.rep.n == 1 and l.rep.sum == 75, "rep recorded after the turn-in")
+check(l.rep and l.rep.n == 1 and l.rep.sum == 175, "rep recorded after the turn-in")
+check(ns.char.tierRep.J == 175 and ns.char.repBonus == 1, "175 for a Journeyman writ: no bonus")
 check(l.zone == "Stranglethorn Vale" and l.npc == "Short John Mithril", "zone and customer learned")
-check(ns.Reputation:GainedToday() == 75, "today's rep")
+check(ns.Reputation:GainedToday() == 175, "today's rep")
 -- reputation arriving before the turn-in event
 local other = ns.Writs:Get(264035)
 M.questTitles[70002] = "Craftsman's Writ: Gnomish Universal Remote"
 M.questID = 70002
 M.FireEvent("QUEST_COMPLETE")
-M.factions[FID].currentStanding = 4400
+M.factions[FID].currentStanding = 4600
 M.FireEvent("UPDATE_FACTION")
 M.FireEvent("QUEST_TURNED_IN", 70002, 0, 0)
 M.Advance(1)
-check(ns.db.writs[264035].rep and ns.db.writs[264035].rep.sum == 75, "rep recorded when it arrives first")
+check(ns.db.writs[264035].rep and ns.db.writs[264035].rep.sum == 175, "rep recorded when it arrives first")
 check(#ns.char.pouchQueue == 2, "two pouches queued")
 -- open a coin pouch
 M.loot = { "Item-1-0-ABC" }
@@ -180,11 +206,12 @@ check(ns.db.coin.J and ns.db.coin.J.sum == 3500 and ns.db.coin.J.n == 1, "coin p
 local avg, observed = ns.Writs:GetCoin("J")
 check(avg == 3500 and observed, "observed coin average used")
 local sum = ns.Writs:Summary()
-check(sum.doneToday == 2 and sum.repToday == 150, "summary after turn-ins")
--- daily reset rolls over
+check(sum.done == 2 and sum.doneToday == 2 and sum.repToday == 350, "summary after turn-ins")
+-- the daily reset: today's count starts again, the orders stay done
 M.Advance(7 * 3600)
 M.resetIn = 23 * 3600
-check(not ns.Writs:IsDoneToday(other), "new day: writ available again")
+check(ns.Writs:IsDone(other) and not ns.Writs:DoneToday(other), "a new day: still done (each order once), not counted today")
+check(ns.Writs:Summary().doneToday == 0, "today's count starts again")
 
 ---------------------------------------------------------------------------
 section("writs delivered before the addon saw them")
@@ -194,11 +221,11 @@ check(hg.questID == 94240 and hg.questVerified, "quest ID derived from the item 
 check(rlh.questID == 94346 and rlh.questVerified and M.questRequests >= 1, "uncached quest title requested, then confirmed")
 check(wrong.questID == nil, "a derived quest ID whose title doesn't match is dropped")
 check(ns.Writs:Get(264160).questID == 94360 and ns.Writs:Get(264011).questID == 94004, "every writ gets a quest ID (264011 is an exception)")
-check(not ns.Writs:IsDoneToday(hg), "not delivered yet")
-M.completed[94240] = true -- turned in earlier today, before the addon was installed
-check(ns.Writs:IsDoneToday(hg), "a writ delivered before install shows as delivered today")
+check(not ns.Writs:IsDone(hg), "not delivered yet")
+M.completed[94240] = true -- handed in before the addon was installed
+check(ns.Writs:IsDone(hg) and not ns.Writs:DoneToday(hg), "a writ done before install shows as done")
 local s2 = ns.Writs:Summary()
-check(s2.doneToday == 1, "counted in today's summary (" .. s2.doneToday .. ")")
+check(s2.done == 3 and s2.doneToday == 0, "counted as done (" .. s2.done .. ")")
 M.completed[94240] = nil
 
 ---------------------------------------------------------------------------
@@ -298,7 +325,7 @@ M.knownRecipes = { [91000] = true }
 M.FireEvent("NEW_RECIPE_LEARNED") -- known recipes are re-read from tooltips after learning one
 wc = ns.Pricing:WritCost(stv)
 check(wc.recipeKnown and wc.total == 14500, "known recipe shown as known")
-check(wc.repPerGold and math.abs(wc.repPerGold - 75 / 1.45) < 0.01, "rep per gold")
+check(wc.repPerGold and math.abs(wc.repPerGold - 175 / 1.45) < 0.01, "rep per gold")
 
 -- targeted refresh with a commodity, an item and one that never answers
 M.searchResults[765] = { commodity = true, list = { { 18, 50 }, { 22, 100 } } }
@@ -496,6 +523,20 @@ ns.db.recipeInfo["Tailoring:Testweave Robe"] = { src = "tooltip", reagents = { {
 check(RI:Get("Tailoring", "Testweave Robe").src == "schematic", "built-in profession-window data beats a tooltip")
 ns.db.recipeInfo["Tailoring:Testweave Robe"] = { src = "tradeskill", reagents = { { id = 2996, name = "Bolt of Linen Cloth", n = 5 } } }
 check(RI:Get("Tailoring", "Testweave Robe").src == "tradeskill", "your own profession window beats the built-in data")
+-- the December 8, 2026 hotfixes made many reputation recipes cheaper to craft: a reading taken since
+-- then beats older data from a better source, if every reagent has an item ID
+local CHANGED = ns.Data.RECIPES_CHANGED_AT
+ns.db.recipeInfo["Tailoring:Testweave Robe"] = { src = "tooltip", t = CHANGED + 60, reagents = { { id = 2996, name = "Bolt of Linen Cloth", n = 2 } } }
+check(RI:Get("Tailoring", "Testweave Robe").reagents[1].n == 2, "a reading since the recipe changes beats the older built-in data")
+ns.db.recipeInfo["Tailoring:Testweave Robe"].reagents = { { name = "Leinenstoffballen", n = 2 } }
+check(RI:Get("Tailoring", "Testweave Robe").src == "schematic", "but not with reagent names only")
+ns.db.recipeInfo["Tailoring:Testweave Robe"] = { src = "tradeskill", t = CHANGED - 60, reagents = { { id = 2996, name = "Bolt of Linen Cloth", n = 4 } } }
+RI:Record("Tailoring", "Testweave Robe", { reagents = { { id = 2996, n = 2 } } }, "tooltip")
+check(ns.db.recipeInfo["Tailoring:Testweave Robe"].src == "tooltip" and RI:Get("Tailoring", "Testweave Robe").reagents[1].n == 2,
+  "a profession-window reading from before the change gives way to a fresh tooltip")
+RI:Record("Tailoring", "Testweave Robe", { reagents = { { id = 2996, n = 3 } } }, "tradeskill")
+RI:Record("Tailoring", "Testweave Robe", { reagents = { { id = 2996, n = 9 } } }, "tooltip")
+check(RI:Get("Tailoring", "Testweave Robe").reagents[1].n == 3, "a fresh profession-window reading still beats a later tooltip")
 ns.Data.RecipeDetails["Tailoring:Testweave Robe"], ns.db.recipeInfo["Tailoring:Testweave Robe"] = nil, nil
 check(InLog("recipe tooltips:"), "recipe tooltip reading logged")
 -- the profession window: exact IDs for every Merchant's Favor recipe it lists
@@ -701,12 +742,12 @@ for _, tab in ipairs(ns.UI.Tabs) do
 end
 check(ns.UI.Tabs[2].table.flat[1].title:find(ns.U.FavorIcon(), 1, true), "crate group header shows the Favor (with its icon) and cost total")
 local writsTab = ns.UI.Tabs[1]
-writsTab.state.group = "rep"; writsTab.state.rep = 125; writsTab:Refresh()
+writsTab.state.group = "rep"; writsTab.state.rep = "E"; writsTab:Refresh()
 writsTab.state.group = "prof"; writsTab.state.rep = nil; writsTab.state.zone = "continent:Kalimdor"; writsTab:Refresh()
 writsTab.state.group = "none"; writsTab:Refresh()
 writsTab.state.group = "zone"; writsTab.state.zone = nil; writsTab:Refresh()
 
--- writs delivered today are greyed out until the reset
+-- writs this character has done are greyed out (each order once)
 ns.UI.MainWindow:Select("writs")
 local stvWrit = ns.Writs:Get(264017)
 M.completed[stvWrit.questID] = true
@@ -717,7 +758,7 @@ local drow, drf
 for _, rf in ipairs(writsTab.table.rowFrames) do
   if rf.row and rf.row.writ == stvWrit then drow, drf = rf.row, rf end
 end
-check(drow and drow.dim, "delivered today: the row is greyed out")
+check(drow and drow.dim, "done: the row is greyed out")
 check(not drf.cells.name:GetText():find("|c", 1, true) and drf.cells.name:GetTextColor() < 0.6, "greyed: colour codes gone, grey text")
 M.completed[stvWrit.questID] = nil
 writsTab.state.search = nil
@@ -763,6 +804,18 @@ check(rrow.children[1].cells.creates:find("need", 1, true) and rrow.children[1].
 check(rrow.children[3].cells.name:find("Mats for one craft", 1, true) and rrow.children[4].item == 253892
   and rrow.children[5].cells.name:find("Sold by", 1, true), "then the mats total, the recipe on the AH and its vendor")
 check(rrow.cells.cost:find(ns.U.FavorIcon(), 1, true), "Favor cost with the Favor icon")
+-- the made item's own required level first: the December 8, 2026 hotfixes raised many past the guide's
+table.insert(ns.Data.Recipes, { prof = "Tailoring", name = "Silky Boots", level = 12, skill = 60, cost = 30, rep = "Neutral" })
+M.items[253891].minLevel = 20
+rt:Refresh()
+M.Advance(0)
+for _, r in ipairs(rt.table.flat) do if r.recipe and r.recipe.name == "Silky Boots" then rrow = r end end
+check(rrow.cells.level == "20", "required level: the made item's own (20), not the guide's (12): " .. tostring(rrow.cells.level))
+M.items[253891].minLevel = nil
+table.remove(ns.Data.Recipes)
+rt:Refresh()
+M.Advance(0)
+for _, r in ipairs(rt.table.flat) do if r.recipe and r.recipe.name == "Silky Boots" then rrow = r end end
 local before = #rt.table.flat
 local rrf
 for _, rf in ipairs(rt.table.rowFrames) do
@@ -945,6 +998,8 @@ BD:Open("writ", ns.Writs:Get(264017))
 local D = _G.HCraftBuyDialog
 M.Advance(6)
 check(BD:IsShown() and BD.parts.writ and BD.parts.item and not BD.parts.recipe, "dialog lists the writ and the item (recipe known)")
+check(ns.Writs:IsDone(ns.Writs:Get(264017)) and BD.note == ns.L["You've done this order on this character: it can't be handed in again."],
+  "an order this character has done: you can still buy it, and the dialog says it can't be handed in again")
 check(BD:Quote(BD.parts.writ) == 2000 and BD:Quote(BD.parts.item) == 2100, "prices searched again: a writ costs its row's price, not 1/32 of it")
 check(D.buyA:IsEnabled() and D.buyA:GetText() == ns.L["Buy Writ: %s"]:format(Money(2000)), "Buy Writ shows its price (" .. tostring(D.buyA:GetText()) .. ")")
 check(D.buyB:IsEnabled() and D.buyB:GetText() == ns.L["Buy Item: %s"]:format(Money(2100)), "Buy Item shows its price")
@@ -1026,7 +1081,7 @@ section("item tooltips")
 local function Hover(id) return table.concat(M.HoverItem(id), "\n") end
 local wt = Hover(264017)
 check(wt:find(ns.title, 1, true), "writ item tooltip has our section")
-check(wt:find("Rewards", 1, true) and wt:find("+75", 1, true), "writ tooltip: reputation")
+check(wt:find("Rewards", 1, true) and wt:find("+175", 1, true), "writ tooltip: reputation")
 check(wt:find("Cost to finish  (AH ", 1, true), "writ tooltip: cost with the price age")
 check(wt:find("Writ |", 1, true) and wt:find("each)", 1, true), "writ tooltip: writ and crafted item priced, per unit")
 check(wt:find("Recipe |", 1, true) and wt:find("known", 1, true), "writ tooltip: recipe known")
@@ -1084,17 +1139,17 @@ M.questTitles[94276] = "Craftsman's Writ: Wicked Mithril Blade"
 M.questID, M.npc, M.zone = 94276, "Mukomonji", "Swamp of Sorrows"
 M.FireEvent("QUEST_COMPLETE")
 M.FireEvent("QUEST_TURNED_IN", 94276, 0, 0)
-M.factions[FID].currentStanding = M.factions[FID].currentStanding + 137 -- 125 + 10% bonus
+M.factions[FID].currentStanding = M.factions[FID].currentStanding + 248 -- 225 + 10% bonus
 M.FireEvent("UPDATE_FACTION")
 M.Advance(1)
 local pos = ns.db.writs[264076].pos
 check(pos and pos.m == 1435 and pos.x == 0.624 and pos.y == 0.529, "the spot you handed it in at is saved, on the zone's map")
 check(Wr:Location(wmb).source == "yours", "and used first")
-check(ns.char.tierRep.E == 137 and ns.char.repBonus == 1.1, "this character's Expert reputation and its +10% bonus learned")
+check(ns.char.tierRep.E == 248 and ns.char.repBonus == 1.1, "this character's Expert reputation and its +10% bonus learned")
 local r1, o1, s1 = Wr:GetRep(wmb)
 local r2, o2, s2 = Wr:GetRep(Wr:Get(264116))
-check(r1 == 137 and o1 and s1 == "yours", "Expert writs: what you got")
-check(r2 == 220 and not o2 and s2 == "bonus", "Artisan writs: the guide value plus your bonus (" .. tostring(r2) .. ")")
+check(r1 == 248 and o1 and s1 == "yours", "Expert writs: what you got")
+check(r2 == 330 and not o2 and s2 == "bonus", "Artisan writs: the guide value plus your bonus (" .. tostring(r2) .. ")")
 check(Wr:ReceiptRep() == 55, "a receipt's 50 rep, plus your bonus")
 -- /hcraft way: the writ in your bags whose customer is nearest
 M.AddItem(264100, "Craftsman's Writ: Big Voodoo Mask")
@@ -1131,10 +1186,26 @@ M.alt = false
 check(M.waypoint and M.waypoint.uiMapID == 1435, "Alt-click on a writ sets the waypoint")
 wtab.state.search = nil
 wtab:Refresh()
--- a copy delivered today: the Forger's Quill can rewrite it
+-- a copy of an order you've done: it can't be handed in again, the Forger's Quill can rewrite it
+local spare0 = Wr:Summary().spare -- the Troll's Blood order in the bags was handed in above
 M.completed[94300] = true
-check(Hover(264100):find("to rewrite this copy into another random", 1, true), "delivered today: the quill tip")
+local doneTip = Hover(264100)
+check(doneTip:find("done (each order once per character)", 1, true) and doneTip:find("to rewrite this copy into another random", 1, true),
+  "done: the status and the quill tip")
+check(spare0 == 1 and Wr:Summary().spare == 2 and Wr:NearestReady() == nil, "a done copy is a spare, and /hcraft way skips it")
 M.completed[94300] = nil
+-- a big reward against an old value doesn't become a bonus (what 0.4.1 got wrong)
+local before = ns.char.repBonus
+local ss0 = ns.char.tierRep.J
+M.questTitles[94215] = "Craftsman's Writ: Free Action Potion"
+M.questID, M.npc, M.zone = 94215, "Sos'mol", "Alterac Mountains"
+M.FireEvent("QUEST_COMPLETE")
+M.FireEvent("QUEST_TURNED_IN", 94215, 0, 0)
+M.factions[FID].currentStanding = M.factions[FID].currentStanding + 525 -- three times the value HCraft knows
+M.FireEvent("UPDATE_FACTION")
+M.Advance(1)
+check(ns.char.repBonus == before and ns.char.tierRep.J == 525 and LogHas("has Blizzard changed it?"), "kept for its tier, not turned into a bonus, and logged")
+ns.char.tierRep.J = ss0
 end
 
 ---------------------------------------------------------------------------
@@ -1180,6 +1251,46 @@ M.Advance(1)
 check(Wr:LabelState() == "todo", "Shipping Label not handed in yet on this character")
 M.completed[FACTION.labelQuest] = true
 check(Wr:LabelState() == nil, "and done once its quest is")
+-- the one-time quests after the label (December 8, 2026), recognised by their rewards
+local function Step(key) for _, st in ipairs(Wr:SupplyQuests()) do if st.key == key then return st end end end
+check(Step("label").state == "done" and Step("hired").state == "unknown" and Step("special").state == "locked",
+  "label done; You're Hired! not seen yet; Special Deliveries after it")
+check(Step("hired").rep == 3300, "its rep with your bonus (" .. Step("hired").rep .. ")")
+M.questID, M.questRewards, M.questChoices = 98301, { 262888 }, {}
+M.FireEvent("QUEST_DETAIL")
+check(ns.db.supplyQuests[SIDE].hired == 98301 and Step("hired").state == "open", "the quest window offers it: recognised by its Sealed Journeyman's Writ")
+M.questLog = { { questID = 98301, title = "You're Hired!", rewards = { 262888 }, objectives = { { 1, 3 } } } }
+check(Step("hired").state == "active" and Wr:SupplyQuestStatus(Step("hired")):find("1/3 crates", 1, true), "in your log: 1/3 crates")
+M.questLog[1].objectives, M.questLog[1].ready = { { 3, 3 } }, true
+ns.UI.MainWindow:UpdateHeader()
+check(_G.HCraftFrame.infoText:GetText():find("You're Hired! is complete: hand it in for +3,300 rep", 1, true), "the header says to hand it in")
+M.questLog = {}
+M.completed[98301] = true
+local sp = Step("special")
+check(Step("hired").state == "done" and sp.state == "unknown" and sp.have == math.min(3, Wr:DoneCount()), "Special Deliveries next; the writs you've done count")
+M.questLog = { { questID = 98302, title = "Special Deliveries", choices = { 262888, 262889, 262890 }, objectives = { { 2, 3 } } } }
+M.FireEvent("QUEST_ACCEPTED", 98302)
+M.Advance(11)
+check(ns.db.supplyQuests[SIDE].special == 98302 and Step("special").state == "active", "Special Deliveries recognised in your log by its choice of sealed writs")
+check(Wr:SupplyQuestStatus(Step("special")):find("2/3 writs delivered", 1, true), "its progress")
+GameTooltip:SetOwner(UIParent)
+ns.UI.MinimapButton:FillTooltip(GameTooltip)
+local qtip = table.concat(GameTooltip.lines, "\n")
+check(qtip:find("One-time supply quests", 1, true) and qtip:find("2/3 writs delivered", 1, true), "minimap tooltip: the supply quests")
+M.questLog = {}
+-- done before HCraft knew it: found among the completed quests by its English title
+ns.db.supplyQuests[SIDE].special = nil
+M.completed[98302] = true
+M.questTitles[98302] = "Special Deliveries"
+M.questUncached[98302] = true
+Wr:FindSupplyQuestsByTitle()
+M.Advance(5)
+check(ns.db.supplyQuests[SIDE].special == 98302 and Step("special").state == "done", "a quest done earlier, found by its title")
+GameTooltip:SetOwner(UIParent)
+ns.UI.MinimapButton:FillTooltip(GameTooltip)
+check(not table.concat(GameTooltip.lines, "\n"):find("One-time supply quests", 1, true), "all done: the section goes away")
+check(Hover(S.labels[1]):find("two more one-time quests", 1, true), "the label's tooltip mentions the quests after it")
+M.questRewards, M.questChoices = {}, {}
 end
 
 ---------------------------------------------------------------------------
@@ -1257,7 +1368,7 @@ check(LogHas("[AH] full scan:") and LogHas("Full scan done"), "full scan logged"
 check(LogHas("vendor scan: " .. FACTION.vendors.Alchemy), "vendor scan logged")
 check(LogHas("turned in Lesser Troll's Blood Elixir"), "turn-in logged")
 check(LogHas("quest 94241 is 'Some Other Quest'") and LogHas("writ quest IDs: "), "quest ID check logged")
-check(LogHas("writs delivered today:"), "today's writs logged")
+check(LogHas("writs done on this character:"), "done writs logged")
 local ran = false
 ns:Subscribe("TEST_MESSAGE", function() error("boom") end)
 ns:Subscribe("TEST_MESSAGE", function() ran = true end)

@@ -55,9 +55,9 @@ ns.Data.ItemIDs = {
 }
 
 ns.Data.SEALED_WRITS = {
-  { tier = "J", itemID = 262888, rep = 75 },
-  { tier = "E", itemID = 262889, rep = 125 },
-  { tier = "A", itemID = 262890, rep = 200 },
+  { tier = "J", itemID = 262888, rep = 175 },
+  { tier = "E", itemID = 262889, rep = 225 },
+  { tier = "A", itemID = 262890, rep = 300 },
 }
 
 -- Item IDs to confirm in game: the required items of writs and classic recipe items, from the

@@ -4,6 +4,11 @@
 -- Rule of thumb from the guides: 30/45 Favor = no reputation, 60/120 = Friendly, 90/180+ = Honored.
 local _, ns = ...
 
+-- Blizzard last changed recipe reagents on this date (server time, 2026-12-09 00:00 UTC: the
+-- December 8 hotfixes made many reputation recipes cheaper, without a list). A reading of a
+-- recipe taken before it no longer outranks a fresh one (Modules/Vendor.lua).
+ns.Data.RECIPES_CHANGED_AT = 1796774400
+
 local recipes = {}
 ns.Data.Recipes = recipes
 

@@ -1,5 +1,6 @@
--- Craftsman's Writs tab: every order with daily status, grouped by zone (continent > zone),
--- reputation tier or profession, with filters for reputation, zone, profession and bags.
+-- Craftsman's Writs tab: every order and whether this character has done it (each order once per
+-- character), grouped by zone (continent > zone), reputation tier or profession, with filters for
+-- reputation, zone, profession and bags.
 local _, ns = ...
 local L = ns.L
 local U, W = ns.U, ns.UI.W
@@ -19,12 +20,19 @@ function V.Name(writ)
 end
 
 function V.Status(writ)
-  local done = ns.Writs:IsDoneToday(writ)
+  local W_ = ns.Writs
+  local done = W_:IsDone(writ)
   local carried = ns.Inventory:GetWritCount(writ.itemID) > 0
-  if done and carried then return U.ICON_WAIT, 2 end -- delivered today, another copy waits for the reset
+  if done and carried then return U.ICON_CROSS, 2 end -- done already: this copy can't be handed in
   if done then return U.ICON_CHECK, 3 end
+  if not W_:LevelOK(writ) then return U.Color(U.COLOR.red, tostring(W_:RequiredLevel(writ))), 4 end -- the level it needs
   if carried then return U.Color(U.COLOR.yellow, "!"), 1 end -- ready to deliver
   return "", 0
+end
+
+-- Greyed out: done, or this character's level is too low for it.
+function V.Dim(writ)
+  return ns.Writs:IsDone(writ) or not ns.Writs:LevelOK(writ)
 end
 
 function V.Rep(writ)
@@ -53,7 +61,7 @@ function V.Profession(writ)
   return writ.skill and ("%s %d"):format(L[writ.prof], writ.skill) or L[writ.prof]
 end
 
--- Rewards, today's status and what's left to buy on the AH (with each part priced). Shared by
+-- Rewards, status on this character and what's left to buy on the AH (with each part priced). Shared by
 -- the table row tooltip and the writ item's own tooltip (bags, AH, chat links).
 function V.AddDetails(tt, writ)
   local P = ns.Pricing
@@ -77,13 +85,15 @@ function V.AddDetails(tt, writ)
   local note = ns.Writs:Note(writ)
   if note then tt:AddLine(note, 1, 0.82, 0.4, true) end
 
-  local done = ns.Writs:IsDoneToday(writ)
+  local done = ns.Writs:IsDone(writ)
+  local needLevel = not done and not ns.Writs:LevelOK(writ) and ns.Writs:RequiredLevel(writ)
   local carried = ns.Inventory:GetWritCount(writ.itemID)
   local have = ns.Writs:HaveItemCount(writ)
   local status
   if done then
-    local reset = U.SecondsUntilDailyReset()
-    status = U.Color(U.COLOR.green, L["delivered today"]) .. (reset and (L[", resets in "] .. U.Duration(reset)) or "")
+    status = U.Color(U.COLOR.green, L["done (each order once per character)"])
+  elseif needLevel then
+    status = U.Color(U.COLOR.red, L["needs level %d"]:format(needLevel))
   elseif carried > 0 and have >= qty then
     status = U.Color(U.COLOR.green, L["ready to deliver"])
   elseif carried > 0 then
@@ -91,7 +101,7 @@ function V.AddDetails(tt, writ)
   else
     status = L["not in your bags"]
   end
-  W.DoubleLine(tt, L["Today"], status)
+  W.DoubleLine(tt, L["Status"], status)
   if done and carried > 0 then
     local S = ns.Data.SUPPLY
     local quills = ns.Inventory:BagCount(S.quill)
@@ -180,13 +190,14 @@ function V.GroupOptions()
 end
 
 function V.RepOptions()
-  return {
-    { value = "all", text = L["Rep: All"] },
-    { value = 75, text = L["Rep: 75 (Journeyman)"] },
-    { value = 125, text = L["Rep: 125 (Expert)"] },
-    { value = 200, text = L["Rep: 200 (Artisan)"] },
-  }
+  local items = { { value = "all", text = L["Rep: All"] } }
+  for _, tier in ipairs({ "J", "E", "A" }) do
+    items[#items + 1] = { value = tier, text = L["Rep: %d (%s)"]:format(ns.Data.WRIT_REP[tier], U.TIER_NAME[tier]) }
+  end
+  return items
 end
+-- filters saved before 0.5.0 held the reputation (75 / 125 / 200) instead of the tier
+local OLD_REP_FILTER = { [75] = "J", [125] = "E", [200] = "A" }
 
 function V.ZoneOptions()
   local items = { { value = "all", text = L["Zone: All"] } }
@@ -222,16 +233,16 @@ local function OptionText(options, value, default)
 end
 V.OptionText = OptionText
 
--- Group header: "Ashenvale  Kalimdor - 75 rep - 5 writs - to do: +300 rep  1g 20s - 2 done today - 1 ready"
--- The "to do" total covers the group's writs not delivered today: their reputation and what
--- finishing them would cost on the AH.
+-- Group header: "Ashenvale  Kalimdor - 175 rep - 5 writs - to do: +700 rep  1g 20s - 1 done - 1 ready"
+-- The "to do" total covers the group's writs this character hasn't done: their reputation and
+-- what finishing them would cost on the AH.
 function V.GroupTitle(group, mode)
   local done, ready = 0, 0
   local todo, todoRep, todoCost, unpriced = 0, 0, 0, false
   for _, writ in ipairs(group.writs) do
-    local isDone = ns.Writs:IsDoneToday(writ)
+    local isDone = ns.Writs:IsDone(writ)
     if isDone then done = done + 1 end
-    if ns.Inventory:GetWritCount(writ.itemID) > 0 and not isDone then ready = ready + 1 end
+    if ns.Inventory:GetWritCount(writ.itemID) > 0 and ns.Writs:CanDeliver(writ) then ready = ready + 1 end
     if not isDone then
       todo = todo + 1
       todoRep = todoRep + (ns.Writs:GetRep(writ) or 0)
@@ -256,13 +267,14 @@ function V.GroupTitle(group, mode)
     end
     parts[#parts + 1] = U.Color(U.COLOR.green, (L["to do: +%d rep"]):format(todoRep)) .. "  " .. costText
   end
-  if done > 0 then parts[#parts + 1] = U.Color(U.COLOR.green, L["%d done today"]:format(done)) end
+  if done > 0 then parts[#parts + 1] = U.Color(U.COLOR.green, L["%d done"]:format(done)) end
   if ready > 0 then parts[#parts + 1] = U.Color(U.COLOR.yellow, L["%d ready to deliver"]:format(ready)) end
   return table.concat(parts, U.Color(U.COLOR.dim, "  -  "))
 end
 
 -- Builds the filter bar shared by both writ views. state is a saved table.
 function V.FilterBar(parent, state, onChange, compact)
+  if type(state.rep) == "number" then state.rep = OLD_REP_FILTER[state.rep] end
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetHeight(24)
   local k = compact and 0.85 or 1
@@ -288,7 +300,7 @@ end
 function V.FilterChecks(parent, state, onChange)
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetHeight(22)
-  local hide = W.Check(bar, L["Hide delivered today"], function(v) state.hideDone = v; onChange() end)
+  local hide = W.Check(bar, L["Hide done"], function(v) state.hideDone = v; onChange() end)
   hide:SetPoint("LEFT", 0, 0)
   hide:SetChecked(state.hideDone and true or false)
   local bags = W.Check(bar, L["Only writs in my bags"], function(v) state.inBags = v; onChange() end)
@@ -304,7 +316,7 @@ end
 local Tab = { id = "writs", title = L["Craftsman's Writs"] }
 
 local COLUMNS = {
-  { key = "status", title = "", width = 26, align = "CENTER", tooltip = L["Check: delivered today. !: in your bags, ready. Hourglass: delivered today and you carry another copy (wait for the reset)."] },
+  { key = "status", title = "", width = 26, align = "CENTER", tooltip = L["Check: done on this character (each order once). !: in your bags, ready. Cross: done, but you carry a copy (sell it, or use a Forger's Quill). Red number: the level this order needs."] },
   { key = "name", title = L["Order"], width = 230 },
   { key = "prof", title = L["Profession"], width = 120 },
   { key = "npc", title = L["Customer"], width = 150 },
@@ -357,7 +369,7 @@ local function Row(writ)
   end
   return {
     writ = writ,
-    dim = ns.Writs:IsDoneToday(writ), -- delivered today: greyed out until the daily reset
+    dim = V.Dim(writ),
     icon = U.ItemIcon(writ.itemID),
     money = { coin = coinCell, cost = costCell },
     cells = {
@@ -396,8 +408,8 @@ function Tab:Refresh()
   end
   self.table:SetGroups(out)
   local s = ns.Writs:Summary()
-  local text = (L["Showing %d   |   Today: %s delivered (%s)   |   Ready in bags: %s (%s)"]):format(
-    #writs,
+  local text = (L["Showing %d   |   Done: %s of %s   |   Today: %s (%s)   |   Ready in bags: %s (%s)"]):format(
+    #writs, U.Color(U.COLOR.green, s.done), s.total,
     U.Color(U.COLOR.green, s.doneToday), U.Color(U.COLOR.green, L["+%d rep"]:format(s.repToday)),
     U.Color(U.COLOR.yellow, s.ready), U.Color(U.COLOR.yellow, L["+%d rep"]:format(s.readyRep)))
   if s.containers > 0 then

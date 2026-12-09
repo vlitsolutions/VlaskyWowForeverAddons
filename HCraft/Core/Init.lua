@@ -3,7 +3,7 @@ local ADDON, ns = ...
 
 ns.name = ADDON
 ns.title = "HCraft"
-ns.BUILD = "0.4.1" -- code version; the .toc's Version is only re-read after a client restart
+ns.BUILD = "0.5.0" -- code version; the .toc's Version is only re-read after a client restart
 ns.Data = ns.Data or {}
 ns.UI = ns.UI or {}
 
@@ -230,6 +230,7 @@ local GLOBAL_DEFAULTS = {
   itemKind = {},     -- [itemID] = "item" (bought per auction) | "commodity" (bought per unit), from AH searches
   crateFavor = {},   -- [crateKey] = { recent = {favor, ...}, n = turn-ins, bonus = doubled ones } from your turn-ins
   zoneMaps = {},     -- [zone name] = uiMapID learned in game (zones the built-in list doesn't have)
+  supplyQuests = {}, -- [side] = { hired = questID, special = questID } recognised in game
 }
 
 local CHAR_DEFAULTS = {
@@ -252,6 +253,40 @@ local function MergeDefaults(target, defaults)
 end
 ns.MergeDefaults = MergeDefaults
 
+-- The hotfixes of December 8, 2026 changed the writ rules: each order once per character, and
+-- 175 / 225 / 300 reputation with bigger coin pouches. What HCraft learned under the old rules is
+-- dropped once: coin averages, reputation per writ and per tier, and a bonus worked out by
+-- comparing a new-size reward with the old values (0.4.1 did that).
+local WRIT_RULES = 2
+
+local function MigrateWritRules(db, char)
+  if (db.writRules or 1) < WRIT_RULES then
+    db.coin = {}
+    for _, l in pairs(db.writs) do if type(l) == "table" then l.rep = nil end end
+    -- the AH tab hides orders you've done: you can't hand them in again
+    if type(db.window.ahWritsFilter) == "table" then db.window.ahWritsFilter.hideDone = true end
+    db.writRules = WRIT_RULES
+    ns:Log("I", "writ rules of December 8, 2026: coin and reputation learned before dropped")
+  end
+  if (char.writRules or 1) < WRIT_RULES then
+    local kept
+    for tier, amount in pairs(char.tierRep) do
+      local base = ns.Data.WRIT_REP[tier]
+      if base and type(amount) == "number" and amount >= base * 0.9 and amount <= base * 1.5 then
+        kept = kept or amount / base -- already the new size
+      else
+        char.tierRep[tier] = nil
+      end
+    end
+    if kept then
+      char.repBonus = math.floor(kept * 20 + 0.5) / 20
+    elseif char.repBonus and char.repBonus > 1.3 then
+      char.repBonus = nil -- no real bonus is that big: a new reward measured against an old value
+    end
+    char.writRules = WRIT_RULES
+  end
+end
+
 local initialized = false
 
 local function Initialize()
@@ -262,6 +297,7 @@ local function Initialize()
   HCraftCharDB = MergeDefaults(type(HCraftCharDB) == "table" and HCraftCharDB or {}, CHAR_DEFAULTS)
   ns.db = HCraftDB
   ns.char = HCraftCharDB
+  MigrateWritRules(ns.db, ns.char)
 
   -- continue the saved log; lines written before loading go after it
   local saved = type(ns.db.log) == "table" and ns.db.log or {}

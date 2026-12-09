@@ -114,6 +114,7 @@ local CRAFTSMAN_COLUMNS = {
 function Craftsman:Create(parent)
   self.state = ns.db.window.ahWritsFilter or { group = "zone" }
   ns.db.window.ahWritsFilter = self.state
+  if self.state.hideDone == nil then self.state.hideDone = true end -- done orders can't be handed in again
   local function Changed() self:Refresh() end
   self.top = TopBar(parent, function() return self:RefreshIDs() end)
   self.top:SetPoint("TOPLEFT", 6, -6)
@@ -199,13 +200,13 @@ local function CraftsmanRow(writ)
   if c.total > 0 then
     money.total = P:Cell(c.total, c.oldest, nil, (not c.complete) and "+" or nil)
   elseif c.complete then
-    totalText = U.Color(U.COLOR.green, "nothing")
+    totalText = U.Color(U.COLOR.green, L["nothing to buy"])
   else
     totalText = U.Color(U.COLOR.dim, "?")
   end
   return {
     icon = U.ItemIcon(writ.itemID),
-    dim = ns.Writs:IsDoneToday(writ), -- delivered today: greyed out until the daily reset
+    dim = V.Dim(writ),
     money = money,
     cells = {
       status = status, name = V.Name(writ), zone = ns.Writs:ZoneText(writ.zone) or U.Color(U.COLOR.dim, "?"), rep = rep,
@@ -295,12 +296,12 @@ function Craftsman:Refresh()
     local rows = {}
     for _, writ in ipairs(g.writs) do
       rows[#rows + 1] = CraftsmanRow(writ)
-      repTotal = repTotal + (ns.Writs:GetRep(writ) or 0)
+      if ns.Writs:CanDeliver(writ) then repTotal = repTotal + (ns.Writs:GetRep(writ) or 0) end
     end
     out[#out + 1] = { key = g.key, title = g.title and ns.UI.WritView.GroupTitle(g, st.group) or nil, rows = rows }
   end
   self.table:SetGroups(out)
-  self.summary:SetText((L["%d writs shown, %s rep if you delivered them all"]):format(#writs, U.Color(U.COLOR.green, "+" .. U.Commas(repTotal))))
+  self.summary:SetText((L["%d writs shown, %s rep from those you can still deliver"]):format(#writs, U.Color(U.COLOR.green, "+" .. U.Commas(repTotal))))
   self.top:Update()
 end
 
@@ -791,6 +792,12 @@ function BD:BuildParts()
       else
         note = L["The crafted item's ID isn't known yet, so it can't be bought here."]
       end
+    end
+    -- buying still works (for another character, or a Forger's Quill), but say so
+    if ns.Writs:IsDone(writ) then
+      note = L["You've done this order on this character: it can't be handed in again."]
+    elseif not ns.Writs:LevelOK(writ) then
+      note = L["This order needs level %d."]:format(ns.Writs:RequiredLevel(writ))
     end
   elseif self.kind == "receipt" then
     -- any empty crate takes a receipt: the cheapest one searched just now, else the cheapest known

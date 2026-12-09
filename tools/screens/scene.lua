@@ -1,5 +1,6 @@
 -- A believable play session for the page screenshots: an Alliance crafter at Honored, a full AH
--- scan, writs and crates in the bags, a few writs delivered today, recipes read.
+-- scan, writs and crates in the bags, a few writs done (each order once per character, since the
+-- hotfixes of December 8, 2026), the supply quests under way, recipes read.
 -- Prices are made up (seeded), in the range the WoW: Forever AH showed in November 2026.
 local M, ns = __mock, __ns
 local U = ns.U
@@ -63,13 +64,20 @@ Add(4306, "Silk Cloth", 1)
 Add(2604, "Red Dye", 1)
 
 
--- reputation earned today: two turn-ins' worth
-M.factions[FID].currentStanding = 15040
+-- reputation earned today: two Journeyman turn-ins' worth (the two writs Bags() marks handed in today)
+M.factions[FID].currentStanding = 15015
 M.FireEvent("UPDATE_FACTION")
 M.Advance(1)
-M.factions[FID].currentStanding = 15240
+M.factions[FID].currentStanding = 15190
 M.FireEvent("UPDATE_FACTION")
 M.Advance(1)
+
+-- the one-time supply quests: the Shipping Label done, You're Hired! in the log with 2 of 3 crates
+-- (a made-up quest ID: HCraft knows the quest by its Sealed Journeyman's Writ reward)
+M.completed[FACTION.labelQuest] = true
+M.questLog = { { questID = 98301, title = "You're Hired!", rewards = { 262888 }, objectives = { { 2, 3 } } } }
+M.FireEvent("QUEST_ACCEPTED", 98301)
+M.Advance(11)
 
 -- recipes: their items, and what each makes (made-up item IDs; the client would give real ones)
 local RI = ns.RecipeInfo
@@ -200,7 +208,7 @@ ahf:Hide()
 M.Advance(1)
 
 ---------------------------------------------------------------------------
--- bags, writs delivered today
+-- bags, writs done
 ---------------------------------------------------------------------------
 __scene = { ahf = ahf }
 function __scene.Bags(readyWrit, waitingWrit, doneWrits, herbs, fabrics)
@@ -211,6 +219,9 @@ function __scene.Bags(readyWrit, waitingWrit, doneWrits, herbs, fabrics)
   local ready = ns.Writs:Get(readyWrit)
   local waiting = ns.Writs:Get(waitingWrit)
   M.completed[waiting.questID] = true
+  -- today's two turn-ins: this copy's order, and the first done writ
+  ns.char.turnins[waiting.itemID] = U.Now() - 3600
+  if doneWrits[1] then ns.char.turnins[doneWrits[1]] = U.Now() - 5400 end
   M.SetBag(0, {
     [1] = { itemID = ready.itemID, count = 1, questID = ready.questID },
     [2] = { itemID = ns.Items:GetID(ready.name), count = ready.qty or 1 },
