@@ -744,6 +744,13 @@ end
 for _, msg in ipairs({ "PRICES_UPDATED", "INVENTORY_UPDATED", "WRITS_UPDATED", "CRATES_UPDATED", "ITEM_ID_LEARNED", "AH_QUEUE", "ITEM_NAMES_LOADED" }) do
   ns:Subscribe(msg, QueueRefresh)
 end
+-- No full scan came (Blizzard's one per 15 minutes went to another addon or character): search
+-- the rows on screen instead, so the tab still gets current prices.
+ns:Subscribe("AH_FULL_SCAN_FAILED", function()
+  for _, def in ipairs(defs) do
+    if def.id == activeID and def.RefreshIDs then ns.AH:QueueSearch(def:RefreshIDs()) end
+  end
+end)
 ns:Subscribe("AH_STATUS", function()
   for _, def in ipairs(defs) do
     if def.top and panels[def.id] and panels[def.id]:IsShown() then def.top:Update() end

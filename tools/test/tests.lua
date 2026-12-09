@@ -343,6 +343,75 @@ check(not ns.Items:Offer("Silky Gown of Stars", 95002, "ah"), "not gear: a name 
 ns.Items:Track("Testweave Sash")
 check(ns.Items:Offer("Testweave Sash of the Owl", 95003, "ah") and ns.Items:GetID("Testweave Sash") == 95003 and ns.db.suffixItems[95003], "a suffixed name identifies the base item")
 check(InLog("Refresh finished:"), "refresh summary logged")
+-- Blizzard allows one full scan per 15 minutes for the whole account and ignores other calls.
+-- Many AH addons spend it when the AH opens: HCraft reads their scan too.
+M.Advance(16 * 60)
+check(ns.AH:FullScanCooldown() == 0, "full scan wait over")
+M.auctions[1].buyout = 200 -- 20 Silverleaf for 2s: 10c each now
+C_AuctionHouse.ReplicateItems() -- another addon's full scan
+M.Advance(2)
+check(ns.Pricing:Get(765).min == 10 and ns.Pricing:Get(765).src == "full" and InLog("an auction list arrived that HCraft didn't ask for"),
+  "another addon's full scan is read too")
+check(ns.AH:FullScanCooldown() > 0, "and it starts the 15-minute wait")
+-- the account's full scan went to another character or an addon before login: no answer
+M.Advance(16 * 60)
+M.replicateNextAt = M.serverTime + 10 * 60
+do
+  local scanFailed = 0
+  ns:Subscribe("AH_FULL_SCAN_FAILED", function() scanFailed = scanFailed + 1 end)
+  local function Explained()
+    local n = 0
+    for _, line in ipairs(M.printed) do if line:find("hasn't sent the auction list", 1, true) then n = n + 1 end end
+    return n
+  end
+  check(ns.AH:StartFullScan() and ns.AH:GetStatus():find("waiting for the auction house", 1, true), "full scan asked for")
+  M.Advance(31)
+  check(scanFailed == 1 and ns.AH:GetStatus():find("No full scan from Blizzard yet", 1, true) and Explained() == 1,
+    "no answer in 30 seconds: it says why in chat, and the tabs search the rows on screen instead")
+  local wait = ns.AH:FullScanCooldown()
+  check(wait > 0 and wait <= 90 and not ns.AH:StartFullScan(), "it asks again after 2 minutes, not 15: the limit may free up any time")
+  M.Advance(90)
+  check(ns.AH:StartFullScan(), "asks again")
+  M.Advance(31)
+  check(scanFailed == 2 and Explained() == 1, "the chat line comes once a session")
+  M.auctions[1].buyout = 100
+  ns.Pricing:Store(3388, { { unit = 2100, qty = 1, single = true } }, "search", M.serverTime + 5) -- searched after the list was made
+  M.FireEvent("REPLICATE_ITEM_LIST_UPDATE") -- the list turns up late after all
+  M.Advance(2)
+  check(ns.Pricing:Get(765).min == 5 and ns.AH:FullScanCooldown() > 14 * 60, "a list that turns up late is still read, and the 15-minute wait counts from it")
+  check(ns.Pricing:Get(3388).src == "search" and ns.Pricing:Get(3388).min == 2100, "it doesn't replace a newer search")
+end
+-- the AH closed before the list came: the next full scan reads that list instead of asking again
+M.Advance(16 * 60)
+M.replicateNextAt = 0
+do
+  local asked = M.replicateRequests
+  check(ns.AH:StartFullScan(), "full scan asked for, then the AH closes")
+  M.FireEvent("AUCTION_HOUSE_CLOSED")
+  M.auctions[1].buyout = 60
+  M.Advance(2)
+  check(ns.Pricing:Get(765).min == 5, "a list that comes with the AH closed isn't read then")
+  M.FireEvent("AUCTION_HOUSE_SHOW")
+  M.Advance(120)
+  check(ns.AH:StartFullScan() and M.replicateRequests == asked + 1, "the next full scan uses it without asking Blizzard again")
+  M.Advance(0.1)
+  check(ns.Pricing:Get(765).min == 3 and InLog("reading the auction list loaded"), "and reads it")
+  local empty = M.auctions
+  M.auctions = {}
+  M.FireEvent("REPLICATE_ITEM_LIST_UPDATE")
+  M.Advance(0.1)
+  check(ns.Pricing:Get(765).min == 3 and InLog("an empty auction list arrived"), "an empty list never wipes the prices")
+  M.auctions = empty
+end
+-- searches wait while the AH's search system is busy, and go on even if its ready event never comes
+M.throttleBusy = true
+M.searchResults[2589] = { commodity = true, list = { { 9, 40 } } }
+ns.AH:QueueSearch({ 2589 })
+M.Advance(3)
+check(ns.AH:QueueLength() == 1 and not (ns.Pricing:Get(2589) and ns.Pricing:Get(2589).src == "search"), "searches wait while the AH is busy")
+M.throttleBusy = false
+M.Advance(3)
+check(ns.Pricing:Get(2589) and ns.Pricing:Get(2589).min == 9 and ns.AH:QueueLength() == 0, "and go on once it's ready, without the ready event")
 -- closing the AH stops everything
 ns.AH:QueueSearch({ 2770, 2771 })
 M.FireEvent("AUCTION_HOUSE_CLOSED")
@@ -815,6 +884,13 @@ check(not ahf.BrowseResultsFrame:IsShown() and not ahf.SearchBar:IsShown(), "Bli
 check(ahf.selectedTab == 0, "no Blizzard tab looks selected")
 check(AT.panels.craftsman:GetFrameLevel() > otherView:GetFrameLevel(), "panel drawn above the other addon's view")
 check(Drawn(ns.UI.AuctionTabs.defs[1].table) > 0, "AH Craftsman table draws rows")
+do
+  local sentBefore = #M.sentSearches
+  ns:Fire("AH_FULL_SCAN_FAILED")
+  M.Advance(0.1)
+  check(#M.sentSearches > sentBefore, "no full scan came: the open tab searches its rows instead")
+  ns.AH:ClearQueue()
+end
 M.Click(otherTabs[2])
 check(not AT.panels.craftsman:IsShown(), "another addon's tab hides our panel")
 M.Click(side2)
@@ -974,6 +1050,7 @@ check(not Hover(765):find(ns.title, 1, true), "other items' tooltips untouched")
 ---------------------------------------------------------------------------
 section("waypoints to customers")
 ---------------------------------------------------------------------------
+do
 local Wr = ns.Writs
 local wmb = Wr:Get(264076) -- Wicked Mithril Blade: Mukomonji, Swamp of Sorrows
 local loc = Wr:Location(wmb)
@@ -1058,10 +1135,13 @@ wtab:Refresh()
 M.completed[94300] = true
 check(Hover(264100):find("to rewrite this copy into another random", 1, true), "delivered today: the quill tip")
 M.completed[94300] = nil
+end
 
 ---------------------------------------------------------------------------
 section("receipts, containers, Shipping Label, Forger's Quill")
 ---------------------------------------------------------------------------
+do
+local Wr = ns.Writs
 local S = ns.Data.SUPPLY
 M.AddItem(S.receipt, "Forged Delivery Receipt")
 M.AddItem(S.container, "Notarized Shipping Container")
@@ -1100,10 +1180,12 @@ M.Advance(1)
 check(Wr:LabelState() == "todo", "Shipping Label not handed in yet on this character")
 M.completed[FACTION.labelQuest] = true
 check(Wr:LabelState() == nil, "and done once its quest is")
+end
 
 ---------------------------------------------------------------------------
 section("crate Favor from your turn-ins; bundles the crate refuses")
 ---------------------------------------------------------------------------
+do
 M.SetBag(0, { [1] = { itemID = 248700, count = 1 } }) -- a sealed Expert Fabrics crate
 M.FireEvent("BAG_UPDATE_DELAYED")
 M.Advance(1)
@@ -1164,6 +1246,7 @@ check(ltid and Hover(ltid):find("the crate refuses it", 1, true), "crate tooltip
 M.SetBag(0, {})
 M.FireEvent("BAG_UPDATE_DELAYED")
 M.Advance(1)
+end
 
 ---------------------------------------------------------------------------
 section("log")

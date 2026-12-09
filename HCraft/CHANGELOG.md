@@ -2,6 +2,18 @@
 
 What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called VlaskyCommerce, and 0.1.6 to 0.1.7 HClerk.
 
+## 0.4.1 - 2026-12-09
+
+### Fixed
+- Full scan stuck at "waiting for the auction house". Blizzard allows one full scan every 15 minutes for your whole account, whichever addon or character asks, and ignores the others without a word. Many AH addons ask for it as soon as the AH opens, so HCraft's request often got no answer. Now:
+  - HCraft reads every full scan the client receives, whoever asked for it, so another addon's scan prices HCraft's items too;
+  - if no auction list comes within 30 seconds, the status line and chat (once a session) say why, and the open tab searches the rows on screen instead;
+  - a list that comes later is still read, but it doesn't replace a newer search;
+  - you can ask again after 2 minutes instead of 15;
+  - a list that came while the AH was closed is read by the next Full scan, without asking Blizzard again.
+- Searches no longer stall if the auction house's "ready" signal is missed: HCraft checks again every second.
+- An empty auction list is ignored instead of marking every item "none listed".
+
 ## 0.4.0 - 2026-12-09
 
 ### Added

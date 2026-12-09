@@ -20,7 +20,7 @@ HCraft prices every Craftsman's Writ, Waylaid Crate and Merchant's Favor recipe 
 ## Get started
 
 1. Open the auction house and pick the **Craftsman** or **Waylaid** tab on the right of the window.
-2. Press **Full scan**. Blizzard allows one every 15 minutes.
+2. Press **Full scan**. Blizzard allows one every 15 minutes for your whole account; HCraft also reads the full scans other AH addons make.
 3. Click any row to buy what it still needs.
 
 The main window opens from the minimap button (a crate with an **H**) or with `/hcraft`. Right-click the button to go straight to Waylaid Crates.

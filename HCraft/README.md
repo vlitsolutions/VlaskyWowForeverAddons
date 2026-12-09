@@ -128,7 +128,10 @@ Every Merchant's Favor recipe of the seven profession vendors (330 items, 312 re
 When the AH opens, two tabs appear in a column on the **right side** of the AH window: **Craftsman** and **Waylaid**. They sit there so they can't collide with Blizzard's tabs or other addons' tabs (such as Auctionator's) along the bottom. Clicking any bottom tab brings that view back; clicking our open tab again closes it.
 
 **Buttons:**
-- **Full scan**: one snapshot of the whole AH, about 15 minutes apart (a Blizzard limit). This is the cheapest way to price everything at once. Item names seen in the scan also teach the addon item IDs (writs, recipes, crates).
+- **Full scan**: one snapshot of the whole AH, the cheapest way to price everything at once. Item names seen in the scan also teach the addon item IDs (writs, recipes, crates).
+  - Blizzard allows one full scan every 15 minutes **for your whole account**, whichever addon or character asks, and ignores the others without a word. Many AH addons ask as soon as the AH opens.
+  - HCraft reads every full scan the client receives, whoever asked for it, so another addon's scan prices HCraft's items too.
+  - If no auction list comes within 30 seconds, the status line says why and the tab searches the rows on screen instead. A list that comes later is still read. You can ask again after 2 minutes.
 - **Refresh shown**: re-searches only the rows on screen, to get current prices before you buy.
 - **Stop**: clears the search queue.
 
@@ -265,5 +268,6 @@ World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\HCraft.lua
 - **Reputation gates at the vendor:** the first vendor scan found no reputation line in the recipe tooltips, so the gates come from the guide for now. The addon logs two recipes' raw tooltip lines per vendor visit, now with every field each line carries (a spell ID, for one), to check the wording.
 - **Recipe tooltips:** the reagents line is read in the classic "Requires A (2), B" form (and a "Reagents:" list). If Forever words it differently, the profession window and the recipe spells still give exact data; `/hcraft tip <itemID>` shows a tooltip's lines.
 - **Phoenix Pants:** the guide puts it in Alterac Mountains. A real turn-in updates the zone if that's wrong.
+- **Full scan limit:** Blizzard doesn't say when the account's next full scan is allowed, so HCraft can't tell how long another addon's or character's scan blocks it. It asks again when you press Full scan (at most every 2 minutes) and reads any scan that arrives.
 - **Realm name:** Forever reports an empty realm name, so prices are stored per faction under "Forever-Alliance" / "Forever-Horde". Characters on different rulesets share those prices.
 - **Testing:** the offline tests (see the repository README) cover the logic, and the layout model behind the empty-table fix in 0.1.1. The UI still needs checking in game.

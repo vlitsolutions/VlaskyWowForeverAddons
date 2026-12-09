@@ -1,7 +1,10 @@
 -- Auction house scanning (modern C_AuctionHouse, which Forever uses).
 --
 -- Full scan: C_AuctionHouse.ReplicateItems() reads every auction once; Blizzard allows it once
--- every 15 minutes per account. We keep only the items this addon cares about.
+-- every 15 minutes for the whole account, and ignores other calls without a word. Many Forever
+-- AH addons spend that scan as soon as the AH opens, so HCraft reads every auction list the
+-- client receives, whoever asked for it, and searches the rows on screen if none comes. We keep
+-- only the items this addon cares about.
 -- Refresh: C_AuctionHouse.SendSearchQuery() per item (max 100 queries/minute) for up-to-date
 -- listings before you buy. Queries go out one at a time, respect the throttle, time out and
 -- retry, and stop when the auction house closes. Gear with random suffixes ("of the Bear") has
@@ -18,6 +21,9 @@ local AH = {}
 ns.AH = AH
 
 local FULL_SCAN_COOLDOWN = 15 * 60
+local REPLICATE_WAIT = 30     -- seconds to wait for the auction list before searching the rows on screen
+local RETRY_GAP = 120         -- after a request that got no answer, ask again no sooner than this
+local REUSE_GAP = 120         -- an auction list that arrives this soon after we read one is the same one
 local SEARCH_TIMEOUT = 8      -- seconds without an answer before retrying
 local SEARCH_RETRIES = 2
 local MIN_INTERVAL = 0.7      -- stay well under 100 queries per minute
@@ -31,6 +37,9 @@ local queue, queued = {}, {}
 local current, lastSend = nil, 0
 local manualMode = false      -- set if the client demands a click for every search
 local replicateTimer
+local replicateSeenAt         -- when the client last received the whole auction list (anyone's full scan)
+local requestedAt             -- when this session last asked Blizzard for one
+local explained = false       -- the chat line about Blizzard's limit: once a session
 local statusText = ""
 
 local function C() return C_AuctionHouse end
@@ -48,10 +57,26 @@ function AH:SetStatus(text, quiet)
   ns:Fire("AH_STATUS", statusText)
 end
 
+-- Seconds until HCraft asks Blizzard for another full scan: 15 minutes after the last auction list
+-- it read, and RETRY_GAP after a request that got no answer (the limit went to another addon or
+-- character and frees up at a time we can't see, so asking more often only means more waiting).
 function AH:FullScanCooldown()
+  local now, wait = U.Now(), 0
   local last = ns.Pricing:LastFullScan()
-  if not last then return 0 end
-  return math.max(0, FULL_SCAN_COOLDOWN - (U.Now() - last))
+  if last then wait = FULL_SCAN_COOLDOWN - (now - last) end
+  if requestedAt then wait = math.max(wait, RETRY_GAP - (now - requestedAt)) end
+  return math.max(0, wait)
+end
+
+-- An auction list HCraft hasn't read is loaded, less than 15 minutes old: one that came while the AH
+-- was closed, say. One loaded before a /reload has an unknown age and may be one we read already, so
+-- it doesn't count.
+local function UnreadList()
+  if not replicateSeenAt or U.Now() - replicateSeenAt > FULL_SCAN_COOLDOWN then return false end
+  local api = C()
+  if not (api and api.GetNumReplicateItems) or (api.GetNumReplicateItems() or 0) <= 0 then return false end
+  local last = ns.Pricing:LastFullScan()
+  return not last or replicateSeenAt - last > REUSE_GAP
 end
 
 ---------------------------------------------------------------------------
@@ -87,6 +112,22 @@ local function Add(map, itemID, unit, qty, buyout)
   list[#list + 1] = { unit = unit, qty = qty, buyout = buyout }
 end
 
+-- No auction list came after we asked: the account's one full scan per 15 minutes went to another
+-- addon or character, or the answer is slow. Say why and let the tabs search the rows on screen. A
+-- list that turns up later is still read (REPLICATE_ITEM_LIST_UPDATE below).
+local function ReplicateTimedOut()
+  replicateTimer = nil
+  if state ~= "replicating" then return end
+  state = "idle"
+  ns:Log("W", ("full scan: no auction list after %d s (Blizzard's 15-minute limit, used by another addon or character?)"):format(REPLICATE_WAIT))
+  AH:SetStatus(L["No full scan from Blizzard yet (one per 15 minutes per account): searching the rows on screen meanwhile."])
+  if not explained then -- the status line says it in short after that
+    explained = true
+    ns:Print(L["Blizzard hasn't sent the auction list for the full scan yet. It allows one full scan every 15 minutes for your whole account, and another addon or character may have used it. HCraft searches the rows on screen meanwhile and reads the next full scan that arrives, whichever addon asked for it."])
+  end
+  ns:Fire("AH_FULL_SCAN_FAILED")
+end
+
 function AH:StartFullScan()
   if not isOpen or not C() then return false, L["Open the auction house first."] end
   if state ~= "idle" then return false, L["A full scan is already running."] end
@@ -94,28 +135,35 @@ function AH:StartFullScan()
   if wait > 0 then
     return false, (L["Blizzard allows one full scan every 15 minutes: next in %s."]):format(U.Duration(wait))
   end
+  if UnreadList() then -- one we haven't read is here already: read it, no need to ask
+    ns:Log("AH", "full scan: reading the auction list loaded " .. U.Ago(replicateSeenAt))
+    self:ProcessReplicate()
+    return true
+  end
   state = "replicating"
+  requestedAt = U.Now()
   self:SetStatus(L["Full scan requested, waiting for the auction house..."])
   C().ReplicateItems()
   if replicateTimer then replicateTimer:Cancel() end
-  replicateTimer = ns.NewTimer(60, function()
-    if state == "replicating" then
-      state = "idle"
-      AH:SetStatus(L["The auction house didn't answer the full scan. It may be on cooldown from another addon; try again later."])
-    end
-  end)
+  replicateTimer = ns.NewTimer(REPLICATE_WAIT, ReplicateTimedOut, "full scan wait")
   return true
 end
 
-local function FinishFullScan(listings, unknown, tracked, total)
-  local P = ns.Pricing
+-- Prices are as old as the list: a search made since it came is newer and stays.
+local function StoreFull(itemID, list, listTime)
+  local cur = ns.Pricing:Get(itemID)
+  if cur and cur.t and cur.t > listTime then return end
+  ns.Pricing:Store(itemID, list, "full", listTime)
+end
+
+local function FinishFullScan(listings, unknown, tracked, total, listTime)
   local stored, listed = 0, 0
   for itemID in pairs(tracked) do
-    P:Store(itemID, listings[itemID] or {}, "full") -- not in the scan = none listed
+    StoreFull(itemID, listings[itemID] or {}, listTime) -- not in the scan = none listed
     stored = stored + 1
     if listings[itemID] then listed = listed + 1 end
   end
-  ns.db.lastFullScan[U.HouseKey()] = U.Now()
+  ns.db.lastFullScan[U.HouseKey()] = math.max(listTime or 0, ns.db.lastFullScan[U.HouseKey()] or 0)
   state = "idle"
   AH:SetStatus((L["Full scan done: %d tracked items priced."]):format(stored))
   ns:Fire("PRICES_UPDATED")
@@ -137,7 +185,7 @@ local function FinishFullScan(listings, unknown, tracked, total)
         known = id
       end
       if known == id then
-        P:Store(id, list, "full")
+        StoreFull(id, list, listTime)
         ns:Fire("PRICES_UPDATED")
       end
     end)
@@ -147,6 +195,7 @@ end
 function AH:ProcessReplicate()
   if replicateTimer then replicateTimer:Cancel(); replicateTimer = nil end
   state = "processing"
+  local listTime = replicateSeenAt or U.Now() -- prices are as old as the list
   local api = C()
   local total = api.GetNumReplicateItems() or 0
   local tracked = self:TrackedIDs()
@@ -187,7 +236,7 @@ function AH:ProcessReplicate()
       AH:SetStatus((L["Reading auctions %s / %s"]):format(U.Commas(index), U.Commas(total)), true)
       ns.After(0, Step, "full scan")
     else
-      FinishFullScan(listings, unknown, tracked, total)
+      FinishFullScan(listings, unknown, tracked, total, listTime)
     end
   end
   Step()
@@ -312,6 +361,8 @@ local function IsGear(itemID)
   return ok and (classID == 2 or classID == 4)
 end
 
+local pollQueued = false
+
 -- Send the next query: a new item from the queue, or the next step for the current one (suffix
 -- gear: the name search, then the cheapest suffix's listings). In manual mode only a click
 -- (fromClick = true) may send.
@@ -326,9 +377,15 @@ function AH:Pump(fromClick)
   end
   local api = C()
   if api.IsThrottledMessageSystemReady and not api.IsThrottledMessageSystemReady() then
-    run.waits = run.waits + 1
+    -- AUCTION_HOUSE_THROTTLED_SYSTEM_READY calls Pump again; look again in a second too, so a
+    -- missed event (or another addon sending first) can't stall the queue
+    if not pollQueued then
+      pollQueued = true
+      run.waits = run.waits + 1
+      ns.After(1, function() pollQueued = false; AH:Pump() end, "AH throttle poll")
+    end
     self:SetStatus(L["Auction house is busy, waiting..."], true)
-    return -- AUCTION_HOUSE_THROTTLED_SYSTEM_READY calls Pump again
+    return
   end
   local wait = MIN_INTERVAL - (GetTime() - lastSend)
   if wait > 0 and not fromClick then
@@ -509,8 +566,23 @@ ns:On("ADDON_ACTION_BLOCKED", function(_, addonName, func)
   end
 end)
 
+-- The client received the whole auction list: our answer, a late one, or another addon's full scan.
 ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
-  if state == "replicating" then AH:ProcessReplicate() end
+  local api = C()
+  if not (api and api.GetNumReplicateItems) or (api.GetNumReplicateItems() or 0) <= 0 then
+    ns:Log("AH", "full scan: an empty auction list arrived; prices kept")
+    return
+  end
+  replicateSeenAt = U.Now()
+  if state == "replicating" then
+    AH:ProcessReplicate()
+  elseif state == "idle" and isOpen then
+    local last = ns.Pricing:LastFullScan()
+    if not last or replicateSeenAt - last > REUSE_GAP then
+      ns:Log("AH", "full scan: an auction list arrived that HCraft didn't ask for (another addon's full scan, or a late answer): reading it")
+      AH:ProcessReplicate()
+    end
+  end
 end)
 
 ns:On("AUCTION_HOUSE_SHOW", function()
@@ -530,6 +602,7 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
   current = nil
   wipe(queue); wipe(queued)
   if state == "replicating" then state = "idle" end
+  if replicateTimer then replicateTimer:Cancel(); replicateTimer = nil end
   ns:Fire("AH_CLOSED")
 end)
 

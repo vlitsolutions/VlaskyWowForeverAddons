@@ -706,8 +706,13 @@ function GetMerchantItemCostItem(i) local m = M.merchant[i]; return 1, m.cost, "
 
 -- auction house
 C_AuctionHouse = {}
+-- Blizzard's full scan: one per 15 minutes for the whole account (any addon or character); a call
+-- before then gets no answer at all
+M.replicateNextAt = 0
 function C_AuctionHouse.ReplicateItems()
   M.replicateRequests = M.replicateRequests + 1
+  if M.serverTime < M.replicateNextAt then return end
+  M.replicateNextAt = M.serverTime + 15 * 60
   C_Timer.After(1, function() M.FireEvent("REPLICATE_ITEM_LIST_UPDATE") end)
 end
 function C_AuctionHouse.GetNumReplicateItems() return #M.auctions end
@@ -741,7 +746,7 @@ end
 function C_AuctionHouse.GetBrowseResults() return M.browseResults end
 function C_AuctionHouse.HasFullBrowseResults() return true end
 function C_AuctionHouse.RequestMoreBrowseResults() end
-function C_AuctionHouse.IsThrottledMessageSystemReady() return true end
+function C_AuctionHouse.IsThrottledMessageSystemReady() return not M.throttleBusy end -- M.throttleBusy: another query in flight
 function C_AuctionHouse.SendSearchQuery(key)
   M.sentSearches[#M.sentSearches + 1] = key.itemID
   local r = Results(key)

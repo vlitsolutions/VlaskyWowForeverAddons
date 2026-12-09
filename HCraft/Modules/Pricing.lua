@@ -29,8 +29,10 @@ end
 -- listings: array of { unit = copper per item, qty = n, buyout = copper for the whole listing },
 -- or { unit, qty, single = true } for qty one-item auctions at unit each (an item search row).
 -- Bid-only listings must be filtered out.
-function Pricing:Store(itemID, listings, source)
+-- t: when the listings were read (default now).
+function Pricing:Store(itemID, listings, source, t)
   if not itemID then return end
+  t = t or U.Now()
   table.sort(listings, function(a, b) return a.unit < b.unit end)
   local ladder, units, total = {}, 0, 0
   for _, l in ipairs(listings) do
@@ -62,9 +64,9 @@ function Pricing:Store(itemID, listings, source)
   for i = #whole, MAX_AUCTIONS + 1, -1 do whole[i] = nil end
   local prices = House()
   if #ladder == 0 then
-    prices[itemID] = { t = U.Now(), src = source, total = 0 } -- seen as "none listed"
+    prices[itemID] = { t = t, src = source, total = 0 } -- seen as "none listed"
   else
-    prices[itemID] = { t = U.Now(), src = source, total = total, min = ladder[1], ladder = ladder, auctions = whole }
+    prices[itemID] = { t = t, src = source, total = total, min = ladder[1], ladder = ladder, auctions = whole }
   end
 end
 
