@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import bake_saved_data  # noqa: E402
+import bake_wowhead_recipes  # noqa: E402
 import build_data  # noqa: E402
 import package  # noqa: E402
 from lupa import lua51  # noqa: E402
@@ -52,6 +53,64 @@ def load_lua_data(data_dir):
     for name in ("Factions.lua", "Items.lua", "Recipes.lua"):
         run((data_dir / name).read_text(encoding="utf-8"), ns, env)
     return ns.Data
+
+
+class WowheadRecipeTests(unittest.TestCase):
+    """tools/bake_wowhead_recipes.py: reagents read from Wowhead into the generated block."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        for name in ("Factions.lua", "Items.lua", "Recipes.lua"):
+            shutil.copy(ROOT / "HCraft" / "Data" / name, self.tmp / name)
+        old = bake_saved_data.existing_block(self.tmp / "Recipes.lua")["RecipeDetails"]
+        self.key, self.info = next((k, v) for k, v in sorted(old.items()) if len(v["reagents"]) >= 2)
+        self.same_key, self.same = next((k, v) for k, v in sorted(old.items()) if k != self.key)
+        self.spell = int(self.info["spellID"])
+        first = self.info["reagents"][0]
+        self.pairs = [(int(first["id"]), int(first["n"]) + 1), (999001, 2)]
+        same_pairs = [(int(r["id"]), int(r["n"])) for r in self.same["reagents"]]
+        lines = [f"{self.spell}:" + ",".join(f"{i}*{n}" for i, n in self.pairs),
+                 f"{int(self.same['spellID'])}:" + ",".join(f"{i}*{n}" for i, n in same_pairs),
+                 "424242:1*1"]
+        rows = self.pairs + same_pairs + [(1, 1)]
+        head = f"RECIPES 3 ENTRIES {len(rows)} CHECK {sum(i * n for i, n in rows)}"
+        self.file = self.tmp / "wowhead.txt"
+        self.file.write_text("\n".join([head] + lines + ["NAMES 1", "999001|Test Reagent"]) + "\n", encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def run_tool(self, *extra):
+        with redirect_stdout(io.StringIO()) as out:
+            bake_wowhead_recipes.main([str(self.file), "--read", "2026-12-10", "--data", str(self.tmp), *extra])
+        return out.getvalue()
+
+    def test_updates_only_changed_recipes(self):
+        out = self.run_tool()
+        self.assertIn("1 recipes updated, 1 already the same, 1 unknown spells", out)
+        new = bake_saved_data.existing_block(self.tmp / "Recipes.lua")["RecipeDetails"]
+        info = new[self.key]
+        self.assertEqual(info["src"], "wowhead")
+        self.assertEqual(info["t"], 1796860800)  # 2026-12-10 00:00 UTC
+        self.assertEqual([(r["id"], r["n"]) for r in info["reagents"]], self.pairs)
+        self.assertEqual(info["reagents"][0]["name"], self.info["reagents"][0]["name"])
+        self.assertEqual(info["reagents"][1]["name"], "Test Reagent")
+        self.assertEqual(info["created"], self.info.get("created"))
+        self.assertEqual(new[self.same_key], self.same)
+        text = (self.tmp / "Recipes.lua").read_text(encoding="utf-8")
+        self.assertIn("2026-12-10: 1 recipes' reagents from Wowhead. Don't edit by hand", text)
+        self.assertEqual(text.count(bake_saved_data.BEGIN), 1)
+        load_lua_data(self.tmp)  # still loads
+
+    def test_dry_run_and_bad_file(self):
+        before = (self.tmp / "Recipes.lua").read_text(encoding="utf-8")
+        self.assertIn("(dry run)", self.run_tool("--dry-run"))
+        self.assertEqual((self.tmp / "Recipes.lua").read_text(encoding="utf-8"), before)
+        lines = self.file.read_text(encoding="utf-8").split("\n")
+        lines[1] = lines[1].replace("*", "*1", 1)  # a copying mistake
+        self.file.write_text("\n".join(lines), encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            self.run_tool()
 
 
 class BakeTests(unittest.TestCase):

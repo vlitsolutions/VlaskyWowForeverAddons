@@ -73,10 +73,9 @@ M.FireEvent("UPDATE_FACTION")
 M.Advance(1)
 
 -- the one-time supply quests: the Shipping Label done, You're Hired! in the log with 2 of 3 crates
--- (a made-up quest ID: HCraft knows the quest by its Sealed Journeyman's Writ reward)
 M.completed[FACTION.labelQuest] = true
-M.questLog = { { questID = 98301, title = "You're Hired!", rewards = { 262888 }, objectives = { { 2, 3 } } } }
-M.FireEvent("QUEST_ACCEPTED", 98301)
+M.questLog = { { questID = FACTION.hiredQuest, title = "You're Hired!", rewards = { 262888 }, objectives = { { 2, 3 } } } }
+M.FireEvent("QUEST_ACCEPTED", FACTION.hiredQuest)
 M.Advance(11)
 
 -- recipes: their items, and what each makes (made-up item IDs; the client would give real ones)

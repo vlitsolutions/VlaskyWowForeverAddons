@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called VlaskyCommerce, and 0.1.6 to 0.1.7 HClerk.
 
+## 0.5.1 - 2026-12-10
+
+### Added
+- The quest IDs of You're Hired! and Special Deliveries, from Wowhead. Every character now shows where it is in the supply quests right away, also on non-English clients and for quests done before HCraft knew them.
+- The new reagents of the 128 reputation recipes the December 8 hotfixes changed, from Wowhead: Tailoring 60, Leatherworking 29, Blacksmithing 27, Enchanting 8 and Engineering 4. The Recipes tab's costs are right before you log in, and many cloth recipes no longer need Greater Astral or Greater Nether Essence.
+
+### Changed
+- Built-in recipe data read since the hotfixes now also wins over your own readings from before them. A recipe HCraft reads again in game after login still replaces it.
+- Reagents that had no name in the built-in data have one.
+
 ## 0.5.0 - 2026-12-09
 
 For the WoW: Forever hotfixes of December 8, 2026.
@@ -21,7 +31,7 @@ For the WoW: Forever hotfixes of December 8, 2026.
 - `/hcraft writs` prints writs done on this character, today's turn-ins, writs ready, writs that need a higher level, and spare copies.
 - The Forger's Quill and Shipping Label tooltips say what they're for now.
 - Recipe reagents: the hotfixes made many reputation recipes much cheaper to craft. HCraft reads every recipe again after login, and a reading taken since the change replaces older data, built-in or your own, if it has an item ID for every reagent. Hovering a recipe or opening your profession window refreshes it too.
-- The Recipes tab's level column uses the made item's own level from the game. The hotfixes raised it for many reputation recipes.
+- The Recipes tab's level column uses the made item's own level from the game, and the guide's only until the game has loaded the item.
 
 ### Fixed
 - 0.4.1 could learn a false reputation bonus from the new writ rewards (175 measured against the old 75 looks like +133%) and add it to the other tiers and to receipts. That bonus is cleared, and a reward far from the value HCraft knows now counts for its tier without becoming a bonus.

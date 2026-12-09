@@ -2,7 +2,7 @@
 ## Title: HCraft
 ## Notes: Writs, Waylaid & Commerce Authority Broker: Craftsman's Writs, Waylaid Crates and Merchant's Favor recipes, priced from the auction house, for Azeroth Commerce Authority and Durotar Supply and Logistics rep.
 ## Author: Vlasky (vlitsolutions)
-## Version: 0.5.0
+## Version: 0.5.1
 ## IconTexture: Interface\Icons\INV_Crate_02
 ## SavedVariables: HCraftDB
 ## SavedVariablesPerCharacter: HCraftCharDB

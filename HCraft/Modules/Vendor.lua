@@ -241,7 +241,9 @@ RI.DescribeLines = DescribeLines
 ---------------------------------------------------------------------------
 -- Recipe details store
 ---------------------------------------------------------------------------
-local RANK = { api = 0, builtin = 0, tooltip = 1, vendor = 1, schematic = 2, tradeskill = 3 }
+-- wowhead: reagents from Wowhead's copy of the game data, built in when nobody could read a changed
+-- recipe in game (tools/bake_wowhead_recipes.py)
+local RANK = { api = 0, builtin = 0, tooltip = 1, vendor = 1, wowhead = 1, schematic = 2, tradeskill = 3 }
 local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 
 local function InstantID(name)
@@ -308,10 +310,12 @@ function RI:Get(prof, name)
   local base = (ns.Data.RecipeDetails and ns.Data.RecipeDetails[key])
     or (ns.Data.ApiRecipeDetails and ns.Data.ApiRecipeDetails[key]) -- tools/build_data.py, if it found any
   -- ...unless the built-in data came from a better source (the profession window's exact IDs
-  -- beat reagent names read off a tooltip, which needs an English client to match anything),
-  -- and isn't older than Blizzard's last recipe change while the live reading is newer.
-  if live and (live.reagents or not base)
-    and (not base or (RANK[live.src] or 0) >= (RANK[base.src] or 0) or (Fresh(live) and not Fresh(base))) then
+  -- beat reagent names read off a tooltip, which needs an English client to match anything).
+  -- Either way, a reading taken since Blizzard's last recipe change beats one from before it.
+  local liveFresh, baseFresh = Fresh(live), Fresh(base)
+  if live and (live.reagents or not base) and (not base
+      or (liveFresh and not baseFresh)
+      or (liveFresh == baseFresh and (RANK[live.src] or 0) >= (RANK[base.src] or 0))) then
     return live, key
   end
   return base or live, key

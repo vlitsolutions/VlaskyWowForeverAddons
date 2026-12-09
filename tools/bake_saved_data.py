@@ -123,6 +123,26 @@ def replace_block(path, body):
     path.write_text(text, encoding="utf-8")
 
 
+def render_recipes(scans, details, build, note):
+    """The body of the generated block in Recipes.lua."""
+    lines = [f"-- {note}. Don't edit by hand: re-run the script."]
+    lines.append(f"ns.Data.RecipeBuild = {lua_str(build) if build else 'nil'}")
+    lines.append("ns.Data.RecipeVendorScan = {")
+    for prof in sorted(scans):
+        rec = scans[prof]
+        lines.append(f"  [{lua_str(prof)}] = {{ t = {int(rec.get('t') or 0)}, npc = {lua_str(rec.get('npc') or '?')}, side = {lua_str(rec.get('side') or '?')}, items = {{")
+        for it in rec["items"]:
+            keep = {k: it[k] for k in ("itemID", "fullName", "name", "cost", "rep", "skill", "spellID") if it.get(k) is not None}
+            lines.append("    " + lua_value(keep) + ",")
+        lines.append("  } },")
+    lines.append("}")
+    lines.append("ns.Data.RecipeDetails = {")
+    for key in sorted(details):
+        lines.append(f"  [{lua_str(key)}] = {lua_value(details[key])},")
+    lines.append("}")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("saved", help="path to SavedVariables/HCraft.lua")
@@ -160,23 +180,9 @@ def main(argv=None):
     item_ids = {n: merged[n] for n in sorted(merged)}
 
     stamp = datetime.date.today().isoformat()
-    lines = [f"-- {stamp}: {sum(len(r['items']) for r in scans.values())} vendor items, {len(details)} recipe details"
-             f"{', client build ' + build if build else ''}. Don't edit by hand: re-run the script."]
-    lines.append(f"ns.Data.RecipeBuild = {lua_str(build) if build else 'nil'}")
-    lines.append("ns.Data.RecipeVendorScan = {")
-    for prof in sorted(scans):
-        rec = scans[prof]
-        lines.append(f"  [{lua_str(prof)}] = {{ t = {int(rec.get('t') or 0)}, npc = {lua_str(rec.get('npc') or '?')}, side = {lua_str(rec.get('side') or '?')}, items = {{")
-        for it in rec["items"]:
-            keep = {k: it[k] for k in ("itemID", "fullName", "name", "cost", "rep", "skill", "spellID") if it.get(k) is not None}
-            lines.append("    " + lua_value(keep) + ",")
-        lines.append("  } },")
-    lines.append("}")
-    lines.append("ns.Data.RecipeDetails = {")
-    for key in sorted(details):
-        lines.append(f"  [{lua_str(key)}] = {lua_value(details[key])},")
-    lines.append("}")
-    recipes_body = "\n".join(lines)
+    recipes_body = render_recipes(scans, details, build,
+                                  f"{stamp}: {sum(len(r['items']) for r in scans.values())} vendor items, {len(details)} recipe details"
+                                  f"{', client build ' + build if build else ''}")
 
     item_lines = [f"-- {stamp}: {len(item_ids)} item IDs the client confirmed by name (vendor scans, AH, bags, item data). Don't edit by hand."]
     item_lines.append("ns.Data.BakedItemIDs = {")

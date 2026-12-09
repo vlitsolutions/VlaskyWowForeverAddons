@@ -500,10 +500,20 @@ local function KindFromTitle(title)
   return nil
 end
 
+local doubted = {}
 function Writs:LearnSupplyQuest(questID, kind, how)
   local info = ns.Reputation:GetFactionInfo()
   if not (info and type(questID) == "number" and questID > 0 and kind) then return end
-  if questID == info.labelQuest or byQuest[questID] or info[kind .. "Quest"] then return end
+  if questID == info.labelQuest or byQuest[questID] then return end
+  local builtIn = info[kind .. "Quest"]
+  if builtIn then
+    -- the built-in ID wins; a quest that looks like this one under another ID is worth a look
+    if builtIn ~= questID and not doubted[questID] then
+      doubted[questID] = true
+      ns:Log("W", ("quest %d looks like %s (%s, from %s), but HCraft has %d for it"):format(questID, kind, info.side, how, builtIn))
+    end
+    return
+  end
   local t = ns.db.supplyQuests[info.side] or {}
   ns.db.supplyQuests[info.side] = t
   if t[kind] == questID or (t[kind] and how == "title") then return end

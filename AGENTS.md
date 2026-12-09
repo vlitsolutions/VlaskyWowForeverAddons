@@ -36,8 +36,8 @@ public page in `public/`.
 
 Normal work is allowed: read, change, test and build the project as `README.md` describes. Also:
 
-- Generated blocks in `HCraft/Data/` are written by `tools/bake_saved_data.py` and
-  `tools/build_data.py`. Don't edit them by hand.
+- Generated blocks in `HCraft/Data/` are written by `tools/bake_saved_data.py`,
+  `tools/bake_wowhead_recipes.py` and `tools/build_data.py`. Don't edit them by hand.
 - Never commit secrets. Blizzard API credentials come only from the environment variables
   `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET`.
 - Don't take code from other addons. Several, Auctionator among them, ask agents not to, and that

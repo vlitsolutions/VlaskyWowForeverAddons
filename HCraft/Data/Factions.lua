@@ -9,15 +9,16 @@ ns.Data.Factions = {
     side = "Alliance",
     name = "Azeroth Commerce Authority",
     short = "ACA",
-    -- Faction IDs are looked up by name at runtime; these are only first guesses.
+    -- Faction IDs: 2586 seen in game, 2587 from Wowhead (the reputation the Horde supply quests
+    -- give). HCraft still checks them by name at runtime.
     factionIDs = { 2586 },
     camp = "Three Corners, Redridge Mountains",
     mapID = 1433, x = 9.6, y = 71.0,
     crateNPC = "Marcy Baker", -- also gives the one-time supply quests below
     labelQuest = 98247, -- Shipping Label: the one-time 2,000 reputation
-    -- "You're Hired!" and "Special Deliveries" (December 8, 2026): their quest IDs aren't public
-    -- yet. HCraft recognises them in game by their rewards and saves them (ns.db.supplyQuests).
-    hiredQuest = nil, specialQuest = nil,
+    -- the one-time quests after it (December 8, 2026; IDs from Wowhead's quest data, Dec 10)
+    hiredQuest = 100360,   -- You're Hired!: 3 more stocked crates
+    specialQuest = 100362, -- Special Deliveries: 3 writs
     officer = "Tamelyn Aldridge",
     scribe = "Dianne Softstep", -- Uncertified Scribe: Forged Delivery Receipt at Friendly
     mountVendor = "Huey Sunnydale",
@@ -41,7 +42,7 @@ ns.Data.Factions = {
     mapID = 1413, x = 50.0, y = 29.2,
     crateNPC = "Dokimi",
     labelQuest = 98248,
-    hiredQuest = nil, specialQuest = nil,
+    hiredQuest = 100361, specialQuest = 100363,
     officer = "Gishah",
     scribe = "Kurvelk Shadowhoof", -- Uncertified Scribe
     mountVendor = "Okamache",

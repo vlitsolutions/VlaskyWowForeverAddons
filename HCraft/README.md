@@ -122,7 +122,8 @@ Every Merchant's Favor recipe of the seven profession vendors (330 items, 312 re
   - the **recipe's spell**, read without opening anything, when the client gives it out;
   - the **recipe's tooltip**, read by item ID after login (and whenever a recipe shows up in a tooltip): the made item's name and its "Requires A (2), B" line.
 - Reputation gates come from the vendor's tooltip where it shows one, else from the guide (shown in a softer colour in the "Needs" column).
-- **Recipe changes:** the December 8, 2026 hotfixes made many reputation recipes much cheaper to craft and raised their level requirements to their profession tier's. HCraft reads every recipe again after each login, and a reading taken since Blizzard's last recipe change replaces older data, the built-in data included, as long as it has an item ID for every reagent. The level column uses the made item's own level from the game.
+- **Recipe changes:** the December 8, 2026 hotfixes made many reputation recipes much cheaper to craft. The built-in reagents of the 128 recipes that changed come from Wowhead (read December 10); many cloth recipes no longer need Greater Astral or Greater Nether Essence. HCraft also reads every recipe again after each login. Whichever reading was taken since Blizzard's last recipe change wins over one from before it, as long as it has an item ID for every reagent; between two recent ones, the game's own reading wins.
+- The level column uses the made item's own level from the game, or the guide's until the game has loaded the item.
 
 ## Auction House tabs
 
@@ -207,7 +208,7 @@ Since the December 8, 2026 hotfixes, Marcy Baker (Alliance) and Dokimi (Horde) g
 
 The minimap tooltip lists the three with what's next for each (the reputation includes your bonus) and the progress while one is in your quest log. The window header says when one is ready to hand in, and `/hcraft writs` lists the open ones.
 
-The two new quests' IDs weren't public when 0.5.0 came out. HCraft recognises them by their rewards when the quest window shows one or it's in your log, and remembers their IDs (`/hcraft save` writes them to disk). On an English client it also finds them among your completed quests by name. Until it knows a quest's ID, a step you may already have done reads "if not done yet".
+Their quest IDs are built in (from Wowhead): You're Hired! is 100360 for the Alliance and 100361 for the Horde, Special Deliveries 100362 and 100363. If a quest with the same rewards ever turns up under another ID, HCraft notes it in its log.
 
 ## What the addon learns as you play
 
@@ -229,7 +230,7 @@ It starts from guide data (Wowhead, Conquest Capped, method.gg, wow-professions.
 | Login, and **Find made items** | What each recipe makes: the ID step seen in known pairs is tried for the rest, then the IDs around each recipe, each checked by name |
 | A writ quest in your quest log | Its turn-in zone, from the quest's map marker |
 | A zone the built-in list has no map ID for (Mount Hyjal) | Its map ID: by its name, from your turn-ins or from a quest marker |
-| The quest window, your quest log, a quest turn-in | The quest IDs of You're Hired! and Special Deliveries, by their rewards |
+| The quest window, your quest log | A quest with You're Hired!'s or Special Deliveries' rewards under another ID (noted in the log) |
 
 Learned data is account-wide (`HCraftDB`). Turn-ins, the pouch queue and the reputation per tier are per character (`HCraftCharDB`).
 
@@ -277,8 +278,7 @@ World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\HCraft.lua
 - **Artisan crates:** their Favor is a guess, shown in grey, until you hand one in. Its turn-in then sets it, for that crate and the others of its tier and goods.
 - **Writ customers:** six are still unknown (see Craftsman's Writs). Two others come from one player's report each (Gordok Ogre Suit, Heavy Scorpid Helm); their tooltips say so.
 - **Shipping Label:** both of its item IDs (280179 and 280180) are counted, since it isn't known which side has which.
-- **You're Hired! and Special Deliveries:** their quest IDs aren't built in yet; HCraft learns them in game (see One-time supply quests).
-- **Which recipes changed:** Blizzard didn't list the recipes the December 8, 2026 hotfixes made cheaper. The built-in reagents were read before that and are used only until HCraft reads a recipe again after login.
+- **Recipe changes:** the reagents of the recipes the December 8, 2026 hotfixes changed come from Wowhead's copy of the game data, not from a reading in game. HCraft replaces them with its own reading after login.
 - **Done at a glance:** Blizzard plans to show whether a writ is done. Until then HCraft goes by the game's completed-quest flags and your turn-ins.
 - **Map IDs:** the built-in ones are the classic zone maps and Riverglades. Mount Hyjal's is found by name on English clients, or learned from a turn-in or a quest marker.
 - **Reputation gates at the vendor:** the first vendor scan found no reputation line in the recipe tooltips, so the gates come from the guide for now. The addon logs two recipes' raw tooltip lines per vendor visit, now with every field each line carries (a spell ID, for one), to check the wording.

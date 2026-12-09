@@ -537,6 +537,14 @@ check(ns.db.recipeInfo["Tailoring:Testweave Robe"].src == "tooltip" and RI:Get("
 RI:Record("Tailoring", "Testweave Robe", { reagents = { { id = 2996, n = 3 } } }, "tradeskill")
 RI:Record("Tailoring", "Testweave Robe", { reagents = { { id = 2996, n = 9 } } }, "tooltip")
 check(RI:Get("Tailoring", "Testweave Robe").reagents[1].n == 3, "a fresh profession-window reading still beats a later tooltip")
+-- built-in reagents from Wowhead, read after the change (tools/bake_wowhead_recipes.py)
+ns.Data.RecipeDetails["Tailoring:Testweave Robe"] = { src = "wowhead", t = CHANGED + 86400, created = 95010, reagents = { { id = 2996, name = "Bolt of Linen Cloth", n = 1 } } }
+ns.db.recipeInfo["Tailoring:Testweave Robe"] = { src = "tradeskill", t = CHANGED - 60, reagents = { { id = 2996, name = "Bolt of Linen Cloth", n = 4 } } }
+check(RI:Get("Tailoring", "Testweave Robe").reagents[1].n == 1, "fresh built-in data beats your profession window from before the change")
+ns.db.recipeInfo["Tailoring:Testweave Robe"] = { src = "schematic", t = CHANGED + 2 * 86400, reagents = { { id = 2996, name = "Bolt of Linen Cloth", n = 2 } } }
+check(RI:Get("Tailoring", "Testweave Robe").reagents[1].n == 2, "a reading in game since then beats Wowhead's")
+local wtip = ns.Data.RecipeDetails["Engineering:Stealthman 52"]
+check(wtip and wtip.src == "wowhead" and wtip.t >= CHANGED and #wtip.reagents == 3, "the built-in data has Wowhead's reagents for the changed recipes")
 ns.Data.RecipeDetails["Tailoring:Testweave Robe"], ns.db.recipeInfo["Tailoring:Testweave Robe"] = nil, nil
 check(InLog("recipe tooltips:"), "recipe tooltip reading logged")
 -- the profession window: exact IDs for every Merchant's Favor recipe it lists
@@ -804,7 +812,7 @@ check(rrow.children[1].cells.creates:find("need", 1, true) and rrow.children[1].
 check(rrow.children[3].cells.name:find("Mats for one craft", 1, true) and rrow.children[4].item == 253892
   and rrow.children[5].cells.name:find("Sold by", 1, true), "then the mats total, the recipe on the AH and its vendor")
 check(rrow.cells.cost:find(ns.U.FavorIcon(), 1, true), "Favor cost with the Favor icon")
--- the made item's own required level first: the December 8, 2026 hotfixes raised many past the guide's
+-- the made item's own required level first, the guide's only when the game has none
 table.insert(ns.Data.Recipes, { prof = "Tailoring", name = "Silky Boots", level = 12, skill = 60, cost = 30, rep = "Neutral" })
 M.items[253891].minLevel = 20
 rt:Refresh()
@@ -1251,41 +1259,56 @@ M.Advance(1)
 check(Wr:LabelState() == "todo", "Shipping Label not handed in yet on this character")
 M.completed[FACTION.labelQuest] = true
 check(Wr:LabelState() == nil, "and done once its quest is")
--- the one-time quests after the label (December 8, 2026), recognised by their rewards
+-- the one-time quests after the label (December 8, 2026): their IDs are built in (Wowhead, Dec 10)
 local function Step(key) for _, st in ipairs(Wr:SupplyQuests()) do if st.key == key then return st end end end
-check(Step("label").state == "done" and Step("hired").state == "unknown" and Step("special").state == "locked",
-  "label done; You're Hired! not seen yet; Special Deliveries after it")
+local HIRED, SPECIAL = FACTION.hiredQuest, FACTION.specialQuest
+check(HIRED and SPECIAL and HIRED ~= SPECIAL, "both quest IDs built in")
+check(Step("label").state == "done" and Step("hired").state == "open" and Step("special").state == "locked",
+  "label done; You're Hired! open; Special Deliveries after it")
 check(Step("hired").rep == 3300, "its rep with your bonus (" .. Step("hired").rep .. ")")
-M.questID, M.questRewards, M.questChoices = 98301, { 262888 }, {}
-M.FireEvent("QUEST_DETAIL")
-check(ns.db.supplyQuests[SIDE].hired == 98301 and Step("hired").state == "open", "the quest window offers it: recognised by its Sealed Journeyman's Writ")
-M.questLog = { { questID = 98301, title = "You're Hired!", rewards = { 262888 }, objectives = { { 1, 3 } } } }
+M.questLog = { { questID = HIRED, title = "You're Hired!", rewards = { 262888 }, objectives = { { 1, 3 } } } }
 check(Step("hired").state == "active" and Wr:SupplyQuestStatus(Step("hired")):find("1/3 crates", 1, true), "in your log: 1/3 crates")
 M.questLog[1].objectives, M.questLog[1].ready = { { 3, 3 } }, true
 ns.UI.MainWindow:UpdateHeader()
 check(_G.HCraftFrame.infoText:GetText():find("You're Hired! is complete: hand it in for +3,300 rep", 1, true), "the header says to hand it in")
 M.questLog = {}
-M.completed[98301] = true
+M.completed[HIRED] = true
 local sp = Step("special")
-check(Step("hired").state == "done" and sp.state == "unknown" and sp.have == math.min(3, Wr:DoneCount()), "Special Deliveries next; the writs you've done count")
-M.questLog = { { questID = 98302, title = "Special Deliveries", choices = { 262888, 262889, 262890 }, objectives = { { 2, 3 } } } }
-M.FireEvent("QUEST_ACCEPTED", 98302)
-M.Advance(11)
-check(ns.db.supplyQuests[SIDE].special == 98302 and Step("special").state == "active", "Special Deliveries recognised in your log by its choice of sealed writs")
-check(Wr:SupplyQuestStatus(Step("special")):find("2/3 writs delivered", 1, true), "its progress")
+check(Step("hired").state == "done" and sp.state == "open" and sp.have == math.min(3, Wr:DoneCount()), "Special Deliveries next; the writs you've done count")
+M.questLog = { { questID = SPECIAL, title = "Special Deliveries", choices = { 262888, 262889, 262890 }, objectives = { { 2, 3 } } } }
+check(Step("special").state == "active" and Wr:SupplyQuestStatus(Step("special")):find("2/3 writs delivered", 1, true), "Special Deliveries in your log, with its progress")
 GameTooltip:SetOwner(UIParent)
 ns.UI.MinimapButton:FillTooltip(GameTooltip)
 local qtip = table.concat(GameTooltip.lines, "\n")
 check(qtip:find("One-time supply quests", 1, true) and qtip:find("2/3 writs delivered", 1, true), "minimap tooltip: the supply quests")
 M.questLog = {}
--- done before HCraft knew it: found among the completed quests by its English title
+-- a quest that looks like one of them under another ID: the built-in ID stays, and it's logged
+M.questID, M.questRewards, M.questChoices = 98301, { 262888 }, {}
+M.FireEvent("QUEST_DETAIL")
+check((ns.db.supplyQuests[SIDE] or {}).hired == nil and Wr:SupplyQuestID("hired") == HIRED and LogHas("looks like hired"),
+  "the built-in ID stays; the look-alike is logged")
+-- without built-in IDs (a quest chain HCraft doesn't know yet), it recognises them by their rewards or names
+FACTION.hiredQuest, FACTION.specialQuest = nil, nil
+M.completed[HIRED] = nil
+check(Step("hired").state == "unknown", "an unknown ID: if not done yet")
+M.FireEvent("QUEST_DETAIL") -- 98301, with a Sealed Journeyman's Writ
+check(ns.db.supplyQuests[SIDE].hired == 98301 and Step("hired").state == "open", "recognised in the quest window by its Sealed Journeyman's Writ")
+M.questLog = { { questID = 98302, title = "Special Deliveries", choices = { 262888, 262889, 262890 }, objectives = { { 2, 3 } } } }
+M.FireEvent("QUEST_ACCEPTED", 98302)
+M.Advance(11)
+check(ns.db.supplyQuests[SIDE].special == 98302, "and in your log by its choice of sealed writs")
+M.questLog = {}
 ns.db.supplyQuests[SIDE].special = nil
-M.completed[98302] = true
+M.completed[98301], M.completed[98302] = true, true
 M.questTitles[98302] = "Special Deliveries"
 M.questUncached[98302] = true
 Wr:FindSupplyQuestsByTitle()
 M.Advance(5)
 check(ns.db.supplyQuests[SIDE].special == 98302 and Step("special").state == "done", "a quest done earlier, found by its title")
+FACTION.hiredQuest, FACTION.specialQuest = HIRED, SPECIAL
+ns.db.supplyQuests[SIDE] = nil
+M.completed[98301], M.completed[98302] = nil, nil
+M.completed[HIRED], M.completed[SPECIAL] = true, true
 GameTooltip:SetOwner(UIParent)
 ns.UI.MinimapButton:FillTooltip(GameTooltip)
 check(not table.concat(GameTooltip.lines, "\n"):find("One-time supply quests", 1, true), "all done: the section goes away")

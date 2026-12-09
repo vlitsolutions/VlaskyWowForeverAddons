@@ -265,8 +265,7 @@ local function Row(r, prof, favor)
   if r.repSource ~= "vendor" then repColor = repOK and "70b070" or "b06060" end
   local source = SOURCE_TEXT[r.source] or r.source or ""
   if r.scanned then source = source .. " " .. U.Ago(r.scanned) end
-  -- the made item's own data first: the December 8, 2026 hotfixes raised the levels of many
-  -- reputation recipes' items to their profession tier's, past the guide's values
+  -- the made item's own level from the game first, the guide's if the client hasn't loaded it
   local level = RequiredLevel(createdID) or r.level
   return {
     recipe = r, known = known, affordable = affordable,

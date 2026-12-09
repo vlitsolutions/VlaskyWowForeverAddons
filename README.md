@@ -112,6 +112,14 @@ python3 tools/build_data.py --probe                       # which namespace, if 
 python3 tools/build_data.py --namespace <ns> --write      # recipes, what they make, reagents -> Data/Recipes.lua
 ```
 
+**When a hotfix changes recipes and nobody can read them in game**, `tools/bake_wowhead_recipes.py` builds in Wowhead's current reagents. Wowhead refuses plain downloads, so they're read in a browser from its spell tooltips (`nether.wowhead.com/forever/tooltip/spell/<spellID>`) and compared there with the built-in data (the repository is public, so the page can fetch `Data/Recipes.lua` from GitHub). Only the recipes that differ are written down, in the format the script's help describes, with a checksum:
+
+```
+python3 tools/bake_wowhead_recipes.py tools/out/wowhead_recipes_<date>.txt --read <date>
+```
+
+Those recipes get Wowhead's reagents, marked as read that day, so they beat readings from before the change; a recipe read again in game still replaces them. The December 8, 2026 hotfixes were done this way on December 10 (128 recipes).
+
 It sends one request per recipe and one name search per made item, at most 10 a second. It never crawls ID ranges: the item search stops at 1,000 results, and the forum workaround for that isn't something Blizzard has said is fine. In game, item IDs from either script are still checked against the client's item names.
 
 ## Translations
