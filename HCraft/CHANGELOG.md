@@ -4,15 +4,18 @@ What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called 
 
 ## 0.4.1 - 2026-12-09
 
+### Added
+- HCraft reads full scans that other addons ask for. Many auction addons scan as soon as the AH opens, and their scans now price HCraft's items too, without pressing Full scan.
+
+### Changed
+- Full scan waits 30 seconds for an answer, not 60. If none comes, the status line says why and the open tab searches the rows on screen instead. The first time in a session, a chat line explains Blizzard's limit. A scan that arrives later is still read.
+- After a full scan that got no answer, you can try again after 2 minutes instead of 15.
+- A full scan that arrives after you close the AH is read by your next Full scan, without asking Blizzard again.
+
 ### Fixed
-- Full scan stuck at "waiting for the auction house". Blizzard allows one full scan every 15 minutes for your whole account, whichever addon or character asks, and ignores the others without a word. Many AH addons ask for it as soon as the AH opens, so HCraft's request often got no answer. Now:
-  - HCraft reads every full scan the client receives, whoever asked for it, so another addon's scan prices HCraft's items too;
-  - if no auction list comes within 30 seconds, the status line and chat (once a session) say why, and the open tab searches the rows on screen instead;
-  - a list that comes later is still read, but it doesn't replace a newer search;
-  - you can ask again after 2 minutes instead of 15;
-  - a list that came while the AH was closed is read by the next Full scan, without asking Blizzard again.
-- Searches no longer stall if the auction house's "ready" signal is missed: HCraft checks again every second.
-- An empty auction list is ignored instead of marking every item "none listed".
+- Full scan stuck at "Full scan requested, waiting for the auction house...". Blizzard allows one full scan every 15 minutes for your whole account, whichever addon or character asks, and ignores the rest without an answer.
+- Searches could stay at "Auction house is busy, waiting..." if the auction house's ready signal was missed. HCraft now checks again every second.
+- A full scan that arrives late no longer replaces newer search prices, and an empty one no longer marks every item "none listed".
 
 ## 0.4.0 - 2026-12-09
 
@@ -31,6 +34,10 @@ What changed in each version, newest first. Versions 0.1.0 to 0.1.5 were called 
 
 ### Fixed
 - Apprentice Textiles: players report that the crate won't take 40 Linen Cloth. HCraft no longer suggests that bundle as the cheapest or buys it; it's greyed out with a cross.
+
+### Known gaps
+- Six writs have no known customer yet: Imperial Plate Chest, Darkrune Gauntlets, Huge Thorium Battleaxe, Tranquil Mechanical Yeti, Cenarion Herb Bag, and Frostsaber Boots (somewhere in Winterspring). Your own turn-ins fill them in.
+- Two customers come from one player's report each, Gordok Ogre Suit and Heavy Scorpid Helm; their tooltips say so.
 
 ## 0.3.1 - 2026-11-28
 
